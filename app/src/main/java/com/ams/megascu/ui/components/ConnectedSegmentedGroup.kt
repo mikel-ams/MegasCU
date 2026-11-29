@@ -107,7 +107,7 @@ fun <T> ConnectedSegmentedGroup(
             items.forEachIndexed { index, item ->
                 val isSelected = item.value == selectedValue
                 val buttonShapes = when {
-                    total == 1 -> ToggleButtonDefaults.shapes()
+                    total == 1 -> ToggleButtonDefaults.shapesFor(buttonHeight = maxOf(height, 48.dp))
                     index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     index == total - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
