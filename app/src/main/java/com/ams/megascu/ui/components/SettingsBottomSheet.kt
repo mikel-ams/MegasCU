@@ -14,6 +14,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
@@ -387,6 +395,31 @@ fun SettingsBottomSheet(
         MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
     }
 
+    var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var requestedRow by rememberSaveable { mutableStateOf<String?>(null) }
+    var highlightedRow by remember { mutableStateOf<String?>(null) }
+    val category = SettingsCategory.entries.firstOrNull { it.name == categoryName }
+    val focusManager = LocalFocusManager.current
+    val searching = category == null && query.isNotBlank()
+    var homeStyle by remember { mutableStateOf(HomeCardStyle.read(prefs)) }
+
+    fun openCategory(destination: SettingsCategory, row: String? = null) {
+        focusManager.clearFocus()
+        requestedRow = row
+        categoryName = destination.name
+    }
+
+    fun navigateBack() {
+        if (categoryName != null) {
+            categoryName = null
+            requestedRow = null
+            highlightedRow = null
+        } else {
+            query = ""
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -414,28 +447,23 @@ fun SettingsBottomSheet(
                 .widthIn(max = 680.dp)
                 .align(Alignment.CenterHorizontally)
                 .navigationBarsPadding()
+                .imePadding()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Configuración",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "Configuración",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            BackHandler(enabled = category != null || searching, onBack = ::navigateBack)
+            ExpressiveSheetHeader(
+                title = category?.label ?: "Configuración",
+                icon = Icons.Rounded.Settings,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                onBack = if (category != null || searching) ::navigateBack else null
+            )
 
-            val scrollState = rememberScrollState()
+            val rootScroll = rememberScrollState()
+            val searchScroll = rememberScrollState()
+            val categoryScroll = SettingsCategory.entries.map { destination ->
+                androidx.compose.runtime.key(destination) { rememberScrollState() }
+            }
+            val scrollState = category?.let { categoryScroll[it.ordinal] }
+                ?: if (searching) searchScroll else rootScroll
             val fadeAlpha by remember { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
@@ -448,12 +476,35 @@ fun SettingsBottomSheet(
                 ) {
                     Spacer(modifier = Modifier.height(2.dp))
                     
-                    Text(
-                        text = "Interfaz y Experiencia",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
-                    )
+                    if (category == null) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Buscar ajustes") },
+                            singleLine = true,
+                            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Limpiar búsqueda") }
+                                }
+                            }
+                        )
+                    }
+                    if (category == null && !searching) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ExpressiveFilledTonalButton(
+                                onClick = { openCategory(SettingsCategory.Appearance) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Apariencia") }
+                            ExpressiveFilledTonalButton(
+                                onClick = { openCategory(SettingsCategory.Alerts) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Alertas") }
+                        }
+                    }
+                    if ((category == null && !searching) || category == SettingsCategory.Experience) {
+
 
                     // 0. Modo Simple (Contenedor Separado en la parte Superior)
                     Card(
@@ -481,11 +532,15 @@ fun SettingsBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(
-                                        text = "Modo Simple",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    SettingsSearchAnchor("Modo Simple", requestedRow, highlightedRow, {
+                                        requestedRow = null
+                                    }, { highlightedRow = it }) {
+                                        Text(
+                                            text = "Modo Simple",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                     Text(
                                         text = "Vista minimalista enfocada únicamente en los datos y saldos principales",
                                         style = MaterialTheme.typography.bodySmall,
@@ -503,6 +558,146 @@ fun SettingsBottomSheet(
                         }
                     }
 
+
+                    }
+                    if (category == SettingsCategory.Experience) {
+            // 1. Tarjeta Seguridad (Saldo vs Datos) - Tarjeta independiente al inicio
+            var primaryCardFirstField by remember {
+                mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsCardColor)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DashboardCustomize,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            SettingsSearchAnchor("Prioridad de tarjeta principal", requestedRow, highlightedRow, {
+                                requestedRow = null
+                            }, { highlightedRow = it }) {
+                                Text(
+                                    text = "Prioridad de tarjeta principal",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = if (primaryCardFirstField == "SALDO")
+                                    "Muestra el Saldo Principal como dato destacado inicial"
+                                else
+                                    "Muestra los Datos Disponibles como dato destacado inicial",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val cardFieldOptions = listOf(
+                        SegmentOption("SALDO", "Saldo", Icons.Rounded.AttachMoney),
+                        SegmentOption("DATOS", "Datos", Icons.Rounded.SwapVert)
+                    )
+                    ConnectedSegmentedGroup(
+                        items = cardFieldOptions,
+                        selectedValue = primaryCardFirstField,
+                        onItemSelected = { selected ->
+                            primaryCardFirstField = selected
+                            prefs.edit().putString("pref_primary_card_first_field", selected).apply()
+                        },
+                        showDotIndicator = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+                        SettingsSearchAnchor("Estilo de tarjeta principal", requestedRow, highlightedRow, {
+                            requestedRow = null
+                        }, { highlightedRow = it }) {
+                            Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleMedium)
+                        }
+                        HomeCardStyle.entries.forEach { style ->
+                            ExpressiveFilledTonalButton(
+                                onClick = {
+                                    homeStyle = style
+                                    prefs.edit().putString(HomeCardStyle.Preference, style.name).apply()
+                                },
+                                modifier = Modifier.fillMaxWidth().semantics { selected = homeStyle == style },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = if (homeStyle == style) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = if (homeStyle == style) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface
+                                ),
+                                shape = RoundedCornerShape(24.dp)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                    HomeCardStylePreview(style)
+                                    Text(style.name, fontWeight = FontWeight.Bold)
+                                    Text(style.description, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    if (category == null && !searching) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SettingsCategory.entries.forEachIndexed { index, item ->
+                                val top = if (index == 0) 24.dp else 4.dp
+                                val bottom = if (index == SettingsCategory.entries.lastIndex) 24.dp else 4.dp
+                                Surface(
+                                    onClick = { openCategory(item) },
+                                    shape = RoundedCornerShape(top, top, bottom, bottom),
+                                    color = settingsCardColor
+                                ) {
+                                    Text(item.label, Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(14.dp))
+                                }
+                            }
+                        }
+                        ExpressiveOutlinedButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    sheetState.hide()
+                                    onDismiss()
+                                    onStartTutorial()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Tutorial de MegasCU") }
+                        Text("MegasCU · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (searching) {
+                        val matches = SettingsSearchEntries.filter { entry ->
+                            (entry.title != "Permiso de Notificaciones Desactivado" || !hasNotificationPermission) &&
+                                entry.matches(query)
+                        }
+                        if (matches.isEmpty()) Text("No se encontraron ajustes.")
+                        matches.forEach { entry ->
+                            Surface(
+                                onClick = { openCategory(entry.category, entry.title) },
+                                shape = RoundedCornerShape(24.dp),
+                                color = settingsCardColor
+                            ) {
+                                Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(14.dp)) {
+                                    Text(entry.title, fontWeight = FontWeight.Bold)
+                                    Text(entry.category.label, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    if (category == SettingsCategory.Alerts) {
                     Text(
                         text = "Alertas y Sincronización",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -544,11 +739,15 @@ fun SettingsBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Permiso de Notificaciones Desactivado",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onErrorContainer
-                                    )
+                                    SettingsSearchAnchor("Permiso de Notificaciones Desactivado", requestedRow, highlightedRow, {
+                                        requestedRow = null
+                                    }, { highlightedRow = it }) {
+                                        Text(
+                                            text = "Permiso de Notificaciones Desactivado",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
                                     Text(
                                         text = "Toca aquí para conceder el permiso y activar las alertas de vencimientos y consumo.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -593,11 +792,15 @@ fun SettingsBottomSheet(
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = "Alerta de Vencimiento",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        SettingsSearchAnchor("Alerta de Vencimiento", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Alerta de Vencimiento",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
 
@@ -739,12 +942,16 @@ fun SettingsBottomSheet(
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Segunda Alerta de Vencimiento",
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        SettingsSearchAnchor("Segunda Alerta de Vencimiento", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Segunda Alerta de Vencimiento",
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
                                     ExpressiveSwitch(
                                         checked = secondExpirationAlertEnabled,
@@ -785,11 +992,15 @@ fun SettingsBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Alerta de Umbral de Plan",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            SettingsSearchAnchor("Alerta de Umbral de Plan", requestedRow, highlightedRow, {
+                                                requestedRow = null
+                                            }, { highlightedRow = it }) {
+                                                Text(
+                                                    text = "Alerta de Umbral de Plan",
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = "Avisar automáticamente al consumir el $dataThresholdPercent% del total de tu paquete",
@@ -883,11 +1094,15 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Alerta de Consumo Diario",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        SettingsSearchAnchor("Alerta de Consumo Diario", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Alerta de Consumo Diario",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = "Recibir notificaciones diarias al acercarte o superar el límite proyectado",
@@ -929,11 +1144,15 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Alerta de Recarga de Saldo",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        SettingsSearchAnchor("Alerta de Recarga de Saldo", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Alerta de Recarga de Saldo",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = "Notificar automáticamente cuando llegue el día en que puedas recargar tu saldo",
@@ -974,11 +1193,15 @@ fun SettingsBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
-                                            Text(
-                                                text = "Umbral de Datos Bajos",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            SettingsSearchAnchor("Umbral de Datos Bajos", requestedRow, highlightedRow, {
+                                                requestedRow = null
+                                            }, { highlightedRow = it }) {
+                                                Text(
+                                                    text = "Umbral de Datos Bajos",
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                             Text(
                                                 text = "Emitir alerta cuando el saldo restante sea menor a ${if (lowDataThresholdMb >= 1000L) "1 GB" else "$lowDataThresholdMb MB"}",
                                                 style = MaterialTheme.typography.bodySmall,
@@ -1028,11 +1251,15 @@ fun SettingsBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
-                                            Text(
-                                                text = "Sincronización en Segundo Plano",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            SettingsSearchAnchor("Sincronización en Segundo Plano", requestedRow, highlightedRow, {
+                                                requestedRow = null
+                                            }, { highlightedRow = it }) {
+                                                Text(
+                                                    text = "Sincronización en Segundo Plano",
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                             Text(
                                                 text = "Frecuencia de actualización en segundo plano (cada $syncIntervalHours hrs)",
                                                 style = MaterialTheme.typography.bodySmall,
@@ -1064,6 +1291,9 @@ fun SettingsBottomSheet(
                     }
 
                     // Sección independiente: Gráficos e Indicadores (Stacked Cards Layout)
+
+                    }
+                    if (category == SettingsCategory.Charts) {
                     Text(
                         text = "Gráficos e Indicadores",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -1100,11 +1330,15 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        Text(
-                                            text = "Gráfica Lineal con Puntos",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        SettingsSearchAnchor("Gráfica Lineal con Puntos", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Gráfica Lineal con Puntos",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Text(
                                             text = "Líneas suaves con puntos e indicadores numéricos",
                                             style = MaterialTheme.typography.bodySmall,
@@ -1145,11 +1379,15 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        Text(
-                                            text = "Estimador Alternativo de Consumo",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        SettingsSearchAnchor("Estimador Alternativo de Consumo", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Estimador Alternativo de Consumo",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Text(
                                             text = "Calcula el ritmo diario y consumo a partir del historial USSD si no se otorga el permiso de Android",
                                             style = MaterialTheme.typography.bodySmall,
@@ -1189,11 +1427,15 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        Text(
-                                            text = "Barra de Límite Diario",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        SettingsSearchAnchor("Barra de Límite Diario", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Barra de Límite Diario",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Text(
                                             text = "Mostrar barra de progreso diario sugerido en la pantalla principal",
                                             style = MaterialTheme.typography.bodySmall,
@@ -1216,6 +1458,9 @@ fun SettingsBottomSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+
+                    }
+                    if (category == SettingsCategory.Security) {
             Text(
                 text = "Conectividad y Seguridad",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -1266,11 +1511,15 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.padding(end = 8.dp)) {
-                                Text(
-                                    text = "Soporte Doble SIM",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                SettingsSearchAnchor("Soporte Doble SIM", requestedRow, highlightedRow, {
+                                    requestedRow = null
+                                }, { highlightedRow = it }) {
+                                    Text(
+                                        text = "Soporte Doble SIM",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = "Mostrar selector e indicador de tarjeta SIM en la barra superior",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1324,11 +1573,15 @@ fun SettingsBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Seguridad y Control Parental",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        SettingsSearchAnchor("Seguridad y Control Parental", requestedRow, highlightedRow, {
+                            requestedRow = null
+                        }, { highlightedRow = it }) {
+                            Text(
+                                text = "Seguridad y Control Parental",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             text = "PIN y Biometría para proteger el acceso y compras",
                             style = MaterialTheme.typography.bodySmall,
@@ -1346,71 +1599,15 @@ fun SettingsBottomSheet(
 
             // Plantilla de Diseño del Widget 4x2
 
+
+                    }
+                    if (category == SettingsCategory.Appearance) {
             Text(
                 text = "Personalización Visual",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
             )
-
-            // 1. Tarjeta Seguridad (Saldo vs Datos) - Tarjeta independiente al inicio
-            var primaryCardFirstField by remember {
-                mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = settingsCardColor)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DashboardCustomize,
-                            contentDescription = "Tarjeta Seguridad",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Tarjeta Seguridad",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = if (primaryCardFirstField == "SALDO")
-                                    "Muestra el Saldo Principal como dato destacado inicial"
-                                else
-                                    "Muestra los Datos Disponibles como dato destacado inicial",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val cardFieldOptions = listOf(
-                        SegmentOption("SALDO", "Saldo", Icons.Rounded.AttachMoney),
-                        SegmentOption("DATOS", "Datos", Icons.Rounded.SwapVert)
-                    )
-                    ConnectedSegmentedGroup(
-                        items = cardFieldOptions,
-                        selectedValue = primaryCardFirstField,
-                        onItemSelected = { selected ->
-                            primaryCardFirstField = selected
-                            prefs.edit().putString("pref_primary_card_first_field", selected).apply()
-                        },
-                        showDotIndicator = false,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1440,11 +1637,15 @@ fun SettingsBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(
-                                        text = "Modo de Tema Oscuro/Claro",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    SettingsSearchAnchor("Modo de Tema Oscuro/Claro", requestedRow, highlightedRow, {
+                                        requestedRow = null
+                                    }, { highlightedRow = it }) {
+                                        Text(
+                                            text = "Modo de Tema Oscuro/Claro",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     Text(
                                         text = when (themeMode) {
                                             "LIGHT" -> "Forzar tema claro brillante"
@@ -1461,10 +1662,11 @@ fun SettingsBottomSheet(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         val activeThemeId = if (themeMode == "AMOLED") "DARK" else themeMode
+                        val compactLabels = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
                         val themeOptions = listOf(
-                            SegmentOption("SYSTEM", "Sistema", Icons.Rounded.Smartphone),
-                            SegmentOption("LIGHT", "Claro", Icons.Rounded.LightMode),
-                            SegmentOption("DARK", "Oscuro", Icons.Rounded.DarkMode)
+                            SegmentOption("SYSTEM", "Sistema", Icons.Rounded.Smartphone.takeUnless { compactLabels }),
+                            SegmentOption("LIGHT", "Claro", Icons.Rounded.LightMode.takeUnless { compactLabels }),
+                            SegmentOption("DARK", "Oscuro", Icons.Rounded.DarkMode.takeUnless { compactLabels })
                         )
                         ConnectedSegmentedGroup(
                             items = themeOptions,
@@ -1503,11 +1705,15 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Tema Negro AMOLED",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                SettingsSearchAnchor("Tema Negro AMOLED", requestedRow, highlightedRow, {
+                                    requestedRow = null
+                                }, { highlightedRow = it }) {
+                                    Text(
+                                        text = "Tema Negro AMOLED",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = "Aplica negro puro cuando el modo oscuro está activo",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1550,11 +1756,15 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Fuente personalizada",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                SettingsSearchAnchor("Fuente personalizada", requestedRow, highlightedRow, {
+                                    requestedRow = null
+                                }, { highlightedRow = it }) {
+                                    Text(
+                                        text = "Fuente personalizada",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = "Tipografía de ancho fijo para mejor lectura de cifras y saldos",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1597,11 +1807,15 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Colores Dinámicos",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                SettingsSearchAnchor("Colores Dinámicos", requestedRow, highlightedRow, {
+                                    requestedRow = null
+                                }, { highlightedRow = it }) {
+                                    Text(
+                                        text = "Colores Dinámicos",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
                                         "Armonizar paleta de colores con el fondo de pantalla del sistema (Android 12+)"
@@ -1650,11 +1864,15 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Desactivar Efectos Blur",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                SettingsSearchAnchor("Desactivar Efectos Blur", requestedRow, highlightedRow, {
+                                    requestedRow = null
+                                }, { highlightedRow = it }) {
+                                    Text(
+                                        text = "Desactivar Efectos Blur",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = "Desactiva los desenfoques de fondo para optimizar el rendimiento y ahorrar batería",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1675,6 +1893,9 @@ fun SettingsBottomSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
             
+
+                    }
+                    if (category == SettingsCategory.Permissions) {
             Text(
                 text = "Permisos y Accesos",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -1697,11 +1918,15 @@ fun SettingsBottomSheet(
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Estado de Permisos de la App",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        SettingsSearchAnchor("Estado de Permisos de la App", requestedRow, highlightedRow, {
+                            requestedRow = null
+                        }, { highlightedRow = it }) {
+                            Text(
+                                text = "Estado de Permisos de la App",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     PermissionItem("Llamadas directas USSD (*222#)", hasPhonePermission)
@@ -1784,6 +2009,7 @@ fun SettingsBottomSheet(
 
 
 
+                    }
                 if (showDeveloperSheet) {
                     val scope = rememberCoroutineScope()
                     var isWcagPaletteActive by remember { mutableStateOf(prefs.getBoolean("pref_use_wcag_palette", false)) }
@@ -2819,8 +3045,11 @@ fun SettingsBottomSheet(
                                     ExpressiveButton(
                                         onClick = {
                                             showDeveloperSheet = false
-                                            onDismiss()
-                                            onStartTutorial()
+                                            coroutineScope.launch {
+                                                sheetState.hide()
+                                                onDismiss()
+                                                onStartTutorial()
+                                            }
                                         },
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         shape = RoundedCornerShape(14.dp),
@@ -2968,6 +3197,7 @@ fun SettingsBottomSheet(
                 }
             }
 
+                    if (category == SettingsCategory.Updates) {
             val isUpdateAvailableHeader = (lastCheckedResult?.isUpdateAvailable == true) || 
                 (prefs.getBoolean(GitHubUpdateChecker.PREF_UPDATE_AVAILABLE, false) && 
                  GitHubUpdateChecker.isVersionNewer(
@@ -2981,12 +3211,16 @@ fun SettingsBottomSheet(
             Box(
                 modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
             ) {
-                Text(
-                    text = "Gestor de Actualizaciones",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = if (isUpdateAvailableHeader) 12.dp else 0.dp)
-                )
+                SettingsSearchAnchor("Gestor de Actualizaciones", requestedRow, highlightedRow, {
+                    requestedRow = null
+                }, { highlightedRow = it }) {
+                    Text(
+                        text = "Gestor de Actualizaciones",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = if (isUpdateAvailableHeader) 12.dp else 0.dp)
+                    )
+                }
                 if (isUpdateAvailableHeader) {
                     Box(
                         modifier = Modifier
@@ -3075,11 +3309,15 @@ fun SettingsBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Comprobación automática (cada 24h)",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            SettingsSearchAnchor("Comprobación automática (cada 24h)", requestedRow, highlightedRow, {
+                                requestedRow = null
+                            }, { highlightedRow = it }) {
+                                Text(
+                                    text = "Comprobación automática (cada 24h)",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                             Text(
                                 text = "Avisar en segundo plano cuando haya una nueva APK en GitHub",
                                 style = MaterialTheme.typography.bodySmall,
@@ -3106,11 +3344,15 @@ fun SettingsBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Buscar actualización al abrir la app",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            SettingsSearchAnchor("Buscar actualización al abrir la app", requestedRow, highlightedRow, {
+                                requestedRow = null
+                            }, { highlightedRow = it }) {
+                                Text(
+                                    text = "Buscar actualización al abrir la app",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                             Text(
                                 text = "Verificar automáticamente si hay una nueva versión disponible al iniciar",
                                 style = MaterialTheme.typography.bodySmall,
@@ -3203,13 +3445,19 @@ fun SettingsBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+                    }
+                    if (category == SettingsCategory.Data) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    SettingsSearchAnchor("Compartir MegasCU", requestedRow, highlightedRow, {
+                        requestedRow = null
+                    }, { highlightedRow = it }) {
+                        Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("Envía el APK directamente a otro dispositivo sin usar datos ni la red móvil.",
                         style = MaterialTheme.typography.bodySmall)
@@ -3279,11 +3527,15 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Borrar Datos de la App",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                                SettingsSearchAnchor("Borrar Datos de la App", requestedRow, highlightedRow, {
+                                    requestedRow = null
+                                }, { highlightedRow = it }) {
+                                    Text(
+                                        text = "Borrar Datos de la App",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
                                 Text(
                                     text = "Limpiar todos los registros y dejar valores en 0",
                                     style = MaterialTheme.typography.bodySmall,
@@ -3305,7 +3557,8 @@ fun SettingsBottomSheet(
             }
 
             // 🧪 Opciones de Prueba (Modo Desarrollador) - Tarjeta al pie de la ventana, debajo de Gestión de Datos
-            if (isDeveloperMode) {
+                    }
+            if (isDeveloperMode && category == null && !searching) {
                 Spacer(modifier = Modifier.height(16.dp))
                 val devInteraction = remember { MutableInteractionSource() }
                 Card(
@@ -3434,4 +3687,89 @@ private fun PermissionItem(label: String, isGranted: Boolean) {
             Text("Pendiente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+
+private enum class SettingsCategory(val label: String) {
+    Experience("Interfaz y experiencia"),
+    Appearance("Personalización visual"),
+    Alerts("Alertas y sincronización"),
+    Charts("Gráficas e indicadores"),
+    Security("Conectividad y seguridad"),
+    Permissions("Permisos y accesos"),
+    Updates("Actualizaciones"),
+    Data("Compartir y gestión de datos")
+}
+
+private data class SettingsSearchEntry(val category: SettingsCategory, val title: String, val aliases: String) {
+    fun matches(query: String): Boolean {
+        val haystack = normalizeSettingsText("$title $aliases")
+        return normalizeSettingsText(query).trim().split(Regex("""\s+""")).all { it in haystack }
+    }
+}
+
+private val settingsDiacritics = Regex("""\p{M}+""")
+private fun normalizeSettingsText(text: String): String =
+    settingsDiacritics.replace(java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD), "")
+        .lowercase(java.util.Locale.ROOT)
+
+private val SettingsSearchEntries = listOf(
+    SettingsSearchEntry(SettingsCategory.Experience, "Modo Simple", "minimalista"),
+    SettingsSearchEntry(SettingsCategory.Experience, "Prioridad de tarjeta principal", "saldo datos megas"),
+    SettingsSearchEntry(SettingsCategory.Experience, "Estilo de tarjeta principal", "pure focus bento"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Modo de Tema Oscuro/Claro", "sistema claro oscuro"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Tema Negro AMOLED", "negro puro"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Fuente personalizada", "space mono tipografía"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Colores Dinámicos", "android 12 fondo"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Desactivar Efectos Blur", "desenfoque"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Permiso de Notificaciones Desactivado", "autorizar avisos"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Vencimiento", "vigencia caducidad"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Segunda Alerta de Vencimiento", "refuerzo"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Umbral de Plan", "consumo porcentaje datos megas"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Consumo Diario", "límite"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Recarga de Saldo", "avisar saldo"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Umbral de Datos Bajos", "megas saldo restante"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Sincronización en Segundo Plano", "frecuencia verificación"),
+    SettingsSearchEntry(SettingsCategory.Charts, "Gráfica Lineal con Puntos", "gráfico indicadores"),
+    SettingsSearchEntry(SettingsCategory.Charts, "Estimador Alternativo de Consumo", "permiso historial ussd"),
+    SettingsSearchEntry(SettingsCategory.Charts, "Barra de Límite Diario", "progreso"),
+    SettingsSearchEntry(SettingsCategory.Security, "Soporte Doble SIM", "conectividad experimental"),
+    SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
+    SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización versión instalada manual github"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Buscar actualización al abrir la app", "inicio"),
+    SettingsSearchEntry(SettingsCategory.Data, "Compartir MegasCU", "compartir apk exportar"),
+    SettingsSearchEntry(SettingsCategory.Data, "Borrar Datos de la App", "limpiar registros restablecer")
+)
+
+@Composable
+private fun SettingsSearchAnchor(
+    title: String,
+    target: String?,
+    highlight: String?,
+    onReached: () -> Unit,
+    onHighlight: (String?) -> Unit,
+    content: @Composable () -> Unit
+) {
+    val requester = remember { BringIntoViewRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(target, placed) {
+        if (placed && title == target) {
+            requester.bringIntoView()
+            onHighlight(title)
+            onReached()
+        }
+    }
+    LaunchedEffect(highlight) {
+        if (highlight == title) {
+            kotlinx.coroutines.delay(1200)
+            onHighlight(null)
+        }
+    }
+    Box(
+        Modifier.bringIntoViewRequester(requester)
+            .then(if (highlight == title) Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)) else Modifier)
+            .onGloballyPositioned { placed = true }
+    ) { content() }
 }

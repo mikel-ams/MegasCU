@@ -87,7 +87,9 @@ fun MegasBottomBar(
                             modifier = Modifier
                                 .width(114.dp)
                                 .height(48.dp)
-                                .testTag("bottom_nav_planes_button"),
+                                .hideFromGuidedCoach()
+                                .testTag("bottom_nav_planes_button")
+                                .guidedAnchor(GuidedTarget.Purchase, 24),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -147,7 +149,8 @@ fun MegasBottomBar(
                             interactionSource = refreshInteraction,
                             modifier = Modifier
                                 .testTag("bottom_nav_refresh_button")
-                                .size(52.dp),
+                                .size(52.dp)
+                                .guidedAnchor(GuidedTarget.Refresh, 26),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
                             contentColor = Color.White,
@@ -210,6 +213,7 @@ fun MegasBottomBar(
                         modifier = Modifier
                             .width(114.dp)
                             .height(48.dp)
+                            .hideFromGuidedCoach()
                             .testTag("bottom_nav_guide_button"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,

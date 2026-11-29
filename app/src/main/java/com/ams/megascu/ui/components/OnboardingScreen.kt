@@ -1,5 +1,8 @@
 package com.ams.megascu.ui.components
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -28,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -36,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -44,7 +45,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -55,9 +55,10 @@ import com.ams.megascu.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private enum class JourneyStep { Welcome, Features, Permissions, Experience, Alerts, Finish }
+
 @Composable
 fun OnboardingScreen(
-    onRequestPermissions: () -> Unit,
     onRequestPhonePermission: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit = {},
     onRequestUsageStatsPermission: () -> Unit = {},
@@ -74,11 +75,6 @@ fun OnboardingScreen(
     expirationAlertDays: Int = 5,
     secondExpirationAlertEnabled: Boolean = false,
     secondExpirationAlertDays: Int = 2,
-    syncIntervalHours: Int = 6,
-    dualSimEnabled: Boolean = false,
-    securityEnabled: Boolean = false,
-    securityPin: String = "",
-    biometricsEnabled: Boolean = false,
     onSelectThemeMode: (String) -> Unit = {},
     onToggleDynamicColors: (Boolean) -> Unit = {},
     onToggleMonospace: (Boolean) -> Unit = {},
@@ -89,25 +85,39 @@ fun OnboardingScreen(
     onSetExpirationAlertDays: (Int) -> Unit = {},
     onToggleSecondExpirationAlert: (Boolean) -> Unit = {},
     onSetSecondExpirationAlertDays: (Int) -> Unit = {},
-    onSetSyncIntervalHours: (Int) -> Unit = {},
-    onToggleDualSim: (Boolean) -> Unit = {},
-    onToggleSecurity: (Boolean) -> Unit = {},
-    onSetSecurityPin: (String) -> Unit = {},
-    onToggleBiometrics: (Boolean) -> Unit = {},
     onFinish: () -> Unit
 ) {
-    val totalPages = 8
+    val totalPages = JourneyStep.entries.size
+    val lastPage = JourneyStep.Finish.ordinal
     val pagerState = rememberPagerState(pageCount = { totalPages })
     val coroutineScope = rememberCoroutineScope()
+
+    var navigating by remember { mutableStateOf(false) }
+    var finished by rememberSaveable { mutableStateOf(false) }
+    fun navigate(page: Int) {
+        if (navigating || finished || pagerState.isScrollInProgress) return
+        navigating = true
+        coroutineScope.launch {
+            try {
+                pagerState.animateScrollToPage(page.coerceIn(0, lastPage))
+            } finally {
+                navigating = false
+            }
+        }
+    }
+    BackHandler(enabled = pagerState.currentPage > 0 || navigating) {
+        navigate(pagerState.settledPage - 1)
+    }
+    var rootPosition by remember { mutableStateOf(Offset.Zero) }
 
     var footerSlotPos by remember { mutableStateOf<Offset?>(null) }
     var footerSlotSize by remember { mutableStateOf<IntSize?>(null) }
     var finishSlotPos by remember { mutableStateOf<Offset?>(null) }
+    var viewportTop by remember { mutableStateOf(0f) }
+    var viewportBottom by remember { mutableStateOf(0f) }
     var finishSlotSize by remember { mutableStateOf<IntSize?>(null) }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val screenWidthPx = constraints.maxWidth.toFloat()
-        val screenHeightPx = constraints.maxHeight.toFloat()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootPosition = it.positionInRoot() }) {
         val density = LocalDensity.current
 
         Scaffold(
@@ -116,26 +126,14 @@ fun OnboardingScreen(
                 TopOnboardingHeader(
                     currentPage = pagerState.currentPage,
                     totalPages = totalPages,
-                    onSkip = {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(totalPages - 1)
-                        }
-                    }
+                    onSkip = { navigate(lastPage) }
                 )
             },
             bottomBar = {
-                val areAllPermissionsGranted = hasPhonePermission && hasNotificationPermission && hasUsageStatsPermission
                 BottomNavigationFooter(
                     currentPage = pagerState.currentPage,
                     totalPages = totalPages,
-                    areAllPermissionsGranted = areAllPermissionsGranted,
-                    onPrev = {
-                        if (pagerState.currentPage > 0) {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                            }
-                        }
-                    },
+                    onPrev = { navigate(pagerState.settledPage - 1) },
                     onFooterSlotPositioned = { pos, size ->
                         footerSlotPos = pos
                         footerSlotSize = size
@@ -156,31 +154,19 @@ fun OnboardingScreen(
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
-                    when (page) {
-                        0 -> WelcomePage()
-                        1 -> FeaturesShowcasePage()
-                        2 -> PermissionsPage(
+                    when (JourneyStep.entries[page]) {
+                        JourneyStep.Welcome -> WelcomePage()
+                        JourneyStep.Features -> FeaturesShowcasePage()
+                        JourneyStep.Permissions -> PermissionsPage(
                             hasPhonePermission = hasPhonePermission,
                             hasNotificationPermission = hasNotificationPermission,
                             hasUsageStatsPermission = hasUsageStatsPermission,
                             onRequestPhonePermission = onRequestPhonePermission,
                             onRequestNotificationPermission = onRequestNotificationPermission,
-                            onRequestUsageStatsPermission = onRequestUsageStatsPermission,
-                            onRequestAll = {
-                                if (!hasPhonePermission || !hasNotificationPermission) {
-                                    onRequestPermissions()
-                                } else if (!hasUsageStatsPermission) {
-                                    onRequestUsageStatsPermission()
-                                } else {
-                                    onRequestPermissions()
-                                }
-                            }
+                            onRequestUsageStatsPermission = onRequestUsageStatsPermission
                         )
-                        3 -> SimpleModePage(
-                            isSimpleMode = isSimpleMode,
-                            onToggleSimpleMode = onToggleSimpleMode
-                        )
-                        4 -> CustomizationPage(
+                        JourneyStep.Experience -> CustomizationPage(
+                            modeChoices = { ModeChoices(isSimpleMode, onToggleSimpleMode) },
                             themeMode = themeMode,
                             useDynamicColors = useDynamicColors,
                             useMonospace = useMonospace,
@@ -188,34 +174,38 @@ fun OnboardingScreen(
                             onToggleDynamicColors = onToggleDynamicColors,
                             onToggleMonospace = onToggleMonospace
                         )
-                        5 -> AlertsAndSyncPage(
+                        JourneyStep.Alerts -> AlertsAndSyncPage(
                             dataThresholdAlertEnabled = dataThresholdAlertEnabled,
                             dataThresholdPercent = dataThresholdPercent,
                             expirationAlertDays = expirationAlertDays,
                             secondExpirationAlertEnabled = secondExpirationAlertEnabled,
                             secondExpirationAlertDays = secondExpirationAlertDays,
                             dailyLimitAlertsEnabled = dailyLimitAlertsEnabled,
-                            syncIntervalHours = syncIntervalHours,
                             onToggleDataThresholdAlerts = onToggleDataThresholdAlerts,
                             onSetDataThresholdPercent = onSetDataThresholdPercent,
                             onSetExpirationAlertDays = onSetExpirationAlertDays,
                             onToggleSecondExpirationAlert = onToggleSecondExpirationAlert,
                             onSetSecondExpirationAlertDays = onSetSecondExpirationAlertDays,
-                            onToggleDailyLimitAlerts = onToggleDailyLimitAlerts,
-                            onSetSyncIntervalHours = onSetSyncIntervalHours
-                        )
-                        6 -> ChartsAndSecurityPage(
-                            dualSimEnabled = dualSimEnabled,
-                            securityEnabled = securityEnabled,
-                            securityPin = securityPin,
-                            dailyLimitAlertsEnabled = dailyLimitAlertsEnabled,
-                            onToggleDualSim = onToggleDualSim,
-                            onToggleSecurity = onToggleSecurity,
-                            onSetSecurityPin = onSetSecurityPin,
                             onToggleDailyLimitAlerts = onToggleDailyLimitAlerts
                         )
-                        7 -> FinishPage(
-                            hasAllPermissions = hasPhonePermission && hasNotificationPermission && hasUsageStatsPermission,
+                        JourneyStep.Finish -> FinishPage(
+                            permissionSummary = "Teléfono: " + permissionStatus(hasPhonePermission) +
+                                "\nNotificaciones: " + notificationPermissionStatus(hasNotificationPermission) +
+                                "\nUso de datos: " + permissionStatus(hasUsageStatsPermission),
+                            notificationsBlocked = android.os.Build.VERSION.SDK_INT >= 33 && !hasNotificationPermission,
+                            experienceSummary = (if (isSimpleMode) "Modo Simple" else "Modo Normal") +
+                                "\nTema: " + when (themeMode) {
+                                    "LIGHT" -> "Claro"
+                                    "DARK" -> "Oscuro"
+                                    "AMOLED" -> "AMOLED"
+                                    else -> "Sistema"
+                                } +
+                                " · Alertas de consumo " + (if (dataThresholdAlertEnabled || dailyLimitAlertsEnabled) "activas" else "desactivadas"),
+                            hasAllPermissions = hasPhonePermission && (hasNotificationPermission || android.os.Build.VERSION.SDK_INT < 33) && hasUsageStatsPermission,
+                            onViewport = { top, bottom ->
+                                viewportTop = top
+                                viewportBottom = bottom
+                            },
                             onFinishSlotPositioned = { pos, size ->
                                 finishSlotPos = pos
                                 finishSlotSize = size
@@ -226,155 +216,42 @@ fun OnboardingScreen(
             }
         }
 
-        // Botón único unificado interactivo desde la pantalla 1 hasta la pantalla 8
-        val defaultFooterW = with(density) { 146.dp.toPx() }
-        val defaultFooterH = with(density) { 50.dp.toPx() }
-        val defaultFooterX = screenWidthPx - with(density) { 24.dp.toPx() } - defaultFooterW
-        val defaultFooterY = screenHeightPx - with(density) { 66.dp.toPx() }
-
-        val defaultFinishW = with(density) { 256.dp.toPx() }
-        val defaultFinishH = with(density) { 62.dp.toPx() }
-        val defaultFinishX = (screenWidthPx - defaultFinishW) / 2f
-        val defaultFinishY = with(density) { 340.dp.toPx() }
-
-        val startX = footerSlotPos?.x ?: defaultFooterX
-        val startY = footerSlotPos?.y ?: defaultFooterY
-        val startW = footerSlotSize?.width?.toFloat() ?: defaultFooterW
-        val startH = footerSlotSize?.height?.toFloat() ?: defaultFooterH
-
-        val targetW = finishSlotSize?.width?.toFloat() ?: defaultFinishW
-        val targetH = finishSlotSize?.height?.toFloat() ?: defaultFinishH
-        val targetX = (finishSlotPos?.x ?: defaultFinishX) + ((finishSlotSize?.width?.toFloat() ?: defaultFinishW) - targetW) / 2f
-        val targetY = finishSlotPos?.y ?: defaultFinishY
-
-        val pagePos = pagerState.currentPage + pagerState.currentPageOffsetFraction
-        val morphProgress = (pagePos - 6f).coerceIn(0f, 1f)
-
-        val currentX = lerp(startX, targetX, morphProgress)
-        val currentY = lerp(startY, targetY, morphProgress)
-        val currentW = lerp(startW, targetW, morphProgress)
-        val currentH = lerp(startH, targetH, morphProgress)
-
-        val areAllPermissionsGranted = hasPhonePermission && hasNotificationPermission && hasUsageStatsPermission
-
-        ExpressiveButton(
-            onClick = {
-                if (morphProgress >= 0.5f) {
-                    onFinish()
-                } else if (pagerState.currentPage == 2 && !areAllPermissionsGranted) {
-                    if (!hasPhonePermission || !hasNotificationPermission) {
-                        onRequestPermissions()
-                    } else if (!hasUsageStatsPermission) {
-                        onRequestUsageStatsPermission()
-                    } else {
-                        onRequestPermissions()
-                    }
-                } else if (pagerState.currentPage < totalPages - 1) {
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                    }
-                } else {
-                    onFinish()
-                }
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary
-            ),
-            shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-            modifier = Modifier
-                .layout { measurable, _ ->
-                    val w = currentW.roundToInt().coerceAtLeast(1)
-                    val h = currentH.roundToInt().coerceAtLeast(1)
-                    val placeable = measurable.measure(Constraints.fixed(w, h))
-                    layout(w, h) {
-                        placeable.place(0, 0)
-                    }
-                }
-                .offset { IntOffset(currentX.roundToInt(), currentY.roundToInt()) }
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Estado Pantallas 1 a 7: Siguiente / Otorgar
-                val buttonState = if (pagerState.currentPage == 2 && !areAllPermissionsGranted) {
-                    FooterButtonState.OTORGAR
-                } else {
-                    FooterButtonState.SIGUIENTE
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+        val start = footerSlotPos
+        val startSize = footerSlotSize
+        val end = finishSlotPos
+        val endSize = finishSlotSize
+        if (start != null && startSize != null) {
+            val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            val progress = if (end != null) (position - (lastPage - 1)).coerceIn(0f, 1f) else 0f
+            val target = end ?: start
+            val targetSize = endSize ?: startSize
+            val x = lerp(start.x, target.x, progress) - rootPosition.x
+            val y = lerp(start.y, target.y, progress) - rootPosition.y
+            val width = lerp(startSize.width.toFloat(), targetSize.width.toFloat(), progress)
+            val height = lerp(startSize.height.toFloat(), targetSize.height.toFloat(), progress)
+            val finalPage = pagerState.currentPage == lastPage
+            val visible = !finalPage || pagerState.isScrollInProgress ||
+                (end != null && y >= viewportTop - rootPosition.y && y + height <= viewportBottom - rootPosition.y + 1f)
+            if (visible) {
+                ExpressiveButton(
+                    onClick = {
+                        if (!navigating && !finished && !pagerState.isScrollInProgress) {
+                            if (pagerState.settledPage == lastPage) {
+                                finished = true
+                                onFinish()
+                            } else {
+                                navigate(pagerState.settledPage + 1)
+                            }
+                        }
+                    },
+                    enabled = !navigating && !finished && !pagerState.isScrollInProgress,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp)
-                        .graphicsLayer {
-                            val p = ((0.5f - morphProgress) / 0.5f).coerceIn(0f, 1f)
-                            alpha = p
-                            scaleX = 0.85f + 0.15f * p
-                            scaleY = 0.85f + 0.15f * p
-                        }
+                        .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                        .size(with(density) { width.toDp() }, with(density) { height.toDp() })
                 ) {
-                    AnimatedContent(
-                        targetState = buttonState,
-                        transitionSpec = {
-                            (fadeIn(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) +
-                             scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)))
-                                .togetherWith(
-                                    fadeOut(animationSpec = tween(150)) +
-                                    scaleOut(targetScale = 0.85f, animationSpec = tween(150))
-                                )
-                        },
-                        label = "unified_button_next_state"
-                    ) { state ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = when (state) {
-                                    FooterButtonState.OTORGAR -> "Otorgar"
-                                    else -> "Siguiente"
-                                },
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = if (state == FooterButtonState.OTORGAR) Icons.Rounded.AdminPanelSettings else Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Estado Pantalla 8: Comenzar Experiencia MegasCU con márgenes internos aumentados (+3dp)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 27.dp, vertical = 3.dp)
-                        .graphicsLayer {
-                            val p = ((morphProgress - 0.5f) / 0.5f).coerceIn(0f, 1f)
-                            alpha = p
-                            scaleX = 0.85f + 0.15f * p
-                            scaleY = 0.85f + 0.15f * p
-                        }
-                ) {
-                    Text(
-                        text = "Comenzar Experiencia\nMegasCU",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 19.sp
-                    )
+                    JourneyActionLabel(finalPage)
                 }
             }
         }
@@ -540,7 +417,7 @@ private fun TopOnboardingHeader(
             .fillMaxWidth()
             .statusBarsPadding()
             .background(Color.Transparent)
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -549,7 +426,7 @@ private fun TopOnboardingHeader(
         Badge(
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.height(32.dp).padding(horizontal = 4.dp)
+            modifier = Modifier.heightIn(min = 32.dp).padding(horizontal = 4.dp)
         ) {
             Text(
                 text = "Paso ${currentPage + 1} de $totalPages",
@@ -569,7 +446,7 @@ private fun TopOnboardingHeader(
         ) {
             ExpressiveTextButton(
                 onClick = onSkip,
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {
                 Text(
@@ -584,17 +461,28 @@ private fun TopOnboardingHeader(
     }
 }
 
-private enum class FooterButtonState {
-    OTORGAR,
-    SIGUIENTE,
-    COMENZAR
+private fun permissionStatus(granted: Boolean) = if (granted) "concedido" else "pendiente"
+
+private fun notificationPermissionStatus(granted: Boolean) =
+    if (android.os.Build.VERSION.SDK_INT < 33) "no requiere permiso" else permissionStatus(granted)
+
+@Composable
+private fun JourneyActionLabel(finalPage: Boolean) {
+    Text(
+        if (finalPage) "Comenzar experiencia MegasCU" else "Siguiente",
+        fontWeight = FontWeight.ExtraBold,
+        textAlign = TextAlign.Center
+    )
+    if (!finalPage) {
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(20.dp))
+    }
 }
 
 @Composable
 private fun BottomNavigationFooter(
     currentPage: Int,
     totalPages: Int,
-    areAllPermissionsGranted: Boolean = true,
     onPrev: () -> Unit,
     onFooterSlotPositioned: (Offset, IntSize) -> Unit = { _, _ -> }
 ) {
@@ -653,11 +541,11 @@ private fun BottomNavigationFooter(
                     onClick = onPrev,
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
-                    modifier = Modifier.height(50.dp)
+                    modifier = Modifier.heightIn(min = 50.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Atrás",
+                        contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -665,40 +553,16 @@ private fun BottomNavigationFooter(
                 }
             }
 
-            if (currentPage == 0) {
-                Spacer(modifier = Modifier.width(1.dp))
-            }
-
-            // Slot de anclaje para el botón Siguiente unificado e interactivo
-            Box(
-                modifier = Modifier
-                    .height(50.dp)
-                    .onGloballyPositioned { coords ->
-                        if (coords.isAttached) {
-                            onFooterSlotPositioned(coords.positionInRoot(), coords.size)
-                        }
-                    }
+            Spacer(Modifier.weight(1f))
+            Row(
+                modifier = Modifier.heightIn(min = 50.dp)
+                    .onGloballyPositioned { onFooterSlotPositioned(it.positionInRoot(), it.size) }
+                    .clearAndSetSemantics {}
+                    .graphicsLayer { alpha = 0f }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(horizontal = 24.dp)
-                        .graphicsLayer { alpha = 0f }
-                ) {
-                    Text(
-                        text = if (currentPage == 2 && !areAllPermissionsGranted) "Otorgar" else "Siguiente",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = if (currentPage == 2 && !areAllPermissionsGranted) Icons.Rounded.AdminPanelSettings else Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                JourneyActionLabel(false)
             }
         }
     }
@@ -821,7 +685,7 @@ private fun WelcomePage() {
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Bienvenido a MegasCU",
+            text = "Tus megas. Tu control.",
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -952,6 +816,23 @@ private fun WelcomeHighlightRow(
 // PAGE 1: FEATURES SHOWCASE
 // ----------------------------------------------------
 @Composable
+private fun JourneyPreview(title: String, detail: String, icon: ImageVector) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(detail, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
 private fun FeaturesShowcasePage() {
     val scrollState = rememberScrollState()
     ProgressiveFadedBox(
@@ -969,8 +850,9 @@ private fun FeaturesShowcasePage() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                JourneyPreview("Consulta rápida · Ejemplo", "Datos disponibles: 8,50 GB", Icons.Rounded.Bolt)
                 Text(
-                    text = "Diseñado para Cubacel",
+                    text = "Todo Cubacel, en un lugar.",
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -1084,8 +966,7 @@ private fun PermissionsPage(
     hasUsageStatsPermission: Boolean,
     onRequestPhonePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
-    onRequestUsageStatsPermission: () -> Unit,
-    onRequestAll: () -> Unit
+    onRequestUsageStatsPermission: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     ProgressiveFadedBox(
@@ -1103,8 +984,9 @@ private fun PermissionsPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+        JourneyPreview("Permisos", "Activa solo lo que necesites", Icons.Rounded.Shield)
         Text(
-            text = "Permisos de la App",
+            text = "Tú tienes el control.",
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -1115,7 +997,7 @@ private fun PermissionsPage(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Para brindarte un servicio automático e integral, activa los siguientes permisos:",
+            text = "Activa los permisos que necesites. Puedes continuar y configurarlos más tarde.",
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             ),
@@ -1141,8 +1023,9 @@ private fun PermissionsPage(
                 PermissionSegmentRow(
                     icon = Icons.Rounded.NotificationsActive,
                     title = "Notificaciones",
-                    description = "Envío de alertas a tiempo sobre el vencimiento de tus datos.",
-                    isGranted = hasNotificationPermission,
+                    description = if (android.os.Build.VERSION.SDK_INT < 33) "Este Android no requiere solicitar este permiso." else "Envío de alertas a tiempo sobre el vencimiento de tus datos.",
+                    isGranted = hasNotificationPermission || android.os.Build.VERSION.SDK_INT < 33,
+                    statusLabel = if (android.os.Build.VERSION.SDK_INT < 33) "No aplica" else if (hasNotificationPermission) "Activo" else "Conceder",
                     onClick = onRequestNotificationPermission
                 )
             }
@@ -1186,70 +1069,8 @@ private fun PermissionsPage(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        val areAllGranted = hasPhonePermission && hasNotificationPermission && hasUsageStatsPermission
-
-        AnimatedContent(
-            targetState = areAllGranted,
-            transitionSpec = {
-                (fadeIn(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) +
-                 scaleIn(initialScale = 0.9f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)))
-                    .togetherWith(
-                        fadeOut(animationSpec = tween(150)) +
-                        scaleOut(targetScale = 0.9f, animationSpec = tween(150))
-                    )
-            },
-            label = "permissions_page_action_transition"
-        ) { allGranted ->
-            if (allGranted) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(vertical = 14.dp, horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "¡Todos los permisos concedidos!",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            } else {
-                ExpressiveButton(
-                    onClick = onRequestAll,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Security,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Solicitar Permisos Requeridos",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
+        if (!hasNotificationPermission && android.os.Build.VERSION.SDK_INT >= 33) {
+            Text("Sin permiso de notificaciones no se podrán mostrar avisos.")
         }
     }
 }
@@ -1262,6 +1083,7 @@ private fun PermissionSegmentRow(
     title: String,
     description: String,
     isGranted: Boolean,
+    statusLabel: String = if (isGranted) "Activo" else "Conceder",
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -1314,7 +1136,7 @@ private fun PermissionSegmentRow(
             color = if (isGranted) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         ) {
             Text(
-                text = if (isGranted) "Activo" else "Conceder",
+                text = statusLabel,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
                     color = if (isGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1333,6 +1155,7 @@ private fun CustomizationPage(
     themeMode: String,
     useDynamicColors: Boolean,
     useMonospace: Boolean,
+    modeChoices: @Composable () -> Unit,
     onSelectThemeMode: (String) -> Unit,
     onToggleDynamicColors: (Boolean) -> Unit,
     onToggleMonospace: (Boolean) -> Unit
@@ -1356,7 +1179,7 @@ private fun CustomizationPage(
                 verticalArrangement = Arrangement.Center
             ) {
         Text(
-            text = "Personalización",
+            text = "A tu manera.",
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -1375,6 +1198,9 @@ private fun CustomizationPage(
         )
 
         Spacer(modifier = Modifier.height(20.dp))
+
+        modeChoices()
+        Spacer(Modifier.height(20.dp))
 
         // Theme Options
         Text(
@@ -1688,23 +1514,19 @@ private fun ThemeCardOption(
 @Composable
 private fun FinishPage(
     hasAllPermissions: Boolean,
+    permissionSummary: String,
+    experienceSummary: String,
+    notificationsBlocked: Boolean,
+    onViewport: (Float, Float) -> Unit,
     onFinishSlotPositioned: (Offset, IntSize) -> Unit = { _, _ -> }
 ) {
     val scrollState = rememberScrollState()
-    val infiniteTransition = rememberInfiniteTransition(label = "checkAnim")
-    val checkScale by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "checkScale"
-    )
-
     ProgressiveFadedBox(
         scrollState = scrollState,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().onGloballyPositioned {
+            val top = it.positionInRoot().y
+            onViewport(top, top + it.size.height)
+        }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val minHeight = maxHeight
@@ -1728,10 +1550,9 @@ private fun FinishPage(
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
                                 .size(46.dp)
-                                .scale(checkScale)
                         )
                     }
                 }
@@ -1739,7 +1560,7 @@ private fun FinishPage(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "¡Todo Listo!",
+                    text = "¡Todo listo!",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 24.sp,
@@ -1789,7 +1610,7 @@ private fun FinishPage(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = if (hasAllPermissions) "Permisos totalmente concedidos" else "Puedes conceder permisos más tarde en Ajustes",
+                                text = permissionSummary,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.5.sp
@@ -1821,7 +1642,7 @@ private fun FinishPage(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "Procesamiento 100% privado en el dispositivo",
+                                text = experienceSummary,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.5.sp
@@ -1832,31 +1653,24 @@ private fun FinishPage(
                     }
                 }
 
-                // Margen superior aumentado para el botón
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Slot de anclaje para el botón interactivo transformable ajustado al texto con extremos completamente redondos
+                if (!hasAllPermissions) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (notificationsBlocked) "Sin permiso de notificaciones no se podrán entregar avisos."
+                        else "Las funciones sin permiso estarán limitadas.",
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
                 Box(
-                    modifier = Modifier
-                        .wrapContentWidth()
-                        .height(62.dp)
-                        .onGloballyPositioned { coords ->
-                            if (coords.isAttached) {
-                                onFinishSlotPositioned(coords.positionInRoot(), coords.size)
-                            }
-                        },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)
+                        .onGloballyPositioned { onFinishSlotPositioned(it.positionInRoot(), it.size) }
+                        .clearAndSetSemantics {}
+                        .graphicsLayer { alpha = 0f }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Comenzar Experiencia\nMegasCU",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 19.sp,
-                        modifier = Modifier
-                            .padding(horizontal = 37.dp, vertical = 3.dp)
-                            .graphicsLayer { alpha = 0f }
-                    )
+                    JourneyActionLabel(true)
                 }
 
                 // Margen inferior aumentado para el botón
@@ -1870,49 +1684,11 @@ private fun FinishPage(
 // PAGE 2: MODO SIMPLE VS NORMAL
 // ----------------------------------------------------
 @Composable
-private fun SimpleModePage(
+private fun ModeChoices(
     isSimpleMode: Boolean,
     onToggleSimpleMode: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val scrollState = rememberScrollState()
-
-    ProgressiveFadedBox(
-        scrollState = scrollState,
-        modifier = Modifier.fillMaxSize()
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val minHeight = maxHeight
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = minHeight)
-                    .verticalScroll(scrollState)
-                    .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-        Text(
-            text = "Modo de Visualización",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground
-            ),
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = "Selecciona la experiencia visual que prefieras. Puedes alternar en cualquier momento desde los ajustes.",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
         // Opciones lado a lado en Row
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1964,9 +1740,6 @@ private fun SimpleModePage(
                 }
             }
         }
-    }
-}
-}
 }
 
 @Composable
@@ -2122,302 +1895,6 @@ private fun ModeSelectionCard(
 }
 
 @Composable
-private fun NormalModePreviewGraphic() {
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(14.dp)),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Mini Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                    )
-                    Text(
-                        text = "MegasCU",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                    )
-                }
-            }
-
-            // Mini Balance Card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "SALDO PRINCIPAL",
-                            fontSize = 6.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            text = "$ 250.00 CUP",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    ) {
-                        Text(
-                            text = "28 días",
-                            fontSize = 6.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            // Mini Packages Grid
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                ) {
-                    Column(modifier = Modifier.padding(4.dp)) {
-                        Text("LTE", fontSize = 6.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                        Text("4.5 GB", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    }
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                ) {
-                    Column(modifier = Modifier.padding(4.dp)) {
-                        Text("TODAS REDES", fontSize = 6.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
-                        Text("3.7 GB", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                    }
-                }
-            }
-
-            // Mini Min/SMS Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Minutos", fontSize = 6.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("35 min", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("SMS", fontSize = 6.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("40 SMS", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-
-            // Mini Bottom Bar Simulation
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                    Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                    Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                    Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SimpleModePreviewGraphic() {
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(14.dp)),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Mini Header simple
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "MegasCU",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(9.dp)
-                    )
-                }
-            }
-
-            // Hero Mega Numbers
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "DATOS TOTALES",
-                    fontSize = 7.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 0.5.sp
-                )
-                Text(
-                    text = "8.2 GB",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                // Clean Progress Bar
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .height(6.dp),
-                    shape = RoundedCornerShape(3.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .fillMaxHeight()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.primary,
-                                        MaterialTheme.colorScheme.tertiary
-                                    )
-                                ),
-                                RoundedCornerShape(3.dp)
-                            )
-                    )
-                }
-            }
-
-            // Minimal Footer Card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Saldo", fontSize = 6.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$ 250 CUP", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = "28 días",
-                            fontSize = 7.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ----------------------------------------------------
-// PAGE 4: ALERTA Y SINCRONIZACIÓN
-// ----------------------------------------------------
-@Composable
 private fun AlertsAndSyncPage(
     dataThresholdAlertEnabled: Boolean,
     dataThresholdPercent: Int,
@@ -2425,14 +1902,12 @@ private fun AlertsAndSyncPage(
     secondExpirationAlertEnabled: Boolean,
     secondExpirationAlertDays: Int,
     dailyLimitAlertsEnabled: Boolean,
-    syncIntervalHours: Int,
     onToggleDataThresholdAlerts: (Boolean) -> Unit,
     onSetDataThresholdPercent: (Int) -> Unit,
     onSetExpirationAlertDays: (Int) -> Unit,
     onToggleSecondExpirationAlert: (Boolean) -> Unit,
     onSetSecondExpirationAlertDays: (Int) -> Unit,
-    onToggleDailyLimitAlerts: (Boolean) -> Unit,
-    onSetSyncIntervalHours: (Int) -> Unit
+    onToggleDailyLimitAlerts: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val scrollState = rememberScrollState()
@@ -2452,8 +1927,9 @@ private fun AlertsAndSyncPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                JourneyPreview("Aviso de ejemplo", "Te quedan 2 días para renovar tus datos.", Icons.Rounded.NotificationsActive)
                 Text(
-                    text = "Alerta y Sincronización",
+                    text = "Que nada te tome por sorpresa.",
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -2681,373 +2157,20 @@ private fun AlertsAndSyncPage(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Card 3: Sincronización en Segundo Plano
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            )
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Sync,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Frecuencia de Sincronización",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Intervalo de verificación automática en segundo plano",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        )
-                    }
-                }
-
-                val syncOptions = listOf(
-                    SegmentOption(1, "1h"),
-                    SegmentOption(3, "3h"),
-                    SegmentOption(6, "6h"),
-                    SegmentOption(12, "12h"),
-                    SegmentOption(24, "24h")
-                )
-                ConnectedSegmentedGroup(
-                    items = syncOptions,
-                    selectedValue = syncIntervalHours,
-                    onItemSelected = { onSetSyncIntervalHours(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            Text("Aviso de límite diario", Modifier.weight(1f))
+            ExpressiveSwitch(dailyLimitAlertsEnabled, onToggleDailyLimitAlerts)
         }
-    }
-}
-}
-}
-
-// ----------------------------------------------------
-// PAGE 5: GRÁFICOS E INDICADORES / CONECTIVIDAD Y SEGURIDAD
-// ----------------------------------------------------
-@Composable
-private fun ChartsAndSecurityPage(
-    dualSimEnabled: Boolean,
-    securityEnabled: Boolean,
-    securityPin: String,
-    dailyLimitAlertsEnabled: Boolean,
-    onToggleDualSim: (Boolean) -> Unit,
-    onToggleSecurity: (Boolean) -> Unit,
-    onSetSecurityPin: (String) -> Unit,
-    onToggleDailyLimitAlerts: (Boolean) -> Unit
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
-    val haptic = LocalHapticFeedback.current
-    var isLineChart by remember { mutableStateOf(prefs.getBoolean("pref_use_line_chart", true)) }
-    var showPinSetupDialog by remember { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-
-    ProgressiveFadedBox(
-        scrollState = scrollState,
-        modifier = Modifier.fillMaxSize()
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val minHeight = maxHeight
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = minHeight)
-                    .verticalScroll(scrollState)
-                    .padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-            Text(
-                text = "Graficas y Seguridad",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground
-                ),
-                textAlign = TextAlign.Center
-            )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
+        Spacer(Modifier.height(12.dp))
         Text(
-            text = "Ajusta las métricas de consumo y las opciones de protección y conectividad.",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            textAlign = TextAlign.Center
+            "La sincronización y los parámetros avanzados están en Ajustes.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = "Gráficos e Indicadores",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Tarjeta Segmentada: Gráficos e Indicadores
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            // Segmento Superior: Gráfica Lineal con Puntos
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ShowChart,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Gráfica Lineal con Puntos",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Líneas suaves con puntos e indicadores numéricos",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            )
-                        }
-                    }
-                    ExpressiveSwitch(
-                        checked = isLineChart,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            isLineChart = it
-                            prefs.edit().putBoolean("pref_use_line_chart", it).apply()
-                        }
-                    )
-                }
-            }
-
-            // Segmento Inferior: Barra de Límite Diario
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Analytics,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Barra de Límite Diario",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Mostrar barra de progreso diario sugerido en pantalla principal",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            )
-                        }
-                    }
-                    ExpressiveSwitch(
-                        checked = dailyLimitAlertsEnabled,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            prefs.edit().putBoolean("pref_show_daily_recommendation_bar", it).apply()
-                            onToggleDailyLimitAlerts(it)
-                        }
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = "Seguridad y Control",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val pinCardInteraction = remember { MutableInteractionSource() }
-        Card(
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                showPinSetupDialog = true
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .expressivePressEffect(interactionSource = pinCardInteraction),
-            interactionSource = pinCardInteraction,
-            shape = rememberExpressiveMorphShape(
-                defaultRadius = 18.dp,
-                pressedRadius = 10.dp,
-                interactionSource = pinCardInteraction
-            ),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Security,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = "Seguridad y Control",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (securityEnabled && securityPin.isNotEmpty())
-                                "PIN configurado. Toca para cambiar o gestionar"
-                            else
-                                "Toca para establecer PIN nuevo y proteger la app",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        )
-                    }
-                }
-
-                Surface(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showPinSetupDialog = true
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 8.dp)
-                ) {
-                    Text(
-                        text = if (securityEnabled && securityPin.isNotEmpty()) "Activo" else "Configurar",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
-
-        var pinSuccessMessage by remember { mutableStateOf(false) }
-
-        if (showPinSetupDialog) {
-            PinSetupDialog(
-                onPinSet = { newPin ->
-                    onSetSecurityPin(newPin)
-                    onToggleSecurity(true)
-                    showPinSetupDialog = false
-                    pinSuccessMessage = true
-                },
-                onDismiss = {
-                    showPinSetupDialog = false
-                }
-            )
-        }
-
-        AnimatedVisibility(
-            visible = pinSuccessMessage || (securityEnabled && securityPin.isNotEmpty()),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            Column {
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "PIN de seguridad configurado y aplicado correctamente.",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 }

@@ -2,29 +2,22 @@
 
 package com.ams.megascu.ui.components
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -95,7 +88,9 @@ fun <T> ConnectedSegmentedGroup(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .height(height),
+                .heightIn(min = maxOf(height, 48.dp))
+                .height(IntrinsicSize.Min)
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -111,15 +106,8 @@ fun <T> ConnectedSegmentedGroup(
 
             items.forEachIndexed { index, item ->
                 val isSelected = item.value == selectedValue
-                val targetWeight = if (isSelected) 1.38f else 1.0f
-                val animatedWeight by animateFloatAsState(
-                    targetValue = targetWeight,
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    label = "btn_weight_$index"
-                )
-
                 val buttonShapes = when {
-                    total == 1 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    total == 1 -> ToggleButtonDefaults.shapes()
                     index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     index == total - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -132,7 +120,7 @@ fun <T> ConnectedSegmentedGroup(
                         onItemSelected(item.value)
                     },
                     modifier = Modifier
-                        .weight(animatedWeight)
+                        .weight(1f)
                         .fillMaxHeight(),
                     shapes = buttonShapes,
                     colors = ToggleButtonDefaults.colors(
@@ -143,30 +131,22 @@ fun <T> ConnectedSegmentedGroup(
                     ),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                 ) {
-                    // Expressive Animated Dot indicator (•)
                     if (showDotIndicator) {
-                        AnimatedVisibility(
-                            visible = isSelected,
-                            enter = (scaleIn(
-                                initialScale = 0f,
-                                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
-                            ) + fadeIn(animationSpec = tween(150))),
-                            exit = (scaleOut(
-                                targetScale = 0f,
-                                animationSpec = tween(120)
-                            ) + fadeOut(animationSpec = tween(100)))
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "•",
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = (fontSize.value + 4).sp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    lineHeight = (fontSize.value + 4).sp
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                            }
-                        }
+                        val dotAlpha by animateFloatAsState(
+                            targetValue = if (isSelected) 1f else 0f,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "segmentSelectionDot"
+                        )
+                        Text(
+                            text = "•",
+                            fontWeight = FontWeight.Black,
+                            fontSize = fontSize,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier
+                                .clearAndSetSemantics {}
+                                .graphicsLayer { alpha = dotAlpha }
+                        )
+                        Spacer(Modifier.width(3.dp))
                     }
 
                     if (item.icon != null) {
@@ -183,9 +163,7 @@ fun <T> ConnectedSegmentedGroup(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             fontSize = fontSize
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        )
                     )
                 }
             }

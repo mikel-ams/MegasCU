@@ -7,6 +7,18 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ---
 
+## [0.11.0_(267)] - 2026-11-29 — Estable
+
+### Añadido
+- **Experiencia Expressive:** Bienvenida guiada, tutorial sobre la pantalla real y estilos Pure, Focus y Bento para personalizar Inicio.
+- **Widgets y accesos directos:** Vistas previas fieles, configuración visual de widgets y accesos tonales para saldo, datos e historial.
+- **Calendario:** Vista adaptativa de vencimientos con navegación mensual, eventos claros y estados accesibles.
+
+### Cambiado
+- **Interfaz:** Diseño Expressive aplicado a Inicio, Ajustes y ventanas, conservando las funciones y preferencias existentes.
+
+---
+
 ## [0.10.0_(266)] - 2026-11-27 — Estable
 
 ### Cambiado

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="2.6" android:scaleY="2.6" android:translateX="22.8" android:translateY="22.8">
+        <path android:fillColor="#00000000" android:strokeColor="@color/megascu_shortcut_fg" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6 3.5 H18 Q21.5 3.5 21.5 7 V17 Q21.5 20.5 18 20.5 H6 Q2.5 20.5 2.5 17 V7 Q2.5 3.5 6 3.5 Z" />
+        <path android:fillColor="#00000000" android:strokeColor="@color/megascu_shortcut_fg" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6 15.5 C7.6 15.5 8 9 10 9 S12.6 14 14 14 S16.6 7.5 18 7.5" />
+    </group>
+</vector>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="megascu_shortcut_bg">#DFD1FF</color>
+    <color name="megascu_shortcut_fg">#4A00DF</color>
+</resources>

@@ -9,7 +9,7 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_megas_4x2"
     android:previewImage="@drawable/ic_widget_preview_4x2"
-    android:previewLayout="@layout/widget_megas_4x2"
+    android:previewLayout="@layout/widget_picker_preview_4x2"
     android:resizeMode="horizontal|vertical"
     android:description="@string/widget_description"
     android:widgetCategory="home_screen" />

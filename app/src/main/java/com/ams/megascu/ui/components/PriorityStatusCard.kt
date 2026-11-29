@@ -407,8 +407,11 @@ fun PriorityStatusCard(
         mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
     }
 
+    var homeStyle by remember(prefs) { mutableStateOf(HomeCardStyle.read(prefs)) }
+
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key == HomeCardStyle.Preference || key == null) homeStyle = HomeCardStyle.read(p)
             if (key == "pref_primary_card_first_field") {
                 primaryCardFirstField = p.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO"
             }
@@ -447,6 +450,8 @@ fun PriorityStatusCard(
         } else {
             contentColor.copy(alpha = 0.85f)
         }
+        val featuredTint = contentColor.copy(alpha = 0.16f)
+        val cellTint = contentColor.copy(alpha = 0.08f)
         val badgeBgColor = contentColor.copy(alpha = 0.15f)
 
         val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
@@ -476,6 +481,7 @@ fun PriorityStatusCard(
                     )
                 )
                 .clip(RoundedCornerShape(28.dp))
+                .guidedAnchor(GuidedTarget.Resources, 28)
                 .clickable(
                     interactionSource = cardInteraction,
                     indication = ripple()
@@ -541,6 +547,7 @@ fun PriorityStatusCard(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .homeMetricSurface(homeStyle, featured = true, tint = featuredTint)
                                 .clip(RoundedCornerShape(10.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
@@ -570,6 +577,7 @@ fun PriorityStatusCard(
                                     Spacer(modifier = Modifier.width(if (isNarrowOrLargeFont) 4.dp else 6.dp))
                                     ExpressiveDaysChip(
                                         days = planStatus?.dataDays ?: 0,
+                                        modifier = Modifier.guidedAnchor(GuidedTarget.Expiry, 6),
                                         containerColor = daysBadgeBg,
                                         contentColor = daysBadgeText,
                                         reveal = revealPrimaryValues
@@ -590,6 +598,7 @@ fun PriorityStatusCard(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
                                     .clip(RoundedCornerShape(10.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
@@ -617,6 +626,7 @@ fun PriorityStatusCard(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
                                     .clip(RoundedCornerShape(10.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.End
@@ -663,6 +673,7 @@ fun PriorityStatusCard(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .homeMetricSurface(homeStyle, featured = true, tint = featuredTint)
                                 .clip(RoundedCornerShape(10.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
@@ -696,6 +707,7 @@ fun PriorityStatusCard(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
                                     .clip(RoundedCornerShape(10.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
@@ -727,6 +739,7 @@ fun PriorityStatusCard(
                                         Spacer(modifier = Modifier.width(if (isNarrowOrLargeFont) 3.dp else 4.dp))
                                         ExpressiveDaysChip(
                                             days = planStatus?.dataDays ?: 0,
+                                            modifier = Modifier.guidedAnchor(GuidedTarget.Expiry, 6),
                                             containerColor = daysBadgeBg,
                                             contentColor = daysBadgeText,
                                             reveal = revealPrimaryValues
@@ -739,6 +752,7 @@ fun PriorityStatusCard(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
                                     .clip(RoundedCornerShape(10.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.End
@@ -794,6 +808,7 @@ fun PriorityStatusCard(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
                                 .clip(RoundedCornerShape(10.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
@@ -845,6 +860,7 @@ fun PriorityStatusCard(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
                                 .clip(RoundedCornerShape(10.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.End
@@ -1122,6 +1138,7 @@ fun SimplePriorityStatusCard(
                 )
             )
             .clip(RoundedCornerShape(24.dp))
+            .guidedAnchor(GuidedTarget.Resources, 24)
             .clickable(
                 interactionSource = simpleCardInteraction,
                 indication = ripple()
@@ -1290,6 +1307,7 @@ fun SimplePriorityStatusCard(
                             if (dataDays > 0) {
                                 ExpressiveDaysChip(
                                     days = dataDays,
+                                    modifier = Modifier.guidedAnchor(GuidedTarget.Expiry, 6),
                                     containerColor = daysBadgeBg,
                                     contentColor = daysBadgeText,
                                     reveal = revealPrimaryValues

@@ -9,7 +9,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -138,14 +137,7 @@ fun Modifier.expressivePressEffect(
     }
 }
 
-private fun expressiveButtonShape(requested: Shape): Shape = requested
-
-private fun expressivePressedShape(requested: Shape): Shape =
-    when (requested) {
-        CircleShape -> RoundedCornerShape(12.dp)
-        is RoundedCornerShape -> RoundedCornerShape(12.dp)
-        else -> RoundedCornerShape(12.dp)
-    }
+private val ExpressivePressedShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun ExpressiveButton(
@@ -165,8 +157,8 @@ fun ExpressiveButton(
         modifier = modifier,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(
-            shape = expressiveButtonShape(shape),
-            pressedShape = expressivePressedShape(shape)
+            shape = shape,
+            pressedShape = ExpressivePressedShape
         ),
         colors = colors,
         elevation = elevation,
@@ -195,8 +187,8 @@ fun ExpressiveTextButton(
         modifier = modifier,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(
-            shape = expressiveButtonShape(shape),
-            pressedShape = expressivePressedShape(shape)
+            shape = shape,
+            pressedShape = ExpressivePressedShape
         ),
         colors = colors,
         elevation = elevation,
@@ -225,8 +217,8 @@ fun ExpressiveOutlinedButton(
         modifier = modifier,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(
-            shape = expressiveButtonShape(shape),
-            pressedShape = expressivePressedShape(shape)
+            shape = shape,
+            pressedShape = ExpressivePressedShape
         ),
         colors = colors,
         elevation = elevation,
@@ -255,8 +247,8 @@ fun ExpressiveFilledTonalButton(
         modifier = modifier,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(
-            shape = expressiveButtonShape(shape),
-            pressedShape = expressivePressedShape(shape)
+            shape = shape,
+            pressedShape = ExpressivePressedShape
         ),
         colors = colors,
         elevation = elevation,
@@ -327,7 +319,7 @@ fun ExpressiveFloatingActionButton(
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier,
-        shape = expressiveButtonShape(shape),
+        shape = shape,
         containerColor = containerColor,
         contentColor = contentColor,
         elevation = elevation,

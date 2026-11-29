@@ -63,9 +63,24 @@ object ChangelogRepository {
 
     private val defaultFallback = listOf(
         ChangelogVersion(
+            version = "0.11.0_(267)",
+            date = "2026-11-29",
+            isLatest = true,
+            sections = listOf(
+                ChangelogSection(ChangeCategory.ADDED, listOf(
+                    "Experiencia Expressive: Bienvenida guiada, tutorial sobre la pantalla real y estilos Pure, Focus y Bento para personalizar Inicio.",
+                    "Widgets y accesos directos: Vistas previas fieles, configuración visual de widgets y accesos tonales para saldo, datos e historial.",
+                    "Calendario: Vista adaptativa de vencimientos con navegación mensual, eventos claros y estados accesibles."
+                )),
+                ChangelogSection(ChangeCategory.CHANGED, listOf(
+                    "Interfaz: Diseño Expressive aplicado a Inicio, Ajustes y ventanas, conservando las funciones y preferencias existentes."
+                ))
+            )
+        ),
+        ChangelogVersion(
             version = "0.10.0_(266)",
             date = "2026-11-27",
-            isLatest = true,
+            isLatest = false,
             sections = listOf(
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
                     "Calendario: Filas ajustadas a cada mes, etiquetas compactas en dos columnas cuando hay espacio, fondo tonal y selección con píldoras redondeadas.",
@@ -518,7 +533,7 @@ fun ChangelogBottomSheet(
                     }
 
                     if (changelogList.isNotEmpty()) {
-                        if (changelogList.first().version.startsWith("0.10.0")) {
+                        if (changelogList.any { it.version.startsWith("0.10.0") }) {
                             StableReleaseMessageCard()
                             Spacer(Modifier.height(16.dp))
                         }

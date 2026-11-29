@@ -90,24 +90,30 @@ object WidgetPromptManager {
 }
 
 @Composable
-fun WidgetPromptController() {
+fun WidgetPromptController(enabled: Boolean = true, onVisibilityChanged: (Boolean) -> Unit = {}) {
+    com.ams.megascu.widget.PublishWidgetPickerPreviews()
     val context = LocalContext.current
     var showDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
         // Wait 45-75 seconds after app open before checking
         val initialDelay = Random.nextLong(45_000L, 75_000L)
         delay(initialDelay)
 
         if (WidgetPromptManager.shouldShowPrompt(context)) {
             showDialog = true
+            onVisibilityChanged(true)
             WidgetPromptManager.markPromptShown(context)
         }
     }
 
     if (showDialog) {
         WidgetPromptDialog(
-            onDismiss = { showDialog = false }
+            onDismiss = {
+                showDialog = false
+                onVisibilityChanged(false)
+            }
         )
     }
 }

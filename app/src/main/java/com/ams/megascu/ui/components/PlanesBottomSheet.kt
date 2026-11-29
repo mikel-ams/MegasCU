@@ -210,23 +210,7 @@ fun PlanesBottomSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .testTag("planes_bottom_sheet")
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ShoppingCart,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Planes Cubacel",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            ExpressiveSheetHeader("Planes Cubacel", Icons.Rounded.ShoppingCart, subtitle = "Paquetes de datos, llamadas y SMS")
             Spacer(modifier = Modifier.height(12.dp))
 
             val listState = rememberLazyListState()

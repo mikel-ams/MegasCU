@@ -1,5 +1,8 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,6 +58,7 @@ fun GuideBottomSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
+    val tutorialScope = rememberCoroutineScope()
     SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
     ModalBottomSheet(
@@ -78,28 +82,7 @@ fun GuideBottomSheet(
                 .align(Alignment.CenterHorizontally)
                 .navigationBarsPadding()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "Consejos y Guía Útil",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 22.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            ExpressiveSheetHeader("Consejos y Guía Útil", Icons.AutoMirrored.Rounded.HelpOutline, Modifier.padding(horizontal = 20.dp))
 
             val scrollState = rememberScrollState()
             val fadeAlpha by remember { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
@@ -128,7 +111,12 @@ fun GuideBottomSheet(
                             .clickable(
                                 interactionSource = tutorialInteraction,
                                 indication = null
-                            ) { onStartInteractiveTutorial() },
+                            ) {
+                                tutorialScope.launch {
+                                    sheetState.hide()
+                                    onStartInteractiveTutorial()
+                                }
+                            },
                         shape = rememberExpressiveMorphShape(
                             defaultRadius = 22.dp,
                             pressedRadius = 12.dp,

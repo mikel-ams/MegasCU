@@ -11,12 +11,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -25,28 +28,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PhoneInTalk
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ams.megascu.ui.theme.MegasTheme
-import com.ams.megascu.ui.theme.SpaceMono
 import com.ams.megascu.ui.components.ExpressiveButton
 import com.ams.megascu.ui.components.ExpressiveOutlinedButton
 import com.ams.megascu.R
+
+private val widgetMetrics = setOf("megas", "saldo", "llamadas", "mensajes")
 
 abstract class BaseWidgetConfigActivity : ComponentActivity() {
 
@@ -58,7 +59,8 @@ abstract class BaseWidgetConfigActivity : ComponentActivity() {
         window.setBackgroundDrawableResource(android.R.color.transparent)
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0.30f)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val appearance = getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !appearance.getBoolean("pref_disable_blur_effects", false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.attributes = window.attributes.apply {
                 blurBehindRadius = (24 * resources.displayMetrics.density).toInt()
@@ -73,7 +75,11 @@ abstract class BaseWidgetConfigActivity : ComponentActivity() {
             )
         }
 
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        val manager = AppWidgetManager.getInstance(this)
+        fun validId(): Boolean = appWidgetId > 0 &&
+            manager.getAppWidgetInfo(appWidgetId)?.provider?.className == MegasWidget2x1Provider::class.java.name
+
+        if (!validId()) {
             setResult(Activity.RESULT_CANCELED)
             finish()
             return
@@ -82,27 +88,41 @@ abstract class BaseWidgetConfigActivity : ComponentActivity() {
         val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         setResult(Activity.RESULT_CANCELED, resultValue)
 
+        val widgetPrefs = getSharedPreferences("megas_widget_prefs", Context.MODE_PRIVATE)
+        val key = "widget_${appWidgetId}"
+        val initialMetric = sequenceOf(widgetPrefs.getString("${key}_type", null), widgetPrefs.getString("${key}_param1", null))
+            .filterNotNull().firstOrNull { it in widgetMetrics } ?: "megas"
+        var saving = false
+
         setContent {
-            MegasTheme {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    WidgetConfigScreen(
-                        onSave = { param1 ->
-                            savePreferences(param1)
-                            val appWidgetManager = AppWidgetManager.getInstance(this@BaseWidgetConfigActivity)
-                            MegasWidgetProvider.updateAppWidget(
-                                this@BaseWidgetConfigActivity,
-                                appWidgetManager,
-                                appWidgetId,
-                                com.ams.megascu.R.layout.widget_megas_2x1
-                            )
-                            setResult(Activity.RESULT_OK, resultValue)
+            val mode = appearance.getString("theme_mode", "LIGHT")
+            MegasTheme(
+                darkTheme = when (mode) {
+                    "DARK", "AMOLED" -> true
+                    "LIGHT" -> false
+                    else -> isSystemInDarkTheme()
+                },
+                isAmoled = mode == "AMOLED" || appearance.getBoolean("pref_use_amoled", false),
+                useMonospace = appearance.getBoolean("pref_use_monospace", true),
+                useDynamicColors = appearance.getBoolean("pref_use_dynamic_colors", false),
+                paletteStyle = appearance.getString("pref_palette_style", "Tonal Spot") ?: "Tonal Spot"
+            ) {
+                WidgetConfigScreen(
+                    initialMetric = initialMetric,
+                    onSave = save@{ metric ->
+                        if (saving || metric !in widgetMetrics) return@save
+                        if (!validId()) {
                             finish()
-                        },
-                        onCancel = {
-                            finish()
+                            return@save
                         }
-                    )
-                }
+                        saving = true
+                        savePreferences(metric)
+                        MegasWidgetProvider.updateAppWidget(applicationContext, manager, appWidgetId, R.layout.widget_megas_2x1)
+                        setResult(Activity.RESULT_OK, resultValue)
+                        finish()
+                    },
+                    onCancel = { finish() }
+                )
             }
         }
     }
@@ -124,9 +144,10 @@ class Widget2x1ConfigActivity : BaseWidgetConfigActivity()
 @Composable
 fun WidgetConfigScreen(
     onSave: (String) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    initialMetric: String = "megas"
 ) {
-    var selectedParam by remember { mutableStateOf("megas") }
+    var selectedParam by rememberSaveable { mutableStateOf(initialMetric) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -136,8 +157,9 @@ fun WidgetConfigScreen(
     ) {
         Card(
             modifier = Modifier
+                .widthIn(max = 500.dp)
                 .fillMaxWidth(0.92f)
-                .heightIn(max = maxHeight - 32.dp),
+                .heightIn(max = (maxHeight - 32.dp).coerceAtLeast(0.dp)),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)),
@@ -152,52 +174,58 @@ fun WidgetConfigScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Widgets, contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
                         }
                     }
-                    Text("Configurar Widget 2x1", fontWeight = FontWeight.ExtraBold,
-                        fontFamily = SpaceMono, style = MaterialTheme.typography.titleMedium)
+                    Column {
+                        Text("Configurar widget", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                        Text("MegasCU · 2×1", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
 
                 Text(
-                    "Selecciona el parámetro que se mostrará en el widget compacto 2x1 en tu pantalla de inicio.",
+                    "Elige la información que quieres tener siempre a mano.",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = SpaceMono,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Text("Vista previa", style = MaterialTheme.typography.labelLarge,
-                    fontFamily = SpaceMono, fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary)
-                WidgetLivePreviewCard(selectedParam = selectedParam)
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Vista previa · 2×1", style = MaterialTheme.typography.labelLarge)
+                        WidgetLivePreviewCard(selectedParam)
+                        Text("Así se mostrará la métrica seleccionada.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
 
-                Text("Selecciona la métrica principal", style = MaterialTheme.typography.labelLarge,
-                    fontFamily = SpaceMono, fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary)
+                Text("Información del widget", style = MaterialTheme.typography.labelLarge)
                 ExpressiveOptionGrid(selectedId = selectedParam, onSelected = { selectedParam = it })
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ExpressiveOutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(50.dp)) {
-                        Text("Cancelar", fontWeight = FontWeight.Bold, fontFamily = SpaceMono)
+                    ExpressiveOutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
+                        Text("Cancelar", fontWeight = FontWeight.Bold)
                     }
                     ExpressiveButton(
                         onClick = { onSave(selectedParam) },
-                        modifier = Modifier.weight(1f).height(50.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
-                        Text("Guardar", fontWeight = FontWeight.Bold, fontFamily = SpaceMono)
+                        Text("Guardar", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -206,50 +234,29 @@ fun WidgetConfigScreen(
 }
 
 @Composable
-fun WidgetLivePreviewCard(selectedParam: String) {
-    val (label, value, badge) = when (selectedParam) {
-        "saldo" -> Triple("Saldo", "1030.64", "21d")
-        "llamadas" -> Triple("Minutos", "17:39", "26d")
-        "mensajes" -> Triple("SMS", "89 SMS", "26d")
-        else -> Triple("Datos", "14.53 GB", "25d")
-    }
-
-    // The preview follows the compact home-screen widget's proportions and colors.
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = colorResource(R.color.widget_card_bg),
-        border = BorderStroke(1.5.dp, colorResource(R.color.widget_card_border)),
-        modifier = Modifier
-            .widthIn(max = 280.dp)
-            .fillMaxWidth()
-            .aspectRatio(1.8f)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, modifier = Modifier.weight(1f), fontFamily = SpaceMono,
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    color = colorResource(R.color.widget_card_text_secondary))
-                Surface(shape = RoundedCornerShape(16.dp), color = colorResource(R.color.widget_card_badge_bg)) {
-                    Text(badge, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        fontFamily = SpaceMono, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                        color = colorResource(R.color.widget_card_text_primary))
-                }
-                Surface(
-                    modifier = Modifier.padding(start = 6.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colorResource(R.color.widget_card_badge_bg)
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Actualizar",
-                        modifier = Modifier.size(30.dp).padding(5.dp),
-                        tint = colorResource(R.color.widget_card_text_secondary))
-                }
+private fun WidgetLivePreviewCard(selectedParam: String) {
+    val context = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val width = maxWidth.coerceAtMost(172.dp)
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val height = (52.dp * fontScale + 32.dp).coerceAtLeast(84.dp)
+        val preview = remember(context, selectedParam, width, height) {
+            runCatching { WidgetPreviews.compact(context, selectedParam, width.value.toInt().coerceAtLeast(1), height.value.toInt()) }
+                .getOrElse { return@remember null }
+        }
+        if (preview != null) {
+            key(preview) {
+                AndroidView(
+                    modifier = Modifier.size(width, height),
+                    factory = { host ->
+                        android.widget.FrameLayout(host).apply {
+                            addView(preview.apply(host, this))
+                        }
+                    }
+                )
             }
-            Text(value, fontFamily = SpaceMono, fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = colorResource(R.color.widget_card_text_primary))
+        } else {
+            Text("Vista previa no disponible", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -260,42 +267,27 @@ fun ExpressiveOptionGrid(
     onSelected: (String) -> Unit
 ) {
     val options = listOf(
-        WidgetOption("megas", "Datos", Icons.Rounded.DataUsage, "Megas"),
-        WidgetOption("saldo", "Saldo", Icons.Rounded.MonetizationOn, "Saldo"),
-        WidgetOption("llamadas", "Minutos", Icons.Rounded.PhoneInTalk, "Minutos"),
-        WidgetOption("mensajes", "SMS", Icons.AutoMirrored.Rounded.Chat, "SMS")
+        WidgetOption("megas", "Datos", Icons.Rounded.DataUsage, "Datos móviles disponibles"),
+        WidgetOption("saldo", "Saldo", Icons.Rounded.MonetizationOn, "Saldo de tu cuenta"),
+        WidgetOption("llamadas", "Minutos", Icons.Rounded.PhoneInTalk, "Tiempo de llamadas"),
+        WidgetOption("mensajes", "SMS", Icons.AutoMirrored.Rounded.Chat, "Mensajes disponibles")
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            options.take(2).forEach { option ->
-                ExpressiveOptionCard(
-                    option = option,
-                    isSelected = selectedId == option.id,
-                    onSelect = { onSelected(option.id) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            options.drop(2).forEach { option ->
-                ExpressiveOptionCard(
-                    option = option,
-                    isSelected = selectedId == option.id,
-                    onSelect = { onSelected(option.id) },
-                    modifier = Modifier.weight(1f)
-                )
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.chunked(2).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                row.forEach { option ->
+                    ExpressiveOptionCard(option, selectedId == option.id, { onSelected(option.id) }, Modifier.weight(1f).fillMaxHeight())
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveOptionCard(
     option: WidgetOption,
@@ -307,8 +299,8 @@ fun ExpressiveOptionCard(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 8.dp else if (isSelected) 22.dp else 16.dp,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isPressed) 8.dp else if (isSelected) 24.dp else 18.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "cardCorner"
     )
 
@@ -323,9 +315,12 @@ fun ExpressiveOptionCard(
 
     Surface(
         modifier = modifier
-            .height(68.dp)
+            .heightIn(min = 76.dp)
             .clip(RoundedCornerShape(cornerRadius))
-            .clickable(interactionSource = interactionSource, indication = null) { onSelect() },
+            .selectable(
+                selected = isSelected, role = Role.RadioButton, interactionSource = interactionSource,
+                indication = null, onClick = onSelect
+            ),
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor,
         border = BorderStroke(
@@ -333,32 +328,29 @@ fun ExpressiveOptionCard(
             if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         )
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = option.icon,
-                        contentDescription = option.title,
-                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            option.icon, contentDescription = null,
+                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
+                Spacer(Modifier.weight(1f))
+                if (isSelected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            Text(
-                text = option.title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = SpaceMono,
-                color = contentColor
-            )
+            Text(option.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = contentColor)
+            Text(option.description, style = MaterialTheme.typography.bodySmall, color = contentColor)
         }
     }
 }

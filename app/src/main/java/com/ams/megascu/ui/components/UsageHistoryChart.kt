@@ -269,7 +269,7 @@ fun TasaConsumoCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().guidedAnchor(GuidedTarget.Usage, 12)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -668,6 +668,7 @@ fun ConsumoYRegistrosCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .guidedAnchor(GuidedTarget.History, 16)
                     .clip(RoundedCornerShape(16.dp))
                     .expressiveClick { isExpanded = !isExpanded }
                     .padding(horizontal = 4.dp, vertical = 4.dp)

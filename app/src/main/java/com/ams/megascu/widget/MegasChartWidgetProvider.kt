@@ -221,10 +221,22 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
             val maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
             val maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
             val density = context.resources.displayMetrics.density
-            var width = if (maxWidthDp > 0) (maxWidthDp * density).toInt() else 600
-            var height = if (maxHeightDp > 0) (maxHeightDp * density).toInt() else 360
-            width = width.coerceAtLeast(600)
-            height = height.coerceAtLeast(360)
+            val width = (if (maxWidthDp > 0) (maxWidthDp * density).toInt() else 600).coerceAtLeast(600)
+            val height = (if (maxHeightDp > 0) (maxHeightDp * density).toInt() else 360).coerceAtLeast(360)
+            return renderChart(context, width, height, dataPoints, labels, currentGb, isNightMode, isEstimated)
+        }
+
+        internal fun renderChart(
+            context: Context,
+            width: Int,
+            height: Int,
+            dataPoints: List<Float>,
+            labels: List<String>,
+            currentGb: Double,
+            isNightMode: Boolean,
+            isEstimated: Boolean
+        ): Bitmap {
+            val density = context.resources.displayMetrics.density
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
 

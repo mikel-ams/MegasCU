@@ -224,6 +224,127 @@ open class MegasWidgetProvider(
             )
         }
 
+        internal fun renderContent(
+            context: Context,
+            layoutResId: Int,
+            plan: PlanStatusEntity?,
+            type: String,
+            minWidthDp: Int
+        ): Pair<RemoteViews, Int> {
+            val fixedColors = !context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
+                .getBoolean("pref_use_dynamic_colors", false)
+            val themedLayout = if (fixedColors) {
+                if (layoutResId == R.layout.widget_megas_2x1) R.layout.widget_megas_2x1_fixed else R.layout.widget_megas_4x2_fixed
+            } else layoutResId
+            val views = RemoteViews(context.packageName, themedLayout)
+
+            if (layoutResId == R.layout.widget_megas_2x1) {
+                val isWide = minWidthDp >= 180
+
+                val paramData = getParamData(type, plan, isWide)
+                views.setTextViewText(R.id.widget_label, paramData.label)
+                views.setTextViewText(R.id.widget_value, paramData.value)
+
+                // Adjust days remaining badge position based on widget size
+                val isNarrowWidget = minWidthDp < 240
+
+                if (!paramData.daysText.isNullOrBlank()) {
+                    if (isNarrowWidget) {
+                        // 1x2 and 1x3: Badge in the top row, in front of the refresh button
+                        views.setViewVisibility(R.id.widget_badge, android.view.View.VISIBLE)
+                        views.setTextViewText(R.id.widget_badge, paramData.daysText)
+                        views.setViewVisibility(R.id.widget_days, android.view.View.GONE)
+                    } else {
+                        // 1x4 and 1x5: Keep current layout (Badge next to value in bottom row)
+                        views.setViewVisibility(R.id.widget_badge, android.view.View.GONE)
+                        views.setViewVisibility(R.id.widget_days, android.view.View.VISIBLE)
+                        views.setTextViewText(R.id.widget_days, paramData.daysText)
+                    }
+                } else {
+                    views.setViewVisibility(R.id.widget_badge, android.view.View.GONE)
+                    views.setViewVisibility(R.id.widget_days, android.view.View.GONE)
+                }
+            } else {
+                // Standard 4x2 layout
+                if (plan != null) {
+                    val totalDataMb = plan.dataMb + plan.dataLteMb
+                    val formattedData = if (totalDataMb >= 1024L) {
+                        String.format(Locale.US, "%.2f GB", totalDataMb / 1024f)
+                    } else {
+                        String.format(Locale.US, "%d MB", totalDataMb)
+                    }
+
+                    val bonusMb = plan.bonusDataMb
+                    val formattedBonus = if (bonusMb >= 1024L) {
+                        String.format(Locale.US, "%.2f GB", bonusMb / 1024f)
+                    } else {
+                        String.format(Locale.US, "%d MB", bonusMb)
+                    }
+
+                    views.setTextSafely(R.id.widget_data_value, formattedData)
+                    views.setTextSafely(
+                        R.id.widget_balance_cup,
+                        String.format(Locale.US, "%.2f CUP", plan.balanceCup)
+                    )
+                    views.setTextSafely(R.id.widget_bonus_value, formattedBonus)
+                    views.setTextSafely(R.id.widget_calls_value, plan.minutesStr.ifEmpty { "0 Min" })
+                    views.setTextSafely(R.id.widget_sms_value, "${plan.smsCount} SMS")
+
+                    // Update badges
+                    views.setBadgeSafely(R.id.widget_data_days_badge, plan.dataDays)
+                    views.setBadgeSafely(R.id.widget_bonus_days_badge, if (plan.bonusDataMb > 0) plan.dataDays else 0)
+                    views.setBadgeSafely(R.id.widget_calls_days_badge, plan.minutesDays)
+                    views.setBadgeSafely(R.id.widget_sms_days_badge, plan.smsDays)
+
+                    val dateStr = plan.nextRechargeDateStr
+                    if (!dateStr.isNullOrBlank()) {
+                        views.setVisibilitySafely(R.id.widget_recharge_layout, android.view.View.VISIBLE)
+                        views.setTextSafely(R.id.widget_recharge_text, "Puede recargar el $dateStr")
+                        views.setBadgeSafely(R.id.widget_recharge_days_badge, plan.nextRechargeDays)
+                    } else {
+                        views.setVisibilitySafely(R.id.widget_recharge_layout, android.view.View.GONE)
+                    }
+
+                    // Backwards compatible fields
+                    views.setTextSafely(R.id.widget_sub_details, "LTE: ${plan.dataLteMb} MB")
+
+                    val expText = if (plan.dataDays > 0) {
+                        "Vence en ${plan.dataDays} días"
+                    } else if (plan.dataExpirationTimestamp > 0) {
+                        val diffDays = ((plan.dataExpirationTimestamp - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)).toInt().coerceAtLeast(0)
+                        "Vence en $diffDays días"
+                    } else {
+                        "Sin plan activo"
+                    }
+                    views.setTextSafely(R.id.widget_expiration, expText)
+
+                    val progressPercent = (((totalDataMb + bonusMb) / 5120f) * 100).toInt().coerceIn(5, 100)
+                    views.setProgressBarSafely(R.id.widget_progress_bar, 100, progressPercent, false)
+
+                    val updatedTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(plan.lastUpdatedTimestamp))
+                    views.setTextSafely(R.id.widget_last_updated, "Act. $updatedTime")
+                } else {
+                    views.setTextSafely(R.id.widget_data_value, "0.00 GB")
+                    views.setTextSafely(R.id.widget_balance_cup, "0.00 CUP")
+                    views.setTextSafely(R.id.widget_bonus_value, "0.00 GB")
+                    views.setTextSafely(R.id.widget_calls_value, "0 Min")
+                    views.setTextSafely(R.id.widget_sms_value, "0 SMS")
+
+                    views.setVisibilitySafely(R.id.widget_data_days_badge, android.view.View.GONE)
+                    views.setVisibilitySafely(R.id.widget_bonus_days_badge, android.view.View.GONE)
+                    views.setVisibilitySafely(R.id.widget_calls_days_badge, android.view.View.GONE)
+                    views.setVisibilitySafely(R.id.widget_sms_days_badge, android.view.View.GONE)
+                    views.setVisibilitySafely(R.id.widget_recharge_layout, android.view.View.GONE)
+
+                    views.setTextSafely(R.id.widget_sub_details, "Presiona para actualizar")
+                    views.setTextSafely(R.id.widget_expiration, "--")
+                    views.setProgressBarSafely(R.id.widget_progress_bar, 100, 0, false)
+                    views.setTextSafely(R.id.widget_last_updated, "Sin datos")
+                }
+            }
+            return views to themedLayout
+        }
+
         private suspend fun updateAppWidgetInternal(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -247,122 +368,13 @@ open class MegasWidgetProvider(
                         getCachedPlan(context, simSlot)
                     }
 
-                    val fixedColors = !context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
-                        .getBoolean("pref_use_dynamic_colors", false)
-                    val themedLayout = if (fixedColors) {
-                        if (layoutResId == R.layout.widget_megas_2x1) R.layout.widget_megas_2x1_fixed else R.layout.widget_megas_4x2_fixed
-                    } else layoutResId
-                    val views = RemoteViews(context.packageName, themedLayout)
-
-                    if (layoutResId == R.layout.widget_megas_2x1) {
-                        val widgetPrefs = context.getSharedPreferences("megas_widget_prefs", Context.MODE_PRIVATE)
-                        val type = widgetPrefs.getString("widget_${appWidgetId}_type", "megas") ?: "megas"
-
-                        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-                        val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 110
-                        val isWide = minWidthDp >= 180
-
-                        val paramData = getParamData(type, plan, isWide)
-                        views.setTextViewText(R.id.widget_label, paramData.label)
-                        views.setTextViewText(R.id.widget_value, paramData.value)
-                        
-                        // Adjust days remaining badge position based on widget size
-                        val isNarrowWidget = minWidthDp < 240
-
-                        if (!paramData.daysText.isNullOrBlank()) {
-                            if (isNarrowWidget) {
-                                // 1x2 and 1x3: Badge in the top row, in front of the refresh button
-                                views.setViewVisibility(R.id.widget_badge, android.view.View.VISIBLE)
-                                views.setTextViewText(R.id.widget_badge, paramData.daysText)
-                                views.setViewVisibility(R.id.widget_days, android.view.View.GONE)
-                            } else {
-                                // 1x4 and 1x5: Keep current layout (Badge next to value in bottom row)
-                                views.setViewVisibility(R.id.widget_badge, android.view.View.GONE)
-                                views.setViewVisibility(R.id.widget_days, android.view.View.VISIBLE)
-                                views.setTextViewText(R.id.widget_days, paramData.daysText)
-                            }
-                        } else {
-                            views.setViewVisibility(R.id.widget_badge, android.view.View.GONE)
-                            views.setViewVisibility(R.id.widget_days, android.view.View.GONE)
-                        }
-                    } else {
-                        // Standard 4x2 layout
-                        if (plan != null) {
-                        val totalDataMb = plan.dataMb + plan.dataLteMb
-                        val formattedData = if (totalDataMb >= 1024L) {
-                            String.format(Locale.US, "%.2f GB", totalDataMb / 1024f)
-                        } else {
-                            String.format(Locale.US, "%d MB", totalDataMb)
-                        }
-
-                        val bonusMb = plan.bonusDataMb
-                        val formattedBonus = if (bonusMb >= 1024L) {
-                            String.format(Locale.US, "%.2f GB", bonusMb / 1024f)
-                        } else {
-                            String.format(Locale.US, "%d MB", bonusMb)
-                        }
-
-                        views.setTextSafely(R.id.widget_data_value, formattedData)
-                        views.setTextSafely(
-                            R.id.widget_balance_cup,
-                            String.format(Locale.US, "%.2f CUP", plan.balanceCup)
-                        )
-                        views.setTextSafely(R.id.widget_bonus_value, formattedBonus)
-                        views.setTextSafely(R.id.widget_calls_value, plan.minutesStr.ifEmpty { "0 Min" })
-                        views.setTextSafely(R.id.widget_sms_value, "${plan.smsCount} SMS")
-
-                        // Update badges
-                        views.setBadgeSafely(R.id.widget_data_days_badge, plan.dataDays)
-                        views.setBadgeSafely(R.id.widget_bonus_days_badge, if (plan.bonusDataMb > 0) plan.dataDays else 0)
-                        views.setBadgeSafely(R.id.widget_calls_days_badge, plan.minutesDays)
-                        views.setBadgeSafely(R.id.widget_sms_days_badge, plan.smsDays)
-
-                        val dateStr = plan.nextRechargeDateStr
-                        if (!dateStr.isNullOrBlank()) {
-                            views.setVisibilitySafely(R.id.widget_recharge_layout, android.view.View.VISIBLE)
-                            views.setTextSafely(R.id.widget_recharge_text, "Puede recargar el $dateStr")
-                            views.setBadgeSafely(R.id.widget_recharge_days_badge, plan.nextRechargeDays)
-                        } else {
-                            views.setVisibilitySafely(R.id.widget_recharge_layout, android.view.View.GONE)
-                        }
-
-                        // Backwards compatible fields
-                        views.setTextSafely(R.id.widget_sub_details, "LTE: ${plan.dataLteMb} MB")
-
-                        val expText = if (plan.dataDays > 0) {
-                            "Vence en ${plan.dataDays} días"
-                        } else if (plan.dataExpirationTimestamp > 0) {
-                            val diffDays = ((plan.dataExpirationTimestamp - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)).toInt().coerceAtLeast(0)
-                            "Vence en $diffDays días"
-                        } else {
-                            "Sin plan activo"
-                        }
-                        views.setTextSafely(R.id.widget_expiration, expText)
-
-                        val progressPercent = (((totalDataMb + bonusMb) / 5120f) * 100).toInt().coerceIn(5, 100)
-                        views.setProgressBarSafely(R.id.widget_progress_bar, 100, progressPercent, false)
-
-                        val updatedTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(plan.lastUpdatedTimestamp))
-                        views.setTextSafely(R.id.widget_last_updated, "Act. $updatedTime")
-                    } else {
-                        views.setTextSafely(R.id.widget_data_value, "0.00 GB")
-                        views.setTextSafely(R.id.widget_balance_cup, "0.00 CUP")
-                        views.setTextSafely(R.id.widget_bonus_value, "0.00 GB")
-                        views.setTextSafely(R.id.widget_calls_value, "0 Min")
-                        views.setTextSafely(R.id.widget_sms_value, "0 SMS")
-                        
-                        views.setVisibilitySafely(R.id.widget_data_days_badge, android.view.View.GONE)
-                        views.setVisibilitySafely(R.id.widget_bonus_days_badge, android.view.View.GONE)
-                        views.setVisibilitySafely(R.id.widget_calls_days_badge, android.view.View.GONE)
-                        views.setVisibilitySafely(R.id.widget_sms_days_badge, android.view.View.GONE)
-                        views.setVisibilitySafely(R.id.widget_recharge_layout, android.view.View.GONE)
-
-                        views.setTextSafely(R.id.widget_sub_details, "Presiona para actualizar")
-                        views.setTextSafely(R.id.widget_expiration, "--")
-                        views.setProgressBarSafely(R.id.widget_progress_bar, 100, 0, false)
-                        views.setTextSafely(R.id.widget_last_updated, "Sin datos")
-                    }
-                    }
+                    val compact = layoutResId == R.layout.widget_megas_2x1
+                    val type = if (compact) widgetPrefs.getString("widget_${appWidgetId}_type", "megas") ?: "megas" else "megas"
+                    val minWidthDp = if (compact) {
+                        appWidgetManager.getAppWidgetOptions(appWidgetId)
+                            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110)
+                    } else 0
+                    val (views, themedLayout) = renderContent(context, layoutResId, plan, type, minWidthDp)
 
                     // Refresh button logic (only in layouts with the refresh button)
                     val refreshIntent = Intent(context, MegasWidgetProvider::class.java).apply {

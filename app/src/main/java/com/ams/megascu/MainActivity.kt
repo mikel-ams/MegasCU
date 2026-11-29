@@ -255,10 +255,33 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                                 0 -> {
+                                    var phonePermissionRequested by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                                    var notificationPermissionRequested by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                                     OnboardingScreen(
-                                        onRequestPermissions = { requestRequiredPermissions() },
-                                        onRequestPhonePermission = { requestPhonePermission() },
-                                        onRequestNotificationPermission = { requestNotificationPermission() },
+                                        onRequestPhonePermission = {
+                                            val missing = listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE)
+                                                .filterNot(::checkPermission)
+                                            if (missing.isNotEmpty() && phonePermissionRequested &&
+                                                missing.none { shouldShowRequestPermissionRationale(it) }
+                                            ) {
+                                                PermissionUtils.openAppSettings(this@MainActivity)
+                                            } else {
+                                                phonePermissionRequested = true
+                                                requestPhonePermission()
+                                            }
+                                        },
+                                        onRequestNotificationPermission = {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                if (notificationPermissionRequested &&
+                                                    !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+                                                ) {
+                                                    PermissionUtils.openAppSettings(this@MainActivity)
+                                                } else {
+                                                    notificationPermissionRequested = true
+                                                    requestNotificationPermission()
+                                                }
+                                            }
+                                        },
                                         onRequestUsageStatsPermission = { requestUsageStatsPermission() },
                                         hasPhonePermission = hasPhonePermission,
                                         hasNotificationPermission = hasNotificationPermission,
@@ -273,11 +296,6 @@ class MainActivity : FragmentActivity() {
                                         expirationAlertDays = viewModel.expirationAlertDays.collectAsStateWithLifecycle().value,
                                         secondExpirationAlertEnabled = viewModel.secondExpirationAlertEnabled.collectAsStateWithLifecycle().value,
                                         secondExpirationAlertDays = viewModel.secondExpirationAlertDays.collectAsStateWithLifecycle().value,
-                                        syncIntervalHours = viewModel.syncIntervalHours.collectAsStateWithLifecycle().value,
-                                        dualSimEnabled = viewModel.dualSimEnabled.collectAsStateWithLifecycle().value,
-                                        securityEnabled = viewModel.securityEnabled.collectAsStateWithLifecycle().value,
-                                        securityPin = viewModel.securityPin.collectAsStateWithLifecycle().value,
-                                        biometricsEnabled = viewModel.biometricsEnabled.collectAsStateWithLifecycle().value,
                                         onSelectThemeMode = { viewModel.setThemeMode(it) },
                                         onToggleDynamicColors = { viewModel.toggleDynamicColors(it) },
                                         onToggleMonospace = { viewModel.toggleMonospaceFont(it) },
@@ -288,11 +306,6 @@ class MainActivity : FragmentActivity() {
                                         onSetExpirationAlertDays = { viewModel.setExpirationAlertDays(it) },
                                         onToggleSecondExpirationAlert = { viewModel.setSecondExpirationAlertEnabled(it) },
                                         onSetSecondExpirationAlertDays = { viewModel.setSecondExpirationAlertDays(it) },
-                                        onSetSyncIntervalHours = { viewModel.setSyncIntervalHours(it) },
-                                        onToggleDualSim = { viewModel.toggleDualSim(it) },
-                                        onToggleSecurity = { viewModel.setSecurityEnabled(it) },
-                                        onSetSecurityPin = { viewModel.setSecurityPin(it) },
-                                        onToggleBiometrics = { viewModel.setBiometricsEnabled(it) },
                                         onFinish = { 
                                             isAppUnlocked = true
                                             viewModel.completeOnboarding() 
@@ -472,8 +485,7 @@ fun MegasMainApp(
     val useAlternativeUsageEstimator by viewModel.useAlternativeUsageEstimator.collectAsStateWithLifecycle()
     val smsAlertsEnabled by viewModel.smsAlertsEnabled.collectAsStateWithLifecycle()
 
-    // Controla la alerta de colocación del widget si el usuario no lo tiene aún en inicio
-    com.ams.megascu.ui.components.WidgetPromptController()
+    var widgetPromptVisible by remember { mutableStateOf(false) }
     val dailyLimitAlertsEnabled by viewModel.dailyLimitAlertsEnabled.collectAsStateWithLifecycle()
     val dataThresholdAlertEnabled by viewModel.dataThresholdAlertEnabled.collectAsStateWithLifecycle()
     val dataThresholdPercent by viewModel.dataThresholdPercent.collectAsStateWithLifecycle()
@@ -506,7 +518,7 @@ fun MegasMainApp(
     val selectedSimSlot by viewModel.selectedSimSlot.collectAsStateWithLifecycle()
     var showPlanesSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
-    var showUssdTutorial by remember { mutableStateOf(false) }
+    var showUssdTutorial by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showSecuritySettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -614,7 +626,7 @@ fun MegasMainApp(
     val isUpdateModalOpen = updateCheckResult != null && updateCheckResult!!.isUpdateAvailable
 
     var isCalendarOpen by remember { mutableStateOf(false) }
-    val isAnyDialogOnlyOpen = isCalendarOpen || showAbout || showMatrixTerminal || showUssdTutorial || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
+    val isAnyDialogOnlyOpen = isCalendarOpen || showAbout || showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
             (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)
 
     val dialogBlurFraction by animateFloatAsState(
@@ -629,7 +641,7 @@ fun MegasMainApp(
     val activeSheetProgress = maxOf(primarySheetProgress, securitySheetProgress)
     val effectiveBlurAmount = maxOf(dialogBlurFraction, activeSheetProgress)
     val backgroundBlurRadius = if (disableBlurEffects) 0.dp else (24.dp * effectiveBlurAmount).coerceIn(0.dp, 24.dp)
-    val isDarkScrimDialog = (showMatrixTerminal || showUssdTutorial || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
+    val isDarkScrimDialog = (showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
             (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)) && !showAbout
     val backgroundOverlayAlpha = if (isDarkScrimDialog) {
         (0.25f * dialogBlurFraction).coerceIn(0f, 0.25f)
@@ -639,21 +651,62 @@ fun MegasMainApp(
         (0.25f * activeSheetProgress).coerceIn(0f, 0.25f)
     }
 
+    val guidedAnchors = remember { GuidedAnchors() }
+    val guidedLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val educationBlocked = guidedLifecycle != Lifecycle.State.RESUMED || widgetPromptVisible || isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog ||
+        showPlanesSheet || showGuideSheet || showSettingsSheet || showSecuritySettings ||
+        showChangelogSheet || showQuickActionSelector || activeSheetProgress > 0.001f ||
+        isRefreshing || ussdState is UssdUiState.Executing
+    val tourActive = showUssdTutorial && !educationBlocked
+    val refreshAnchor = guidedAnchors.entries[GuidedTarget.Refresh]?.takeIf { it.bounds.width > 0 && it.bounds.height > 0 }
+    val coachActive = onboardingComplete && !coachMarkCompleted && !showUssdTutorial &&
+        !educationBlocked && refreshAnchor != null
+    val guidedState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    LaunchedEffect(showUssdTutorial) {
+        if (!showUssdTutorial) guidedState.removeState("guided_home_tour")
+    }
+    WidgetPromptController(
+        enabled = !showUssdTutorial && !(onboardingComplete && !coachMarkCompleted) && !educationBlocked,
+        onVisibilityChanged = { widgetPromptVisible = it }
+    )
+    val refreshOnce = remember(coachMarkCompleted, isSimpleMode) { CoachRefreshOnce() }
+    val refreshHome: () -> Unit = {
+        val refresh = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } }
+        if (!coachMarkCompleted && coachActive) {
+            refreshOnce.run {
+                viewModel.completeCoachMark()
+                refresh()
+            }
+        } else if (!showUssdTutorial) {
+            refresh()
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (backgroundBlurRadius > 0.dp) Modifier.blur(backgroundBlurRadius) else Modifier)
         ) {
+            CompositionLocalProvider(
+                LocalGuidedAnchors provides guidedAnchors,
+                LocalGuidedCoach provides coachActive
+            ) {
             PullToRefreshBox(
                 isRefreshing = isPullRefreshing,
-                onRefresh = {
+                onRefresh = refresh@{
+                    if (tourActive || coachActive) return@refresh
                     isPullRefreshing = true
                     safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) }
                     if (!viewModel.isRefreshing.value) isPullRefreshing = false
                 },
                 state = pullRefreshState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(
+                    if (tourActive || coachActive) Modifier.guidedPointerGate(
+                        allow = { if (coachActive) refreshAnchor?.bounds else null },
+                        obscureSemantics = tourActive
+                    ) else Modifier
+                ),
                 indicator = {
                     if (isPullRefreshing) {
                         PullToRefreshDefaults.LoadingIndicator(
@@ -689,6 +742,7 @@ fun MegasMainApp(
                     var isMegasBold by remember { mutableStateOf(false) }
 
                     TopAppBar(
+                        modifier = Modifier.hideFromGuidedCoach(),
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -800,6 +854,7 @@ fun MegasMainApp(
                                         modifier = Modifier
                                             .padding(end = 4.dp)
                                             .testTag("btn_settings")
+                                            .guidedAnchor(GuidedTarget.Settings, 18)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Settings,
@@ -856,9 +911,7 @@ fun MegasMainApp(
                         MegasBottomBar(
                             onOpenPlanes = { showPlanesSheet = true },
                             onOpenGuide = { showGuideSheet = true },
-                            onRefresh = {
-                                safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) }
-                            },
+                            onRefresh = refreshHome,
                             isRefreshing = isRefreshing,
                             useWavyProgress = useWavyProgress,
                             refreshIndicatorType = refreshIndicatorType,
@@ -872,7 +925,8 @@ fun MegasMainApp(
                 floatingActionButton = {
                     if (isSimpleMode) {
                         SimpleModeRefreshFab(
-                            onClick = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } },
+                            onClick = refreshHome,
+                            modifier = Modifier.guidedAnchor(GuidedTarget.Refresh, 20),
                             isRefreshing = isRefreshing,
                             useWavyProgress = useWavyProgress,
                             refreshIndicatorType = refreshIndicatorType
@@ -882,7 +936,7 @@ fun MegasMainApp(
                 containerColor = MaterialTheme.colorScheme.background
             ) { innerPadding ->
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().hideFromGuidedCoach(),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Column(
@@ -1030,6 +1084,7 @@ fun MegasMainApp(
                                 
                                 // Consultas Section
                                 ConsultasSection(
+                                    modifier = Modifier.guidedAnchor(GuidedTarget.Queries, 24),
                                     planStatus = planStatus,
                                     onExecuteConsulta = { code, title -> safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } }
                                 )
@@ -1075,6 +1130,7 @@ fun MegasMainApp(
                     }
                 }
                 }
+            }
             }
         }
         }
@@ -1185,7 +1241,10 @@ fun MegasMainApp(
                     onSelectLowDataThreshold = { viewModel.setLowDataThresholdMb(it) },
                     onClearData = { viewModel.clearAllData() },
                     onResetCoachMark = { viewModel.restartCoachMark() },
-                    onStartTutorial = { showUssdTutorial = true },
+                    onStartTutorial = {
+                        showSettingsSheet = false
+                        showUssdTutorial = true
+                    },
                     onResetOnboarding = { viewModel.resetOnboarding() },
                     onOpenSecurity = { showSecuritySettings = true },
                     onRequestPermissions = onRequestPermissions,
@@ -1268,20 +1327,15 @@ fun MegasMainApp(
                 )
             }
 
-            if (showUssdTutorial) {
-                com.ams.megascu.ui.components.UssdTutorialOverlay(onDismiss = { showUssdTutorial = false })
-            }
-
-            // Onboarding Refresh Coach-Mark Overlay for first-time users (works for Normal & Simple Mode)
-            if (onboardingComplete && !coachMarkCompleted) {
-                RefreshCoachMarkOverlay(
-                    onDismiss = { viewModel.completeCoachMark() },
-                    onRefreshClick = {
-                        viewModel.completeCoachMark()
-                        safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) }
-                    },
-                    isSimpleMode = isSimpleMode
-                )
+            if (tourActive) {
+                guidedState.SaveableStateProvider("guided_home_tour") {
+                    GuidedTour(guidedAnchors, isSimpleMode, onDismiss = {
+                        showUssdTutorial = false
+                        guidedState.removeState("guided_home_tour")
+                    })
+                }
+            } else if (coachActive && refreshAnchor != null) {
+                GuidedRefreshCoach(refreshAnchor, onDismiss = { viewModel.completeCoachMark() })
             }
 
             // Full-screen overlay removed so system USSD prompts (e.g. reply 1 to buy) remain visible and unobscured.

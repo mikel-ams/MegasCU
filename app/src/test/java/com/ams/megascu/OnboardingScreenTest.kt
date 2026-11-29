@@ -2,6 +2,8 @@ package com.ams.megascu
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.ams.megascu.ui.components.OnboardingScreen
 import com.ams.megascu.ui.theme.MegasTheme
 import org.junit.Rule
@@ -22,7 +24,6 @@ class OnboardingScreenTest {
         composeTestRule.setContent {
             MegasTheme {
                 OnboardingScreen(
-                    onRequestPermissions = {},
                     hasPhonePermission = true,
                     hasNotificationPermission = true,
                     onFinish = {}
@@ -38,7 +39,6 @@ class OnboardingScreenTest {
         composeTestRule.setContent {
             MegasTheme(darkTheme = true) {
                 OnboardingScreen(
-                    onRequestPermissions = {},
                     hasPhonePermission = false,
                     hasNotificationPermission = false,
                     onFinish = {}
@@ -47,5 +47,27 @@ class OnboardingScreenTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onRoot().assertExists()
+    }
+    @Test
+    fun journeyAdvancesPastDeniedPermissionsWithoutRequestingThem() {
+        var permissionRequests = 0
+        composeTestRule.setContent {
+            MegasTheme {
+                OnboardingScreen(
+                    hasPhonePermission = false,
+                    hasNotificationPermission = false,
+                    onRequestPhonePermission = { permissionRequests++ },
+                    onRequestNotificationPermission = { permissionRequests++ },
+                    onRequestUsageStatsPermission = { permissionRequests++ },
+                    onFinish = { error("Journey finished before the final step") }
+                )
+            }
+        }
+        repeat(3) {
+            composeTestRule.onNodeWithText("Siguiente").performClick()
+            composeTestRule.waitForIdle()
+        }
+        composeTestRule.onNodeWithText("Paso 4 de 6").assertExists()
+        org.junit.Assert.assertEquals(0, permissionRequests)
     }
 }
