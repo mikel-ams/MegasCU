@@ -533,11 +533,6 @@ fun ChangelogBottomSheet(
                     }
 
                     if (changelogList.isNotEmpty()) {
-                        if (changelogList.any { it.version.startsWith("0.10.0") }) {
-                            StableReleaseMessageCard()
-                            Spacer(Modifier.height(16.dp))
-                        }
-
                         // 1. Tarjeta de la versión activa / actual
                         Box(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                             LatestChangelogCard(item = changelogList.first())
@@ -611,7 +606,8 @@ fun ChangelogBottomSheet(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Spacer(modifier = Modifier.width(16.dp))
-                                    Box(modifier = Modifier.weight(1f).padding(bottom = 12.dp)) {
+                                    Column(modifier = Modifier.weight(1f).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (previousItem.version.startsWith("0.10.0")) StableReleaseMessageCard()
                                         PreviousChangelogCard(item = previousItem)
                                     }
                                 }

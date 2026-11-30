@@ -47,11 +47,11 @@ internal object WidgetPreviews {
         val manager = AppWidgetManager.getInstance(context)
         val cache = context.getSharedPreferences("widget_picker_preview", Context.MODE_PRIVATE)
         val configuration = context.resources.configuration
-        val key = "${BuildConfig.VERSION_CODE}:r3-1:$nativeNight:$dynamic:${configuration.densityDpi}:${configuration.fontScale}:" +
+        val key = "${BuildConfig.VERSION_CODE}:r4-1:$nativeNight:$dynamic:${configuration.densityDpi}:${configuration.fontScale}:" +
             if (dynamic) context.getColor(android.R.color.system_accent1_200) else 0
         val providers = listOf(
             MegasWidgetProvider::class.java to {
-                render(context, R.layout.widget_megas_4x2, pickerSample, "megas", 320, 180)
+                render(context, R.layout.widget_megas_4x2, pickerSample, "megas", 348, 180)
             },
             MegasWidget2x1Provider::class.java to {
                 render(context, R.layout.widget_megas_2x1, pickerSample, "megas", 160, 84)

@@ -235,18 +235,17 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
             }
             CalendarHero(today, nextDate, confirmed.filter { it.date == nextDate }, events.isNotEmpty())
 
-            if (sheetState.currentValue == SheetValue.PartiallyExpanded) {
-                ExpressiveFilledTonalButton(onClick = { scope.launch { sheetState.expand() } }) {
-                    Text("Ver calendario")
-                }
-            }
-
             val grid: @Composable () -> Unit = {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (sheetState.currentValue == SheetValue.PartiallyExpanded) {
+                        ExpressiveFilledTonalIconButton(
+                            onClick = { scope.launch { sheetState.expand() } }
+                        ) { Icon(Icons.Rounded.ExpandLess, "Expandir calendario") }
+                    }
                     Text(
                         month.format(calendarMonthFormat).replaceFirstChar { it.titlecase(calendarLocale) },
                         Modifier.weight(1f).semantics { heading() },

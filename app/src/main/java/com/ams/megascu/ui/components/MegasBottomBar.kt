@@ -214,7 +214,8 @@ fun MegasBottomBar(
                             .width(114.dp)
                             .height(48.dp)
                             .hideFromGuidedCoach()
-                            .testTag("bottom_nav_guide_button"),
+                            .testTag("bottom_nav_guide_button")
+                            .guidedAnchor(GuidedTarget.Guide, 24),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant

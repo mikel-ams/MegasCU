@@ -68,7 +68,8 @@ internal enum class GuidedTarget(val title: String, val explanation: String) {
     History("Tu historial de datos", "Revisa tu evolución y los registros anteriores."),
     Queries("Consultas rápidas", "Accede a tus consultas habituales sin escribir códigos."),
     Purchase("Compra de paquetes", "Encuentra los planes disponibles desde Comprar."),
-    Settings("Personaliza MegasCU", "Cambia el tema, las alertas y otras opciones en Ajustes.")
+    Settings("Personaliza MegasCU", "Cambia el tema, las alertas y otras opciones en Ajustes."),
+    Guide("Consejos para aprovechar MegasCU", "Descubre consejos y aprende a aprovechar todas las funciones de MegasCU.")
 }
 
 internal fun guidedTargets(simple: Boolean): List<GuidedTarget> = if (simple) {
@@ -217,8 +218,8 @@ internal fun GuidedTour(registry: GuidedAnchors, simple: Boolean, onDismiss: () 
 }
 
 private val caveatGuided = FontFamily(Font(R.font.caveat_bold_guided, weight = FontWeight.Bold))
-private const val DoodleArrow = "M78 8 C145 18 115 76 66 60 C33 46 81 27 101 62 C118 91 94 110 80 137 M68 122 L80 137 L92 122"
-private const val DoodleEmphasis = "M15 17 L5 10 M15 47 L5 54 M85 17 L95 10 M85 47 L95 54"
+private const val DoodleArrow = "M78 8 C116 14 112 34 88 49 C68 62 72 82 88 96 M76 83 C79 88 83 93 88 98 C92 94 97 90 101 87"
+private const val DoodleEmphasis = "M16 17 C12 14 8 12 5 10 M16 47 C12 50 8 52 5 54 M84 17 C88 14 92 12 95 10 M84 47 C88 50 92 52 95 54"
 
 @Composable
 internal fun GuidedRefreshCoach(anchor: GuidedAnchor, onDismiss: () -> Unit) {

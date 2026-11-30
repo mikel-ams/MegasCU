@@ -494,7 +494,7 @@ fun PriorityStatusCard(
                 contentColor = contentColor
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = CardDefaults.outlinedCardBorder()
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
         ) {
             Box(
                 modifier = Modifier
@@ -548,7 +548,7 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .homeMetricSurface(homeStyle, featured = true, tint = featuredTint)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Text(
@@ -566,7 +566,7 @@ fun PriorityStatusCard(
                                 AnimatedAnnotatedText(
                                     targetText = dataFormatted,
                                     style = MaterialTheme.typography.titleLarge.copy(
-                                        fontSize = 22.sp,
+                                        fontSize = if (homeStyle == HomeCardStyle.Focus) 20.sp else 22.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
                                     color = contentColor,
@@ -591,7 +591,7 @@ fun PriorityStatusCard(
                         // ROW 2: Saldo Principal (Left) & Bono Datos .CU (Right)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
                             // Left: Saldo Principal (*222#)
@@ -599,7 +599,7 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
                                 Text(
@@ -627,7 +627,7 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
@@ -674,7 +674,7 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .homeMetricSurface(homeStyle, featured = true, tint = featuredTint)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Text(
@@ -700,7 +700,7 @@ fun PriorityStatusCard(
                         // ROW 2: Datos Disponibles (Left) & Bono Datos .CU (Right)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
                             // Left: Datos Disponibles (*222*328#)
@@ -708,7 +708,7 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
                                 Text(
@@ -753,7 +753,7 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
@@ -801,7 +801,7 @@ fun PriorityStatusCard(
                     // ROW 3: Llamadas (Voz) (Left) & Mensajes (Right)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
                         // Left: Llamadas (Voz) (*222*869#)
@@ -809,7 +809,7 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Text(
@@ -861,7 +861,7 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.End
                         ) {

@@ -31,7 +31,7 @@ internal fun Modifier.homeMetricSurface(style: HomeCardStyle, featured: Boolean,
     }
     return if (highlighted) {
         background(tint, RoundedCornerShape(if (featured) 20.dp else 14.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .padding(horizontal = 8.dp, vertical = if (style == HomeCardStyle.Focus && featured) 2.dp else 5.dp)
     } else this
 }
 

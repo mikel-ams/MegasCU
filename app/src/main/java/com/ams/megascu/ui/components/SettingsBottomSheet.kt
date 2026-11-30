@@ -4,10 +4,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.*
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.BasicTextField
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -19,9 +24,14 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
@@ -40,11 +50,16 @@ import com.ams.megascu.utils.PurchaseAlertHelper
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -124,6 +139,7 @@ fun SettingsBottomSheet(
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
+    var showModeInfo by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     var localExpirationAlertDays by remember(expirationAlertDays) { mutableStateOf(expirationAlertDays) }
@@ -213,6 +229,46 @@ fun SettingsBottomSheet(
                 }
             }
         )
+    }
+
+    if (showModeInfo) {
+        Dialog(onDismissRequest = { showModeInfo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 520.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Modos de visualización", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf(
+                            Triple(R.drawable.modo_normal, "Normal", "Acceso a todas las tarjetas, gráficas y consultas."),
+                            Triple(R.drawable.modo_simple, "Simple", "Vista centrada en tus saldos y datos principales.")
+                        ).forEach { (image, title, description) ->
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Image(
+                                        painter = painterResource(image),
+                                        contentDescription = "Vista previa del modo $title",
+                                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                        }
+                    }
+                    ExpressiveButton(onClick = { showModeInfo = false }, modifier = Modifier.align(Alignment.End)) {
+                        Text("Entendido")
+                    }
+                }
+            }
+        }
     }
 
     if (showClearDataConfirm) {
@@ -396,6 +452,7 @@ fun SettingsBottomSheet(
     }
 
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var navigationDirection by remember { mutableIntStateOf(1) }
     var query by rememberSaveable { mutableStateOf("") }
     var requestedRow by rememberSaveable { mutableStateOf<String?>(null) }
     var highlightedRow by remember { mutableStateOf<String?>(null) }
@@ -406,12 +463,14 @@ fun SettingsBottomSheet(
 
     fun openCategory(destination: SettingsCategory, row: String? = null) {
         focusManager.clearFocus()
+        navigationDirection = 1
         requestedRow = row
         categoryName = destination.name
     }
 
     fun navigateBack() {
         if (categoryName != null) {
+            navigationDirection = -1
             categoryName = null
             requestedRow = null
             highlightedRow = null
@@ -464,43 +523,83 @@ fun SettingsBottomSheet(
             }
             val scrollState = category?.let { categoryScroll[it.ordinal] }
                 ?: if (searching) searchScroll else rootScroll
-            val fadeAlpha by remember { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
+            val fadeAlpha by remember(scrollState) { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
+            val navigationTransition = updateTransition(categoryName to searching, label = "settingsNavigation")
+            val navigationOffset by navigationTransition.animateFloat(
+                transitionSpec = { MaterialTheme.motionScheme.defaultSpatialSpec() },
+                label = "settingsNavigationOffset"
+            ) { state -> if (state == navigationTransition.targetState) 0f else 1f }
+            val navigationAlpha by navigationTransition.animateFloat(
+                transitionSpec = { MaterialTheme.motionScheme.defaultEffectsSpec() },
+                label = "settingsNavigationAlpha"
+            ) { state -> if (state == navigationTransition.targetState) 1f else 0f }
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
+                        .graphicsLayer {
+                            translationX = navigationOffset * size.width * 0.055f * navigationDirection
+                            alpha = navigationAlpha
+                        }
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Spacer(modifier = Modifier.height(2.dp))
                     
                     if (category == null) {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Buscar ajustes") },
-                            singleLine = true,
-                            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                            trailingIcon = {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        ) {
+                            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(10.dp))
+                                BasicTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSecondaryContainer),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    decorationBox = { inner ->
+                                        Box {
+                                            if (query.isEmpty()) Text("Buscar ajustes", color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyLarge)
+                                            inner()
+                                        }
+                                    }
+                                )
                                 if (query.isNotEmpty()) {
-                                    IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Limpiar búsqueda") }
+                                    IconButton(onClick = { query = "" }) {
+                                        Icon(Icons.Rounded.Close, "Limpiar búsqueda", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
                                 }
                             }
-                        )
+                        }
                     }
                     if (category == null && !searching) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ExpressiveFilledTonalButton(
-                                onClick = { openCategory(SettingsCategory.Appearance) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Apariencia") }
-                            ExpressiveFilledTonalButton(
-                                onClick = { openCategory(SettingsCategory.Alerts) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Alertas") }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SettingsQuickAccessCard(
+                                title = "Apariencia",
+                                description = "Tema, fuente y colores",
+                                icon = Icons.Rounded.Palette,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f),
+                                onClick = { openCategory(SettingsCategory.Appearance) }
+                            )
+                            SettingsQuickAccessCard(
+                                title = "Alertas",
+                                description = "Avisos y sincronización",
+                                icon = Icons.Rounded.NotificationsActive,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                                onClick = { openCategory(SettingsCategory.Alerts) }
+                            )
                         }
                     }
                     if ((category == null && !searching) || category == SettingsCategory.Experience) {
@@ -531,15 +630,20 @@ fun SettingsBottomSheet(
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    SettingsSearchAnchor("Modo Simple", requestedRow, highlightedRow, {
-                                        requestedRow = null
-                                    }, { highlightedRow = it }) {
-                                        Text(
-                                            text = "Modo Simple",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        SettingsSearchAnchor("Modo Simple", requestedRow, highlightedRow, {
+                                            requestedRow = null
+                                        }, { highlightedRow = it }) {
+                                            Text(
+                                                text = "Modo Simple",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        IconButton(onClick = { showModeInfo = true }) {
+                                            Icon(Icons.Rounded.Info, "Información sobre los modos Normal y Simple", tint = MaterialTheme.colorScheme.primary)
+                                        }
                                     }
                                     Text(
                                         text = "Vista minimalista enfocada únicamente en los datos y saldos principales",
@@ -653,6 +757,7 @@ fun SettingsBottomSheet(
                         }
                     }
                     if (category == null && !searching) {
+                        Text("Todos los ajustes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             SettingsCategory.entries.forEachIndexed { index, item ->
                                 val top = if (index == 0) 24.dp else 4.dp
@@ -660,23 +765,38 @@ fun SettingsBottomSheet(
                                 Surface(
                                     onClick = { openCategory(item) },
                                     shape = RoundedCornerShape(top, top, bottom, bottom),
-                                    color = settingsCardColor
+                                    color = settingsCardColor,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
                                 ) {
-                                    Text(item.label, Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(14.dp))
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(item.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
-                        ExpressiveOutlinedButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    sheetState.hide()
-                                    onDismiss()
-                                    onStartTutorial()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Tutorial de MegasCU") }
-                        Text("MegasCU · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            ExpressiveOutlinedButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        sheetState.hide()
+                                        onDismiss()
+                                        onStartTutorial()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Tutorial de MegasCU") }
+                            Spacer(Modifier.height(8.dp))
+                            Text("MegasCU · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        }
                     }
                     if (searching) {
                         val matches = SettingsSearchEntries.filter { entry ->
@@ -687,24 +807,22 @@ fun SettingsBottomSheet(
                         matches.forEach { entry ->
                             Surface(
                                 onClick = { openCategory(entry.category, entry.title) },
-                                shape = RoundedCornerShape(24.dp),
-                                color = settingsCardColor
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                             ) {
-                                Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(14.dp)) {
-                                    Text(entry.title, fontWeight = FontWeight.Bold)
-                                    Text(entry.category.label, style = MaterialTheme.typography.bodySmall)
+                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(entry.category.icon, null, modifier = Modifier.size(22.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(entry.category.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f))
+                                    }
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
                     if (category == SettingsCategory.Alerts) {
-                    Text(
-                        text = "Alertas y Sincronización",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
-                    )
-
                     if (!hasNotificationPermission) {
                         val notifInteraction = remember { MutableInteractionSource() }
                         Card(
@@ -1294,13 +1412,6 @@ fun SettingsBottomSheet(
 
                     }
                     if (category == SettingsCategory.Charts) {
-                    Text(
-                        text = "Gráficos e Indicadores",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
-                    )
-
                     var isLineChartMainPref by remember { mutableStateOf(prefs.getBoolean("pref_use_line_chart", true)) }
                     var showDailyLimitBarPref by remember { mutableStateOf(prefs.getBoolean("pref_show_daily_recommendation_bar", true)) }
 
@@ -1461,13 +1572,6 @@ fun SettingsBottomSheet(
 
                     }
                     if (category == SettingsCategory.Security) {
-            Text(
-                text = "Conectividad y Seguridad",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
-            )
-
             // Soporte Doble SIM (Tarjeta independiente)
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1602,13 +1706,6 @@ fun SettingsBottomSheet(
 
                     }
                     if (category == SettingsCategory.Appearance) {
-            Text(
-                text = "Personalización Visual",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
-            )
-
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1896,13 +1993,6 @@ fun SettingsBottomSheet(
 
                     }
                     if (category == SettingsCategory.Permissions) {
-            Text(
-                text = "Permisos y Accesos",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
-            )
-
             // 4. Permisos
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -3690,15 +3780,42 @@ private fun PermissionItem(label: String, isGranted: Boolean) {
 }
 
 
-private enum class SettingsCategory(val label: String) {
-    Experience("Interfaz y experiencia"),
-    Appearance("Personalización visual"),
-    Alerts("Alertas y sincronización"),
-    Charts("Gráficas e indicadores"),
-    Security("Conectividad y seguridad"),
-    Permissions("Permisos y accesos"),
-    Updates("Actualizaciones"),
-    Data("Compartir y gestión de datos")
+private enum class SettingsCategory(val label: String, val description: String, val icon: ImageVector) {
+    Experience("Interfaz y experiencia", "Modo Simple y tarjeta principal", Icons.Rounded.Tune),
+    Appearance("Personalización visual", "Tema, tipografía y colores", Icons.Rounded.Palette),
+    Alerts("Alertas y sincronización", "Vencimientos, consumo y recargas", Icons.Rounded.NotificationsActive),
+    Charts("Gráficas e indicadores", "Estadísticas y estimadores", Icons.Rounded.BarChart),
+    Security("Conectividad y seguridad", "SIM, PIN y biometría", Icons.Rounded.Security),
+    Permissions("Permisos y accesos", "Concede los accesos necesarios", Icons.Rounded.AdminPanelSettings),
+    Updates("Actualizaciones", "Versiones y comprobaciones", Icons.Rounded.SystemUpdate),
+    Data("Compartir y gestión de datos", "Exporta o administra tus datos", Icons.Rounded.Share)
+}
+
+@Composable
+private fun SettingsQuickAccessCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 102.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = containerColor,
+        contentColor = contentColor
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(icon, null, modifier = Modifier.size(22.dp))
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Text(description, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 private data class SettingsSearchEntry(val category: SettingsCategory, val title: String, val aliases: String) {
@@ -3753,23 +3870,68 @@ private fun SettingsSearchAnchor(
     content: @Composable () -> Unit
 ) {
     val requester = remember { BringIntoViewRequester() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     var placed by remember { mutableStateOf(false) }
+    var highlightOffset by remember { mutableStateOf(Offset.Zero) }
+    var highlightSize by remember { mutableStateOf(Size.Zero) }
+    val active = highlight == title
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "settingsSearchHighlight"
+    )
+    val highlightFill = MaterialTheme.colorScheme.primaryContainer
+    val highlightOutline = MaterialTheme.colorScheme.primary
     LaunchedEffect(target, placed) {
         if (placed && title == target) {
             requester.bringIntoView()
+            androidx.compose.runtime.withFrameNanos { }
             onHighlight(title)
             onReached()
         }
     }
-    LaunchedEffect(highlight) {
-        if (highlight == title) {
-            kotlinx.coroutines.delay(1200)
+    LaunchedEffect(active) {
+        if (active) {
+            kotlinx.coroutines.delay(2500)
             onHighlight(null)
         }
     }
     Box(
         Modifier.bringIntoViewRequester(requester)
-            .then(if (highlight == title) Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)) else Modifier)
-            .onGloballyPositioned { placed = true }
+            .drawBehind {
+                if (progress > 0f && highlightSize != Size.Zero) {
+                    drawRoundRect(
+                        color = highlightFill.copy(alpha = 0.30f * progress),
+                        topLeft = highlightOffset,
+                        size = highlightSize,
+                        cornerRadius = CornerRadius(18.dp.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Fill
+                    )
+                    drawRoundRect(
+                        color = highlightOutline.copy(alpha = 0.75f * progress),
+                        topLeft = highlightOffset,
+                        size = highlightSize,
+                        cornerRadius = CornerRadius(18.dp.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
+                    )
+                }
+            }
+            .onGloballyPositioned { coordinates ->
+                placed = true
+                var candidate = coordinates.parentLayoutCoordinates
+                var selected: LayoutCoordinates? = null
+                while (candidate != null) {
+                    val candidateSize = candidate.size
+                    if (candidateSize.width >= coordinates.size.width && candidateSize.height > coordinates.size.height + with(density) { 44.dp.roundToPx() }) {
+                        selected = candidate
+                        break
+                    }
+                    candidate = candidate.parentLayoutCoordinates
+                }
+                val boundsOwner = selected ?: coordinates
+                highlightOffset = coordinates.localPositionOf(boundsOwner, Offset.Zero)
+                val size = boundsOwner.size
+                highlightSize = Size(size.width.toFloat(), size.height.toFloat())
+            }
     ) { content() }
 }

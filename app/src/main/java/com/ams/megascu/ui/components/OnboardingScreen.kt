@@ -705,6 +705,9 @@ private fun WelcomePage() {
             textAlign = TextAlign.Center
         )
 
+        Spacer(modifier = Modifier.height(18.dp))
+        WelcomeBalancePreview()
+
         Spacer(modifier = Modifier.height(24.dp))
 
         // Segmented Highlights Card Group
@@ -766,6 +769,38 @@ private fun WelcomePage() {
     }
 }
 }
+}
+
+@Composable
+private fun WelcomeBalancePreview() {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.primaryContainer
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Saldo Principal", color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("564.02 CUP", color = colors.onPrimaryContainer, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WelcomeBalanceMetric("Datos Disponibles", "8.11 GB", Modifier.weight(1f))
+                WelcomeBalanceMetric("Bono Datos .CU", "299 MB", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WelcomeBalanceMetric("Llamadas (Voz)", "35 Min", Modifier.weight(1f))
+                WelcomeBalanceMetric("Mensajes", "82 SMS", Modifier.weight(1f))
+            }
+            Text("▦  Puede recargar el 24-11-26", color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun WelcomeBalanceMetric(title: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(title, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(value, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 @Composable
