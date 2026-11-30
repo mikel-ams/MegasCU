@@ -10,7 +10,7 @@ import androidx.compose.animation.core.updateTransition
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.BasicTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -67,6 +67,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.ams.megascu.ui.theme.CyberCyan
 import com.ams.megascu.ui.theme.ElectricIndigo
 import com.ams.megascu.ui.theme.EmeraldGreen
+import com.ams.megascu.R
 
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
