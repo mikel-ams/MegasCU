@@ -53,7 +53,14 @@ internal fun homeMetricColors(
         return HomeMetricColors(fallbackTint, foreground)
     }
     val dark = scheme.surface.luminance() < 0.5f
-    val surface = if (featured) scheme.primary else lerp(container, scheme.primary, if (dark) 0.32f else 0.35f)
+    // R7: preserve the saturated hero; give Bento's secondary modules a soft tonal surface.
+    val surface = when {
+        featured -> scheme.primary
+        !dark && container == Color(0xFFBFA3FF) -> Color(0xFFDFD1FF)
+        dark && container == Color(0xFF23006B) -> Color(0xFF39217A)
+        dark -> lerp(container, scheme.onPrimaryContainer, 0.10f)
+        else -> lerp(container, scheme.surface, 0.35f)
+    }
     val preferred = if (featured) scheme.onPrimary else foreground
     val readable = if (metricContrast(surface, preferred) >= 4.5f) preferred else
         listOf(Color.Black, Color.White).maxBy { metricContrast(surface, it) }

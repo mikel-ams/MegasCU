@@ -165,7 +165,7 @@ fun SettingsBottomSheet(
     var showLoadingIndicatorsLab by remember { mutableStateOf(false) }
     var showSimulatedUpdateDialog by remember { mutableStateOf(false) }
     var showSimulatedWhatsNewDialog by remember { mutableStateOf(false) }
-    var showChangelogFromDev by remember { mutableStateOf(false) }
+    var showSettingsChangelog by remember { mutableStateOf(false) }
 
     fun performUpdateCheck() {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -397,7 +397,7 @@ fun SettingsBottomSheet(
             onDismiss = { showSimulatedWhatsNewDialog = false },
             onViewFullChangelog = {
                 showSimulatedWhatsNewDialog = false
-                showChangelogFromDev = true
+                showSettingsChangelog = true
             }
         )
     }
@@ -411,12 +411,6 @@ fun SettingsBottomSheet(
     if (showMaterialIconsSheet) {
         MaterialIconsBottomSheet(
             onDismissRequest = { showMaterialIconsSheet = false }
-        )
-    }
-
-    if (showChangelogFromDev) {
-        ChangelogBottomSheet(
-            onDismiss = { showChangelogFromDev = false }
         )
     }
 
@@ -780,16 +774,16 @@ fun SettingsBottomSheet(
                             }
                         }
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            ExpressiveOutlinedButton(
-                                onClick = {
+                            SettingsTutorialCard(
+                                simple = isSimpleMode,
+                                onStart = {
                                     coroutineScope.launch {
                                         sheetState.hide()
                                         onDismiss()
                                         onStartTutorial()
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Tutorial de MegasCU") }
+                                }
+                            )
                             Spacer(Modifier.height(8.dp))
                             Text("MegasCU · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         }
@@ -1919,108 +1913,20 @@ fun SettingsBottomSheet(
 
                     }
                     if (category == SettingsCategory.Permissions) {
-            // 4. Permisos
-            Card(
-                modifier = Modifier.fillMaxWidth().searchAnchor("Estado de Permisos de la App", RoundedCornerShape(24.dp)),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = settingsCardColor)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Security,
-                            contentDescription = "Permisos",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Estado de Permisos de la App",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    PermissionItem("Llamadas directas USSD (*222#)", hasPhonePermission)
-                    PermissionItem("Notificaciones en primer plano", hasNotificationPermission)
-                    PermissionItem("Acceso a uso de datos (Android)", hasUsageStatsPermission)
-
-                    if (!hasUsageStatsPermission) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Permiso restringido o no concedido",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (useAlternativeUsageEstimator) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (useAlternativeUsageEstimator)
-                                        "El estimador alternativo está activo y calcula el consumo según tus consultas USSD sin requerir acceso al sistema."
-                                    else
-                                        "Sin este permiso ni el estimador alternativo, las estadísticas de consumo diario no se mostrarán.",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "Estimador alternativo",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    ExpressiveSwitch(
-                                        checked = useAlternativeUsageEstimator,
-                                        onCheckedChange = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onToggleAlternativeUsageEstimator(it)
-                                        }
-                                    )
-                                }
+                        SettingsPermissionsCard(
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Estado de Permisos de la App", RoundedCornerShape(24.dp)),
+                            phoneGranted = hasPhonePermission,
+                            notificationsGranted = hasNotificationPermission,
+                            usageGranted = hasUsageStatsPermission,
+                            alternativeEstimator = useAlternativeUsageEstimator,
+                            onPhone = onRequestPermissions,
+                            onNotifications = onRequestNotificationPermission,
+                            onUsage = onRequestUsageStatsPermission,
+                            onEstimatorChange = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleAlternativeUsageEstimator(it)
                             }
-                        }
-                    }
-
-                    if (!hasPhonePermission || !hasNotificationPermission) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        ExpressiveButton(
-                            onClick = onRequestPermissions,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Conceder Permisos Requeridos")
-                        }
-                    }
-                    if (!hasUsageStatsPermission) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        ExpressiveButton(
-                            onClick = onRequestUsageStatsPermission,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Conceder Permiso de Uso de Datos en Ajustes")
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            
-
-
-
-
-
+                        )
                     }
                 if (showDeveloperSheet) {
                     val scope = rememberCoroutineScope()
@@ -3444,6 +3350,10 @@ fun SettingsBottomSheet(
                 }
             }
 
+            SettingsHistoryCard(
+                modifier = Modifier.fillMaxWidth().searchAnchor("Historial de cambios", RoundedCornerShape(24.dp)),
+                onOpen = { showSettingsChangelog = true }
+            )
             Spacer(modifier = Modifier.height(16.dp))
                     }
                     if (category == SettingsCategory.Data) {
@@ -3647,38 +3557,9 @@ fun SettingsBottomSheet(
     }
 }
 }
-}
-
-@Composable
-private fun PermissionItem(label: String, isGranted: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        if (isGranted) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Concedido",
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Activo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
-            }
-        } else {
-            Text("Pendiente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-        }
+    // Compose after Settings so the existing history sheet opens on top and Back restores the category.
+    if (showSettingsChangelog) {
+        ChangelogBottomSheet(onDismiss = { showSettingsChangelog = false })
     }
 }
 
@@ -3822,6 +3703,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
     SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización versión instalada manual github"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Historial de cambios", "registro changelog versiones anteriores novedades"),
     SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),
     SettingsSearchEntry(SettingsCategory.Updates, "Buscar actualización al abrir la app", "inicio"),
     SettingsSearchEntry(SettingsCategory.Data, "Compartir MegasCU", "compartir apk exportar"),

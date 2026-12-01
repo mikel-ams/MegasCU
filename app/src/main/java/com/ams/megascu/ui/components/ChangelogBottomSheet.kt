@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -490,47 +491,58 @@ fun ChangelogBottomSheet(
                 .navigationBarsPadding()
         ) {
             val scrollState = rememberScrollState()
-            val fadeAlpha by remember { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
+            val fadeDistance = with(LocalDensity.current) { 32.dp.toPx() }.coerceAtLeast(1f)
+            val topFade by remember(scrollState, fadeDistance) {
+                derivedStateOf { (scrollState.value / fadeDistance).coerceIn(0f, 1f) }
+            }
+            val bottomFade by remember(scrollState, fadeDistance) {
+                derivedStateOf {
+                    val max = scrollState.maxValue
+                    if (max == Int.MAX_VALUE) 0f
+                    else ((max - scrollState.value) / fadeDistance).coerceIn(0f, 1f)
+                }
+            }
 
-            Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            // Keep the header outside the scroll viewport.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Historial de Cambios",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
-                        .padding(start = 16.dp, end = 20.dp, top = 16.dp, bottom = 12.dp),
+                        .padding(start = 16.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    // Cabecera principal restablecida arriba fuera de las tarjetas
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.History,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Historial de Cambios",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
 
                     if (changelogList.isNotEmpty()) {
                         // 1. Tarjeta de la versión activa / actual
@@ -622,12 +634,12 @@ fun ChangelogBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(18.dp)
+                        .height(32.dp)
                         .background(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    surfaceColor.copy(alpha = fadeAlpha),
-                                    Color.Transparent
+                                    surfaceColor.copy(alpha = topFade),
+                                    surfaceColor.copy(alpha = 0f)
                                 )
                             )
                         )
@@ -638,12 +650,12 @@ fun ChangelogBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(24.dp)
+                        .height(32.dp)
                         .background(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Transparent,
-                                    surfaceColor
+                                    surfaceColor.copy(alpha = 0f),
+                                    surfaceColor.copy(alpha = bottomFade)
                                 )
                             )
                         )

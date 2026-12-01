@@ -7,6 +7,11 @@ package com.ams.megascu.ui.components
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,11 +35,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -141,7 +148,11 @@ private fun PlanStatusEntity.calendarEvents(today: LocalDate): List<CalendarEven
 }
 
 @Composable
-internal fun ExpirationCalendarIconButton(plan: PlanStatusEntity?, onOpenChanged: (Boolean) -> Unit) {
+internal fun ExpirationCalendarIconButton(
+    plan: PlanStatusEntity?,
+    onOpenChanged: (Boolean) -> Unit,
+    disableBlurEffects: Boolean = false
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     FilledTonalIconButton(
         onClick = { open = true },
@@ -163,12 +174,16 @@ internal fun ExpirationCalendarIconButton(plan: PlanStatusEntity?, onOpenChanged
             reportOpen(true)
             onDispose { reportOpen(false) }
         }
-        ExpirationCalendarSheet(plan, onDismiss = { open = false })
+        ExpirationCalendarSheet(plan, onDismiss = { open = false }, disableBlurEffects = disableBlurEffects)
     }
 }
 
 @Composable
-private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Unit) {
+private fun ExpirationCalendarSheet(
+    plan: PlanStatusEntity?,
+    onDismiss: () -> Unit,
+    disableBlurEffects: Boolean
+) {
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -251,14 +266,30 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
                     Text("Vencimientos", Modifier.semantics { heading() }, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("Tus servicios, bajo control", style = MaterialTheme.typography.bodyMedium)
                 }
-                AnimatedVisibility(
-                    visible = allowPartial && sheetState.currentValue == SheetValue.PartiallyExpanded && sheetState.targetValue != SheetValue.Expanded,
-                    enter = fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.8f) + expandHorizontally(tween(220)),
-                    exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.8f) + shrinkHorizontally(tween(180))
-                ) {
-                    ExpressiveFilledTonalIconButton(
-                        onClick = { scope.launch { sheetState.expand() } }
-                    ) { Icon(Icons.Rounded.ExpandLess, "Expandir calendario") }
+                if (allowPartial) {
+                    // Reserve the slot so the title does not reflow during the fade.
+                    val showExpand = sheetState.currentValue == SheetValue.PartiallyExpanded &&
+                        sheetState.targetValue != SheetValue.Expanded
+                    Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                        AnimatedVisibility(
+                            visible = showExpand,
+                            enter = fadeIn(tween(280)),
+                            exit = fadeOut(tween(280))
+                        ) {
+                            val blurRadius by transition.animateDp(
+                                transitionSpec = { tween(280) },
+                                label = "calendarExpandBlur"
+                            ) { state ->
+                                if (disableBlurEffects || android.os.Build.VERSION.SDK_INT < 31 ||
+                                    state == EnterExitState.Visible) 0.dp else 8.dp
+                            }
+                            ExpressiveFilledTonalIconButton(
+                                modifier = Modifier.size(48.dp).blur(blurRadius),
+                                enabled = showExpand,
+                                onClick = { scope.launch { sheetState.expand() } }
+                            ) { Icon(Icons.Rounded.ExpandLess, "Expandir calendario") }
+                        }
+                    }
                 }
             }
             CalendarHero(today, nextDate, confirmed.filter { it.date == nextDate }, events.isNotEmpty())
@@ -383,14 +414,14 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
     }
 }
 
-private val CalendarCookieSixShape = GenericShape { size, _ ->
+private val CalendarCookieEightShape = GenericShape { size, _ ->
     val radius = minOf(size.width, size.height) / 2f
     val centerX = size.width / 2f
     val centerY = size.height / 2f
-    // Six smooth, equally spaced lobes; fixed phase avoids asymmetry.
-    repeat(144) { index ->
-        val angle = index * 2.0 * Math.PI / 144.0 - Math.PI / 2.0
-        val r = radius * (0.91 + 0.09 * kotlin.math.cos(6.0 * (angle + Math.PI / 2.0)))
+    // Eight smooth, equally spaced lobes, with a fixed symmetric phase.
+    repeat(192) { index ->
+        val angle = index * 2.0 * Math.PI / 192.0 - Math.PI / 2.0
+        val r = radius * (0.91 + 0.09 * kotlin.math.cos(8.0 * (angle + Math.PI / 2.0)))
         val x = centerX + (r * kotlin.math.cos(angle)).toFloat()
         val y = centerY + (r * kotlin.math.sin(angle)).toFloat()
         if (index == 0) moveTo(x, y) else lineTo(x, y)
@@ -439,11 +470,22 @@ private fun CalendarHero(today: LocalDate, date: LocalDate?, nextEvents: List<Ca
                     Text("Consulta tus servicios para actualizar las fechas.")
                 }
             }
-            Surface(
-                shape = CalendarCookieSixShape,
-                color = LocalContentColor.current.copy(alpha = 0.12f)
-            ) {
-                Icon(Icons.Rounded.Event, null, Modifier.padding(12.dp).size(24.dp), tint = LocalContentColor.current)
+            // Compose's animation clock honors the system animator duration scale.
+            val cookieMotion = rememberInfiniteTransition(label = "calendarCookie")
+            val rotation by cookieMotion.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
+                label = "calendarCookieRotation"
+            )
+            val cookieColor = LocalContentColor.current
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.matchParentSize()
+                        .graphicsLayer { rotationZ = rotation }
+                        .background(cookieColor.copy(alpha = 0.12f), CalendarCookieEightShape)
+                )
+                Icon(Icons.Rounded.Event, null, Modifier.size(24.dp), tint = cookieColor)
             }
         }
     }

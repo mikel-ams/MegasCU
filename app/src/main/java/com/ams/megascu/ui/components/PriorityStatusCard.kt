@@ -961,7 +961,7 @@ fun PriorityStatusCard(
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            ExpirationCalendarIconButton(planStatus, onCalendarOpenChanged)
+                            ExpirationCalendarIconButton(planStatus, onCalendarOpenChanged, disableBlurEffects)
                         }
                     }
 
