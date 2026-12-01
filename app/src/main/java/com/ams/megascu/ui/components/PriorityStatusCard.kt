@@ -389,7 +389,8 @@ fun PriorityStatusCard(
     onSelectSimSlot: (Int) -> Unit = {},
     onExecuteConsulta: (code: String, title: String?) -> Unit = { _, _ -> },
     onCardClick: () -> Unit = {},
-    onCalendarOpenChanged: (Boolean) -> Unit = {}
+    onCalendarOpenChanged: (Boolean) -> Unit = {},
+    disableBlurEffects: Boolean = false
 ) {
     val showCard = planStatus != null
     var revealPrimaryValues by remember(selectedSimSlot, showCard) { mutableStateOf(false) }
@@ -474,13 +475,7 @@ fun PriorityStatusCard(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(HomeOuterRadius))
                 .guidedAnchor(GuidedTarget.Resources, 28)
                 .clickable(
                     interactionSource = cardInteraction,
@@ -488,7 +483,7 @@ fun PriorityStatusCard(
                 ) {
                     showLastUpdated = !showLastUpdated
                 },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(HomeOuterRadius),
             colors = CardDefaults.cardColors(
                 containerColor = containerColor,
                 contentColor = contentColor
@@ -499,7 +494,10 @@ fun PriorityStatusCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(
+                        horizontal = if (homeStyle == HomeCardStyle.Pure) 16.dp else HomeHighlightedInset,
+                        vertical = if (homeStyle == HomeCardStyle.Pure) 12.dp else HomeHighlightedInset
+                    )
             ) {
                     
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -548,7 +546,6 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .homeMetricSurface(homeStyle, featured = true, tint = featuredTint)
-                                .clip(RoundedCornerShape(20.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Text(
@@ -674,7 +671,6 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .homeMetricSurface(homeStyle, featured = true, tint = featuredTint)
-                                .clip(RoundedCornerShape(20.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Text(
@@ -958,46 +954,30 @@ fun PriorityStatusCard(
                         }
                     }
 
-                    // Última Actualización animada al pulsar sobre la tarjeta principal
+                    // A single visibility transition owns height; Card draws its rounded border at that height.
                     AnimatedVisibility(
                         visible = showLastUpdated,
                         enter = expandVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessLow
-                            ),
-                            expandFrom = Alignment.Top
-                        ) + fadeIn(animationSpec = tween(220)) +
-                        slideInVertically(
-                            initialOffsetY = { -it / 2 },
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessLow
-                            )
-                        ) + scaleIn(
-                            initialScale = 0.90f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessLow
-                            )
-                        ),
+                            animationSpec = tween(360),
+                            expandFrom = Alignment.Top,
+                            clip = true
+                        ) + fadeIn(animationSpec = tween(260)) +
+                            slideInVertically(animationSpec = tween(360), initialOffsetY = { -it / 4 }) +
+                            scaleIn(animationSpec = tween(360), initialScale = 0.94f),
                         exit = shrinkVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            shrinkTowards = Alignment.Top
-                        ) + fadeOut(animationSpec = tween(140)) +
-                        slideOutVertically(
-                            targetOffsetY = { -it / 2 },
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        ) + scaleOut(targetScale = 0.92f)
+                            animationSpec = tween(360),
+                            shrinkTowards = Alignment.Top,
+                            clip = true
+                        ) + fadeOut(animationSpec = tween(240)) +
+                            slideOutVertically(animationSpec = tween(360), targetOffsetY = { -it / 4 }) +
+                            scaleOut(animationSpec = tween(360), targetScale = 0.94f)
                     ) {
-                        val blurRadius by transition.animateDp(label = "lastUpdatedBlur") {
-                            if (it == EnterExitState.Visible) 0.dp else 8.dp
+                        val blurRadius by transition.animateDp(
+                            transitionSpec = { tween(320) },
+                            label = "lastUpdatedBlur"
+                        ) {
+                            if (disableBlurEffects || Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                                it == EnterExitState.Visible) 0.dp else 8.dp
                         }
                         Column {
                             Spacer(modifier = Modifier.height(10.dp))

@@ -4,12 +4,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.*
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
@@ -30,8 +31,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
@@ -49,12 +52,11 @@ import android.widget.Toast
 import com.ams.megascu.utils.PurchaseAlertHelper
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -235,13 +237,13 @@ fun SettingsBottomSheet(
     if (showModeInfo) {
         Dialog(onDismissRequest = { showModeInfo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
-                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 520.dp),
+                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.96f),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Modos de visualización", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             Triple(R.drawable.modo_normal, "Normal", "Acceso a todas las tarjetas, gráficas y consultas."),
                             Triple(R.drawable.modo_simple, "Simple", "Vista centrada en tus saldos y datos principales.")
@@ -251,11 +253,11 @@ fun SettingsBottomSheet(
                                 shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Image(
                                         painter = painterResource(image),
                                         contentDescription = "Vista previa del modo $title",
-                                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                                        modifier = Modifier.fillMaxWidth().height(220.dp),
                                         contentScale = ContentScale.Fit
                                     )
                                     Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -453,7 +455,6 @@ fun SettingsBottomSheet(
     }
 
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
-    var navigationDirection by remember { mutableIntStateOf(1) }
     var query by rememberSaveable { mutableStateOf("") }
     var requestedRow by rememberSaveable { mutableStateOf<String?>(null) }
     var highlightedRow by remember { mutableStateOf<String?>(null) }
@@ -464,14 +465,13 @@ fun SettingsBottomSheet(
 
     fun openCategory(destination: SettingsCategory, row: String? = null) {
         focusManager.clearFocus()
-        navigationDirection = 1
+        highlightedRow = null
         requestedRow = row
         categoryName = destination.name
     }
 
     fun navigateBack() {
         if (categoryName != null) {
-            navigationDirection = -1
             categoryName = null
             requestedRow = null
             highlightedRow = null
@@ -510,43 +510,66 @@ fun SettingsBottomSheet(
                 .imePadding()
         ) {
             BackHandler(enabled = category != null || searching, onBack = ::navigateBack)
-            ExpressiveSheetHeader(
-                title = category?.label ?: "Configuración",
-                icon = Icons.Rounded.Settings,
-                modifier = Modifier.padding(horizontal = 20.dp),
-                onBack = if (category != null || searching) ::navigateBack else null
-            )
+            val navigationTransition = updateTransition(categoryName, label = "settingsNavigation")
+            navigationTransition.AnimatedContent(
+                modifier = Modifier.fillMaxWidth().clipToBounds(),
+                transitionSpec = {
+                    val direction = if (targetState == null) -1 else 1
+                    (slideInHorizontally(tween(340)) { it / 12 * direction } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(340)) { -it / 12 * direction } + fadeOut(tween(220)))
+                }
+            ) { page ->
+                val headerCategory = SettingsCategory.entries.firstOrNull { it.name == page }
+                ExpressiveSheetHeader(
+                    title = headerCategory?.label ?: "Configuración",
+                    icon = Icons.Rounded.Settings,
+                    modifier = Modifier.padding(horizontal = 20.dp).settingsPageInput(page == categoryName),
+                    onBack = if (headerCategory != null || query.isNotBlank()) ::navigateBack else null
+                )
+            }
 
             val rootScroll = rememberScrollState()
             val searchScroll = rememberScrollState()
             val categoryScroll = SettingsCategory.entries.map { destination ->
                 androidx.compose.runtime.key(destination) { rememberScrollState() }
             }
-            val scrollState = category?.let { categoryScroll[it.ordinal] }
+            val visibleScroll = category?.let { categoryScroll[it.ordinal] }
                 ?: if (searching) searchScroll else rootScroll
-            val fadeAlpha by remember(scrollState) { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
-            val navigationTransition = updateTransition(categoryName to searching, label = "settingsNavigation")
-            val navigationOffset by navigationTransition.animateFloat(
-                transitionSpec = { MaterialTheme.motionScheme.defaultSpatialSpec() },
-                label = "settingsNavigationOffset"
-            ) { state -> if (state == navigationTransition.targetState) 0f else 1f }
-            val navigationAlpha by navigationTransition.animateFloat(
-                transitionSpec = { MaterialTheme.motionScheme.defaultEffectsSpec() },
-                label = "settingsNavigationAlpha"
-            ) { state -> if (state == navigationTransition.targetState) 1f else 0f }
+            val fadeAlpha by remember(visibleScroll) { derivedStateOf { (visibleScroll.value / 40f).coerceIn(0f, 1f) } }
 
-            Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(scrollState)
-                        .graphicsLayer {
-                            translationX = navigationOffset * size.width * 0.055f * navigationDirection
-                            alpha = navigationAlpha
-                        }
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                navigationTransition.AnimatedContent(
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                    transitionSpec = {
+                        val direction = if (targetState == null) -1 else 1
+                        (slideInHorizontally(tween(340)) { it / 3 * direction } + fadeIn(tween(260))) togetherWith
+                            (slideOutHorizontally(tween(340)) { -it / 3 * direction } + fadeOut(tween(240)))
+                    },
+                    contentAlignment = Alignment.TopStart
+                ) { page ->
+                    val category = SettingsCategory.entries.firstOrNull { it.name == page }
+                    val searching = category == null && query.isNotBlank()
+                    val activePage = page == categoryName
+                    val settled = activePage && navigationTransition.currentState == page && !navigationTransition.isRunning
+                    val scrollState = category?.let { categoryScroll[it.ordinal] }
+                        ?: if (searching) searchScroll else rootScroll
+                    fun Modifier.searchAnchor(title: String, shape: Shape, alternateTitle: String? = null): Modifier =
+                        settingsSearchAnchor(
+                            title = title,
+                            alternateTitle = alternateTitle,
+                            target = requestedRow.takeIf { settled },
+                            highlight = highlightedRow.takeIf { activePage },
+                            shape = shape,
+                            onReached = { requestedRow = null },
+                            onHighlight = { highlightedRow = it }
+                        )
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                            .settingsPageInput(activePage)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     Spacer(modifier = Modifier.height(2.dp))
                     
                     if (category == null) {
@@ -608,7 +631,7 @@ fun SettingsBottomSheet(
 
                     // 0. Modo Simple (Contenedor Separado en la parte Superior)
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().searchAnchor("Modo Simple", RoundedCornerShape(24.dp)),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = settingsCardColor),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
@@ -633,15 +656,11 @@ fun SettingsBottomSheet(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        SettingsSearchAnchor("Modo Simple", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Modo Simple",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
+                                        Text(
+                                            text = "Modo Simple",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                         IconButton(onClick = { showModeInfo = true }) {
                                             Icon(Icons.Rounded.Info, "Información sobre los modos Normal y Simple", tint = MaterialTheme.colorScheme.primary)
                                         }
@@ -671,7 +690,7 @@ fun SettingsBottomSheet(
                 mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
             }
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchAnchor("Prioridad de tarjeta principal", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = settingsCardColor)
             ) {
@@ -688,15 +707,11 @@ fun SettingsBottomSheet(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            SettingsSearchAnchor("Prioridad de tarjeta principal", requestedRow, highlightedRow, {
-                                requestedRow = null
-                            }, { highlightedRow = it }) {
-                                Text(
-                                    text = "Prioridad de tarjeta principal",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "Prioridad de tarjeta principal",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 text = if (primaryCardFirstField == "SALDO")
                                     "Muestra el Saldo Principal como dato destacado inicial"
@@ -729,33 +744,15 @@ fun SettingsBottomSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-                        SettingsSearchAnchor("Estilo de tarjeta principal", requestedRow, highlightedRow, {
-                            requestedRow = null
-                        }, { highlightedRow = it }) {
-                            Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleMedium)
-                        }
-                        HomeCardStyle.entries.forEach { style ->
-                            ExpressiveFilledTonalButton(
-                                onClick = {
-                                    homeStyle = style
-                                    prefs.edit().putString(HomeCardStyle.Preference, style.name).apply()
-                                },
-                                modifier = Modifier.fillMaxWidth().semantics { selected = homeStyle == style },
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = if (homeStyle == style) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceContainer,
-                                    contentColor = if (homeStyle == style) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface
-                                ),
-                                shape = RoundedCornerShape(24.dp)
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                                    HomeCardStylePreview(style)
-                                    Text(style.name, fontWeight = FontWeight.Bold)
-                                    Text(style.description, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
+                        SettingsHomeStylePicker(
+                            selectedStyle = homeStyle,
+                            onSelect = { style ->
+                                homeStyle = style
+                                prefs.edit().putString(HomeCardStyle.Preference, style.name).apply()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                                .searchAnchor("Estilo de tarjeta principal", RoundedCornerShape(24.dp))
+                        )
                     }
                     if (category == null && !searching) {
                         Text("Todos los ajustes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
@@ -829,6 +826,7 @@ fun SettingsBottomSheet(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .searchAnchor("Permiso de Notificaciones Desactivado", RoundedCornerShape(20.dp))
                                 .expressivePressEffect(interactionSource = notifInteraction)
                                 .clickable(
                                     interactionSource = notifInteraction,
@@ -858,15 +856,11 @@ fun SettingsBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    SettingsSearchAnchor("Permiso de Notificaciones Desactivado", requestedRow, highlightedRow, {
-                                        requestedRow = null
-                                    }, { highlightedRow = it }) {
-                                        Text(
-                                            text = "Permiso de Notificaciones Desactivado",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                    }
+                                    Text(
+                                        text = "Permiso de Notificaciones Desactivado",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
                                     Text(
                                         text = "Toca aquí para conceder el permiso y activar las alertas de vencimientos y consumo.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -890,7 +884,7 @@ fun SettingsBottomSheet(
                     ) {
                         // 1. Alerta de Vencimiento (Top Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Alerta de Vencimiento", RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp), alternateTitle = "Segunda Alerta de Vencimiento"),
                             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -911,15 +905,11 @@ fun SettingsBottomSheet(
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
-                                        SettingsSearchAnchor("Alerta de Vencimiento", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Alerta de Vencimiento",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = "Alerta de Vencimiento",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
 
@@ -1061,16 +1051,12 @@ fun SettingsBottomSheet(
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        SettingsSearchAnchor("Segunda Alerta de Vencimiento", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Segunda Alerta de Vencimiento",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
+                                        Text(
+                                            text = "Segunda Alerta de Vencimiento",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
                                     ExpressiveSwitch(
                                         checked = secondExpirationAlertEnabled,
@@ -1089,7 +1075,7 @@ fun SettingsBottomSheet(
 
                         // 2. Alerta de Umbral de Plan (Middle Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Alerta de Umbral de Plan", RoundedCornerShape(4.dp)),
                             shape = RoundedCornerShape(4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1111,15 +1097,11 @@ fun SettingsBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            SettingsSearchAnchor("Alerta de Umbral de Plan", requestedRow, highlightedRow, {
-                                                requestedRow = null
-                                            }, { highlightedRow = it }) {
-                                                Text(
-                                                    text = "Alerta de Umbral de Plan",
-                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                            Text(
+                                                text = "Alerta de Umbral de Plan",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = "Avisar automáticamente al consumir el $dataThresholdPercent% del total de tu paquete",
@@ -1190,7 +1172,7 @@ fun SettingsBottomSheet(
 
                         // 3. Alerta de Consumo Diario (Middle Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Alerta de Consumo Diario", RoundedCornerShape(4.dp)),
                             shape = RoundedCornerShape(4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1213,15 +1195,11 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        SettingsSearchAnchor("Alerta de Consumo Diario", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Alerta de Consumo Diario",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = "Alerta de Consumo Diario",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = "Recibir notificaciones diarias al acercarte o superar el límite proyectado",
@@ -1243,7 +1221,7 @@ fun SettingsBottomSheet(
 
                         // 4. Alerta de Recarga de Saldo (Middle Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Alerta de Recarga de Saldo", RoundedCornerShape(4.dp)),
                             shape = RoundedCornerShape(4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1263,15 +1241,11 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        SettingsSearchAnchor("Alerta de Recarga de Saldo", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Alerta de Recarga de Saldo",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = "Alerta de Recarga de Saldo",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = "Notificar automáticamente cuando llegue el día en que puedas recargar tu saldo",
@@ -1293,7 +1267,7 @@ fun SettingsBottomSheet(
 
                         // 5. Umbral de Datos Bajos (Middle Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Umbral de Datos Bajos", RoundedCornerShape(4.dp)),
                             shape = RoundedCornerShape(4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1312,15 +1286,11 @@ fun SettingsBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
-                                            SettingsSearchAnchor("Umbral de Datos Bajos", requestedRow, highlightedRow, {
-                                                requestedRow = null
-                                            }, { highlightedRow = it }) {
-                                                Text(
-                                                    text = "Umbral de Datos Bajos",
-                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                            Text(
+                                                text = "Umbral de Datos Bajos",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                             Text(
                                                 text = "Emitir alerta cuando el saldo restante sea menor a ${if (lowDataThresholdMb >= 1000L) "1 GB" else "$lowDataThresholdMb MB"}",
                                                 style = MaterialTheme.typography.bodySmall,
@@ -1351,7 +1321,7 @@ fun SettingsBottomSheet(
 
                         // 5. Sincronización en Segundo Plano (Bottom Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Sincronización en Segundo Plano", RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)),
                             shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1370,15 +1340,11 @@ fun SettingsBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
-                                            SettingsSearchAnchor("Sincronización en Segundo Plano", requestedRow, highlightedRow, {
-                                                requestedRow = null
-                                            }, { highlightedRow = it }) {
-                                                Text(
-                                                    text = "Sincronización en Segundo Plano",
-                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                            Text(
+                                                text = "Sincronización en Segundo Plano",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                             Text(
                                                 text = "Frecuencia de actualización en segundo plano (cada $syncIntervalHours hrs)",
                                                 style = MaterialTheme.typography.bodySmall,
@@ -1422,7 +1388,7 @@ fun SettingsBottomSheet(
                     ) {
                         // 1. Gráfica Lineal con Puntos (Top Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Gráfica Lineal con Puntos", RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)),
                             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1442,15 +1408,11 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        SettingsSearchAnchor("Gráfica Lineal con Puntos", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Gráfica Lineal con Puntos",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = "Gráfica Lineal con Puntos",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                         Text(
                                             text = "Líneas suaves con puntos e indicadores numéricos",
                                             style = MaterialTheme.typography.bodySmall,
@@ -1471,7 +1433,7 @@ fun SettingsBottomSheet(
 
                         // 2. Estimador Alternativo de Consumo (Middle Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Estimador Alternativo de Consumo", RoundedCornerShape(4.dp)),
                             shape = RoundedCornerShape(4.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1491,15 +1453,11 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        SettingsSearchAnchor("Estimador Alternativo de Consumo", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Estimador Alternativo de Consumo",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = "Estimador Alternativo de Consumo",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                         Text(
                                             text = "Calcula el ritmo diario y consumo a partir del historial USSD si no se otorga el permiso de Android",
                                             style = MaterialTheme.typography.bodySmall,
@@ -1519,7 +1477,7 @@ fun SettingsBottomSheet(
 
                         // 3. Barra de Límite Diario (Bottom Card)
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Barra de Límite Diario", RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)),
                             shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                             colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
@@ -1539,15 +1497,11 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        SettingsSearchAnchor("Barra de Límite Diario", requestedRow, highlightedRow, {
-                                            requestedRow = null
-                                        }, { highlightedRow = it }) {
-                                            Text(
-                                                text = "Barra de Límite Diario",
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = "Barra de Límite Diario",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                         Text(
                                             text = "Mostrar barra de progreso diario sugerido en la pantalla principal",
                                             style = MaterialTheme.typography.bodySmall,
@@ -1575,7 +1529,7 @@ fun SettingsBottomSheet(
                     if (category == SettingsCategory.Security) {
             // Soporte Doble SIM (Tarjeta independiente)
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchAnchor("Soporte Doble SIM", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = settingsCardColor)
             ) {
@@ -1616,15 +1570,11 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.padding(end = 8.dp)) {
-                                SettingsSearchAnchor("Soporte Doble SIM", requestedRow, highlightedRow, {
-                                    requestedRow = null
-                                }, { highlightedRow = it }) {
-                                    Text(
-                                        text = "Soporte Doble SIM",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "Soporte Doble SIM",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Text(
                                     text = "Mostrar selector e indicador de tarjeta SIM en la barra superior",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1651,6 +1601,7 @@ fun SettingsBottomSheet(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .searchAnchor("Seguridad y Control Parental", RoundedCornerShape(24.dp))
                     .expressivePressEffect(interactionSource = secInteraction)
                     .clickable(
                         interactionSource = secInteraction,
@@ -1678,15 +1629,11 @@ fun SettingsBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        SettingsSearchAnchor("Seguridad y Control Parental", requestedRow, highlightedRow, {
-                            requestedRow = null
-                        }, { highlightedRow = it }) {
-                            Text(
-                                text = "Seguridad y Control Parental",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "Seguridad y Control Parental",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Text(
                             text = "PIN y Biometría para proteger el acceso y compras",
                             style = MaterialTheme.typography.bodySmall,
@@ -1713,7 +1660,7 @@ fun SettingsBottomSheet(
             ) {
                 // 2. Modo de Tema Oscuro/Claro
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Modo de Tema Oscuro/Claro", RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)),
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                 ) {
@@ -1735,15 +1682,11 @@ fun SettingsBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    SettingsSearchAnchor("Modo de Tema Oscuro/Claro", requestedRow, highlightedRow, {
-                                        requestedRow = null
-                                    }, { highlightedRow = it }) {
-                                        Text(
-                                            text = "Modo de Tema Oscuro/Claro",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = "Modo de Tema Oscuro/Claro",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     Text(
                                         text = when (themeMode) {
                                             "LIGHT" -> "Forzar tema claro brillante"
@@ -1780,7 +1723,7 @@ fun SettingsBottomSheet(
 
                 // 3. Tema Negro AMOLED
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Tema Negro AMOLED", RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
                     colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                 ) {
@@ -1803,15 +1746,11 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                SettingsSearchAnchor("Tema Negro AMOLED", requestedRow, highlightedRow, {
-                                    requestedRow = null
-                                }, { highlightedRow = it }) {
-                                    Text(
-                                        text = "Tema Negro AMOLED",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "Tema Negro AMOLED",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Text(
                                     text = "Aplica negro puro cuando el modo oscuro está activo",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1831,7 +1770,7 @@ fun SettingsBottomSheet(
 
                 // 3. Fuente personalizada
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Fuente personalizada", RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
                     colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                 ) {
@@ -1854,15 +1793,11 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                SettingsSearchAnchor("Fuente personalizada", requestedRow, highlightedRow, {
-                                    requestedRow = null
-                                }, { highlightedRow = it }) {
-                                    Text(
-                                        text = "Fuente personalizada",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "Fuente personalizada",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Text(
                                     text = "Tipografía de ancho fijo para mejor lectura de cifras y saldos",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1882,7 +1817,7 @@ fun SettingsBottomSheet(
 
                 // 4. Colores Dinámicos
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Colores Dinámicos", RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
                     colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                 ) {
@@ -1905,15 +1840,11 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                SettingsSearchAnchor("Colores Dinámicos", requestedRow, highlightedRow, {
-                                    requestedRow = null
-                                }, { highlightedRow = it }) {
-                                    Text(
-                                        text = "Colores Dinámicos",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "Colores Dinámicos",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Text(
                                     text = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
                                         "Armonizar paleta de colores con el fondo de pantalla del sistema (Android 12+)"
@@ -1939,7 +1870,7 @@ fun SettingsBottomSheet(
 
                 // 5. Desactivar Efectos Blur
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Desactivar Efectos Blur", RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)),
                     shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                     colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                 ) {
@@ -1962,15 +1893,11 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                SettingsSearchAnchor("Desactivar Efectos Blur", requestedRow, highlightedRow, {
-                                    requestedRow = null
-                                }, { highlightedRow = it }) {
-                                    Text(
-                                        text = "Desactivar Efectos Blur",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "Desactivar Efectos Blur",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Text(
                                     text = "Desactiva los desenfoques de fondo para optimizar el rendimiento y ahorrar batería",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1996,7 +1923,7 @@ fun SettingsBottomSheet(
                     if (category == SettingsCategory.Permissions) {
             // 4. Permisos
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchAnchor("Estado de Permisos de la App", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = settingsCardColor)
             ) {
@@ -2009,15 +1936,11 @@ fun SettingsBottomSheet(
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        SettingsSearchAnchor("Estado de Permisos de la App", requestedRow, highlightedRow, {
-                            requestedRow = null
-                        }, { highlightedRow = it }) {
-                            Text(
-                                text = "Estado de Permisos de la App",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "Estado de Permisos de la App",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     PermissionItem("Llamadas directas USSD (*222#)", hasPhonePermission)
@@ -3302,16 +3225,12 @@ fun SettingsBottomSheet(
             Box(
                 modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
             ) {
-                SettingsSearchAnchor("Gestor de Actualizaciones", requestedRow, highlightedRow, {
-                    requestedRow = null
-                }, { highlightedRow = it }) {
-                    Text(
-                        text = "Gestor de Actualizaciones",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = if (isUpdateAvailableHeader) 12.dp else 0.dp)
-                    )
-                }
+                Text(
+                    text = "Gestor de Actualizaciones",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = if (isUpdateAvailableHeader) 12.dp else 0.dp)
+                )
                 if (isUpdateAvailableHeader) {
                     Box(
                         modifier = Modifier
@@ -3324,7 +3243,7 @@ fun SettingsBottomSheet(
             }
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchAnchor("Gestor de Actualizaciones", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             ) {
@@ -3395,20 +3314,16 @@ fun SettingsBottomSheet(
 
                     // Switch for automatic 24h background checks
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().searchAnchor("Comprobación automática (cada 24h)", RoundedCornerShape(8.dp)),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            SettingsSearchAnchor("Comprobación automática (cada 24h)", requestedRow, highlightedRow, {
-                                requestedRow = null
-                            }, { highlightedRow = it }) {
-                                Text(
-                                    text = "Comprobación automática (cada 24h)",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            Text(
+                                text = "Comprobación automática (cada 24h)",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             Text(
                                 text = "Avisar en segundo plano cuando haya una nueva APK en GitHub",
                                 style = MaterialTheme.typography.bodySmall,
@@ -3430,20 +3345,16 @@ fun SettingsBottomSheet(
 
                     // Switch for checking updates on app launch
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().searchAnchor("Buscar actualización al abrir la app", RoundedCornerShape(8.dp)),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            SettingsSearchAnchor("Buscar actualización al abrir la app", requestedRow, highlightedRow, {
-                                requestedRow = null
-                            }, { highlightedRow = it }) {
-                                Text(
-                                    text = "Buscar actualización al abrir la app",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            Text(
+                                text = "Buscar actualización al abrir la app",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             Text(
                                 text = "Verificar automáticamente si hay una nueva versión disponible al iniciar",
                                 style = MaterialTheme.typography.bodySmall,
@@ -3539,16 +3450,12 @@ fun SettingsBottomSheet(
                     }
                     if (category == SettingsCategory.Data) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchAnchor("Compartir MegasCU", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    SettingsSearchAnchor("Compartir MegasCU", requestedRow, highlightedRow, {
-                        requestedRow = null
-                    }, { highlightedRow = it }) {
-                        Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                    }
+                    Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("Envía el APK directamente a otro dispositivo sin usar datos ni la red móvil.",
                         style = MaterialTheme.typography.bodySmall)
@@ -3596,7 +3503,7 @@ fun SettingsBottomSheet(
 
             // 3. Borrar Datos
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchAnchor("Borrar Datos de la App", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f))
             ) {
@@ -3618,15 +3525,11 @@ fun SettingsBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                SettingsSearchAnchor("Borrar Datos de la App", requestedRow, highlightedRow, {
-                                    requestedRow = null
-                                }, { highlightedRow = it }) {
-                                    Text(
-                                        text = "Borrar Datos de la App",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
+                                Text(
+                                    text = "Borrar Datos de la App",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.error
+                                )
                                 Text(
                                     text = "Limpiar todos los registros y dejar valores en 0",
                                     style = MaterialTheme.typography.bodySmall,
@@ -3710,6 +3613,7 @@ fun SettingsBottomSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+                }
 
         // Top fade overlay
         Box(
@@ -3809,12 +3713,77 @@ private fun SettingsQuickAccessCard(
         color = containerColor,
         contentColor = contentColor
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(icon, null, modifier = Modifier.size(22.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 102.dp).padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
+        ) {
+            Icon(icon, null, modifier = Modifier.size(26.dp), tint = contentColor)
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                color = contentColor, textAlign = TextAlign.Center)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = contentColor,
+                textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun SettingsHomeStylePicker(
+    selectedStyle: HomeCardStyle,
+    onSelect: (HomeCardStyle) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 4.dp))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stacked = maxWidth < 280.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                if (stacked) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HomeCardStyle.entries.forEach { style ->
+                            SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.fillMaxWidth())
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HomeCardStyle.entries.forEach { style ->
+                            SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.weight(1f))
+                        }
+                    }
+                }
             }
-            Text(description, style = MaterialTheme.typography.bodySmall)
+            Text(selectedStyle.description, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsHomeStyleOption(
+    style: HomeCardStyle,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { selected = isSelected }.heightIn(min = 48.dp)
+            .expressivePressEffect(interactionSource = interaction),
+        interactionSource = interaction,
+        shape = rememberExpressiveMorphShape(defaultRadius = 14.dp, pressedRadius = 8.dp, interactionSource = interaction),
+        color = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+        border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp,
+            if (isSelected) colors.primary else colors.outlineVariant)
+    ) {
+        Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            HomeCardStylePreview(style)
+            Text(style.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center)
         }
     }
 }
@@ -3861,21 +3830,29 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Data, "Borrar Datos de la App", "limpiar registros restablecer")
 )
 
-@Composable
-private fun SettingsSearchAnchor(
+/** Outgoing pages are visual only until their Shared Axis exit completes. */
+private fun Modifier.settingsPageInput(active: Boolean): Modifier = if (active) this else
+    clearAndSetSemantics { }.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
+
+private fun Modifier.settingsSearchAnchor(
     title: String,
+    alternateTitle: String?,
     target: String?,
     highlight: String?,
+    shape: Shape,
     onReached: () -> Unit,
-    onHighlight: (String?) -> Unit,
-    content: @Composable () -> Unit
-) {
+    onHighlight: (String?) -> Unit
+): Modifier = composed {
     val requester = remember { BringIntoViewRequester() }
-    val density = androidx.compose.ui.platform.LocalDensity.current
     var placed by remember { mutableStateOf(false) }
-    var highlightOffset by remember { mutableStateOf(Offset.Zero) }
-    var highlightSize by remember { mutableStateOf(Size.Zero) }
-    val active = highlight == title
+    val active = highlight != null && (highlight == title || highlight == alternateTitle)
+    val currentHighlight by rememberUpdatedState(highlight)
+    val currentOnReached by rememberUpdatedState(onReached)
+    val currentOnHighlight by rememberUpdatedState(onHighlight)
     val progress by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -3884,55 +3861,30 @@ private fun SettingsSearchAnchor(
     val highlightFill = MaterialTheme.colorScheme.primaryContainer
     val highlightOutline = MaterialTheme.colorScheme.primary
     LaunchedEffect(target, placed) {
-        if (placed && title == target) {
+        if (placed && target != null && (target == title || target == alternateTitle)) {
             requester.bringIntoView()
             androidx.compose.runtime.withFrameNanos { }
-            onHighlight(title)
-            onReached()
+            currentOnHighlight(target)
+            currentOnReached()
         }
     }
-    LaunchedEffect(active) {
+    LaunchedEffect(highlight, active) {
         if (active) {
             kotlinx.coroutines.delay(2500)
-            onHighlight(null)
+            if (currentHighlight == highlight) currentOnHighlight(null)
         }
     }
-    Box(
-        Modifier.bringIntoViewRequester(requester)
-            .drawBehind {
-                if (progress > 0f && highlightSize != Size.Zero) {
-                    drawRoundRect(
-                        color = highlightFill.copy(alpha = 0.30f * progress),
-                        topLeft = highlightOffset,
-                        size = highlightSize,
-                        cornerRadius = CornerRadius(18.dp.toPx()),
-                        style = androidx.compose.ui.graphics.drawscope.Fill
-                    )
-                    drawRoundRect(
-                        color = highlightOutline.copy(alpha = 0.75f * progress),
-                        topLeft = highlightOffset,
-                        size = highlightSize,
-                        cornerRadius = CornerRadius(18.dp.toPx()),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
-                    )
-                }
+    bringIntoViewRequester(requester)
+        .onGloballyPositioned { coordinates ->
+            placed = coordinates.isAttached && coordinates.size.width > 0 && coordinates.size.height > 0
+        }
+        .drawWithContent {
+            drawContent()
+            if (progress > 0f && size.width > 0f && size.height > 0f) {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                drawOutline(outline, highlightFill.copy(alpha = 0.12f * progress))
+                drawOutline(outline, highlightOutline.copy(alpha = progress),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
             }
-            .onGloballyPositioned { coordinates ->
-                placed = true
-                var candidate = coordinates.parentLayoutCoordinates
-                var selected: LayoutCoordinates? = null
-                while (candidate != null) {
-                    val candidateSize = candidate.size
-                    if (candidateSize.width >= coordinates.size.width && candidateSize.height > coordinates.size.height + with(density) { 44.dp.roundToPx() }) {
-                        selected = candidate
-                        break
-                    }
-                    candidate = candidate.parentLayoutCoordinates
-                }
-                val boundsOwner = selected ?: coordinates
-                highlightOffset = coordinates.localPositionOf(boundsOwner, Offset.Zero)
-                val size = boundsOwner.size
-                highlightSize = Size(size.width.toFloat(), size.height.toFloat())
-            }
-    ) { content() }
+        }
 }

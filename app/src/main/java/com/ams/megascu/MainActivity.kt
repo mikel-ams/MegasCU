@@ -1012,6 +1012,7 @@ fun MegasMainApp(
                         ) {
                             PriorityStatusCard(
                                 planStatus = planStatus,
+                                disableBlurEffects = disableBlurEffects,
                                 selectedSimSlot = selectedSimSlot,
                                 dualSimEnabled = dualSimEnabled,
                                 onSelectSimSlot = { viewModel.selectSimSlot(it, context) },

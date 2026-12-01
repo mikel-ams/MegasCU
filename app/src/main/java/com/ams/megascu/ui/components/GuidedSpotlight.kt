@@ -30,12 +30,8 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,13 +44,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.ams.megascu.R
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
@@ -217,21 +208,24 @@ internal fun GuidedTour(registry: GuidedAnchors, simple: Boolean, onDismiss: () 
     }
 }
 
-private val caveatGuided = FontFamily(Font(R.font.caveat_bold_guided, weight = FontWeight.Bold))
-private const val DoodleArrow = "M78 8 C116 14 112 34 88 49 C68 62 72 82 88 96 M76 83 C79 88 83 93 88 98 C92 94 97 90 101 87"
-private const val DoodleEmphasis = "M16 17 C12 14 8 12 5 10 M16 47 C12 50 8 52 5 54 M84 17 C88 14 92 12 95 10 M84 47 C88 50 92 52 95 54"
-
 @Composable
 internal fun GuidedRefreshCoach(anchor: GuidedAnchor, onDismiss: () -> Unit) {
     BackHandler(onBack = onDismiss)
     SpotlightFrame(anchor, coach = true) {
-        Column(
-            Modifier.semantics { paneTitle = "Actualizar en MegasCU" }.verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().semantics { paneTitle = "Actualizar en MegasCU" }
         ) {
-            Text("¡Empecemos!", color = Color.White, fontFamily = caveatGuided, fontWeight = FontWeight.Bold, fontSize = 34.sp)
-            Text("Toca para actualizar", color = Color.White, fontFamily = caveatGuided, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-            ExpressiveTextButton(onClick = onDismiss) { Text("Omitir", color = Color.White) }
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Primeros pasos", style = MaterialTheme.typography.labelMedium)
+                Text("¡Empecemos!", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text("Toca el botón para actualizar tu saldo y tus megas.", style = MaterialTheme.typography.bodyMedium)
+                ExpressiveTextButton(onClick = onDismiss) { Text("Omitir") }
+            }
         }
     }
 }
@@ -262,8 +256,6 @@ private fun SpotlightFrame(anchor: GuidedAnchor?, coach: Boolean, message: @Comp
             decorativePulse.animateTo(1f, tween(300))
         }
     }
-    val emphasis = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(DoodleEmphasis).toPath() }
-    val arrow = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(DoodleArrow).toPath() }
     val accent = MaterialTheme.colorScheme.inversePrimary
     val insets = WindowInsets.safeDrawing
     Layout(
@@ -283,23 +275,11 @@ private fun SpotlightFrame(anchor: GuidedAnchor?, coach: Boolean, message: @Comp
                 clipPath(opening, clipOp = ClipOp.Difference) {
                     drawRect(Color.Black.copy(alpha = (if (coach) 0.43f else 0.48f) * opacity))
                 }
-                if (coach) {
-                    val emphWidth = rect.width + 24.dp.toPx()
-                    val emphHeight = rect.height + 16.dp.toPx()
-                    val stroke = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    clipPath(opening, clipOp = ClipOp.Difference) {
-                        translate(rect.center.x - emphWidth / 2, rect.center.y - emphHeight / 2) {
-                            scale(emphWidth / 100, emphHeight / 64, Offset.Zero) {
-                                drawPath(emphasis, Color.White.copy(alpha = opacity * decorativePulse.value), style = stroke)
-                            }
-                        }
-                        translate(rect.center.x - 40.dp.toPx(), rect.top - 88.dp.toPx()) {
-                            scale(80.dp.toPx() / 160, 80.dp.toPx() / 150, Offset.Zero) {
-                                drawPath(arrow, Color.White.copy(alpha = opacity), style = stroke)
-                            }
-                        }
-                    }
-                } else drawPath(opening, accent.copy(alpha = opacity), style = Stroke(2.dp.toPx()))
+                drawPath(
+                    opening,
+                    accent.copy(alpha = opacity * (if (coach) decorativePulse.value else 1f)),
+                    style = Stroke(2.dp.toPx())
+                )
             }
             Box { message() }
         }
@@ -312,7 +292,7 @@ private fun SpotlightFrame(anchor: GuidedAnchor?, coach: Boolean, message: @Comp
         val horizontalGap = 14.dp.roundToPx()
         val left = insets.getLeft(this, layoutDirection) + inset
         val right = (width - insets.getRight(this, layoutDirection) - inset).coerceAtLeast(left)
-        val gap = (if (coach && height >= 400.dp.roundToPx()) 90.dp else 14.dp).roundToPx()
+        val gap = 14.dp.roundToPx()
         val bounds = target ?: Rect(0f, height / 2f, width.toFloat(), height / 2f)
         val aboveBottom = (bounds.top.roundToInt() - gap).coerceIn(top, bottom)
         val belowTop = (bounds.bottom.roundToInt() + gap).coerceIn(top, bottom)
@@ -323,7 +303,7 @@ private fun SpotlightFrame(anchor: GuidedAnchor?, coach: Boolean, message: @Comp
         val rightStart = bounds.right.roundToInt() + horizontalGap
         val rightSpace = (right - rightStart).coerceAtLeast(0)
         val sideWidth = maxOf(leftSpace, rightSpace)
-        val useSide = !coach && maxOf(above, below) < 180.dp.roundToPx() && sideWidth >= 220.dp.roundToPx()
+        val useSide = maxOf(above, below) < 180.dp.roundToPx() && sideWidth >= 220.dp.roundToPx()
         val maxMessageWidth = (if (useSide) sideWidth else right - left).coerceIn(0, 380.dp.roundToPx())
         val canvas = children[0].measure(Constraints.fixed(width, height))
         val bubble = children[1].measure(Constraints(
