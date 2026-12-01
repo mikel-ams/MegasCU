@@ -77,6 +77,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val disableBlurEffects: StateFlow<Boolean> = repository.disableBlurEffects
     val paletteStyle: StateFlow<String> = repository.paletteStyle
     val dualSimEnabled: StateFlow<Boolean> = repository.dualSimEnabled
+    private val _detectedSims = MutableStateFlow<List<com.ams.megascu.data.ussd.SimOperatorDetails>>(emptyList())
+    val detectedSims: StateFlow<List<com.ams.megascu.data.ussd.SimOperatorDetails>> = _detectedSims
+    private var lastAutomaticSimWarning: String? = null
 
     private val _pendingAction = MutableStateFlow<String?>(null)
     val pendingAction: StateFlow<String?> = _pendingAction
@@ -155,6 +158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSimSlot(slot: Int, context: android.content.Context? = null): Boolean {
+        if (_isRefreshing.value || _isIndividualQueryRunning.value || ussdExecutor.isBusy()) return false
         val appContext = context ?: getApplication()
         val details = com.ams.megascu.data.ussd.SimOperatorUtils.checkSimOperator(appContext, slot, ussdExecutor.isEmulator())
         val isAvailable = com.ams.megascu.data.ussd.SimOperatorUtils.isSimSlotAvailable(appContext, slot, ussdExecutor.isEmulator())
@@ -320,6 +324,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleMonospaceFont(enabled: Boolean) {
         repository.setUseMonospaceFont(enabled)
+    }
+
+    /** Called on resume and subscription changes; never switches SIM during an active USSD. */
+    fun refreshDetectedSims(): Boolean {
+        if (_isRefreshing.value || _isIndividualQueryRunning.value || ussdExecutor.isBusy()) return false
+        val context = getApplication<Application>()
+        val emulator = ussdExecutor.isEmulator()
+        if (!emulator && !com.ams.megascu.utils.PermissionUtils.hasPhoneStatePermission(context)) {
+            _detectedSims.value = emptyList()
+            return true
+        }
+        val details = (1..2).map { SimOperatorUtils.checkSimOperator(context, it, emulator) }
+        _detectedSims.value = details
+        val first = details[0]
+        val second = details[1]
+        val secondAvailable = SimOperatorUtils.isSimSlotAvailable(context, 2, emulator)
+        if (!secondAvailable && (second.isPendingInfo || !second.isAbsent)) return false
+        if (repository.dualSimEnabled.value != secondAvailable) repository.setDualSimEnabled(secondAvailable)
+        if (!secondAvailable && _selectedSimSlot.value == 2) {
+            _selectedSimSlot.value = 1
+            _missingSimAlertSlot.value = 2
+            refreshMidnightDaysOffline()
+        } else if (secondAvailable && first.isAbsent && _selectedSimSlot.value == 1) {
+            _selectedSimSlot.value = 2
+            refreshMidnightDaysOffline()
+        }
+        val warning = details.firstOrNull { isConfirmedNonCubacel(it) }
+        val warningKey = warning?.let {
+            "${it.simSlot}:${SimOperatorUtils.getSubscriptionIdForSlot(context, it.simSlot)}:${it.operatorName}"
+        }
+        if (warningKey != null && warningKey != lastAutomaticSimWarning && _nonCubacelSimAlert.value == null) {
+            _nonCubacelSimAlert.value = warning
+        }
+        lastAutomaticSimWarning = warningKey
+        return details.none { it.isPendingInfo }
     }
 
     fun toggleDualSim(enabled: Boolean, context: android.content.Context? = null) {

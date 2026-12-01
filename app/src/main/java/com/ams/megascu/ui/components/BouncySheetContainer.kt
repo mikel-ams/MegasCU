@@ -24,6 +24,7 @@ fun SheetProgressTracker(
     val windowHeightPx = displayMetrics.heightPixels.toFloat()
     val cutoffThresholdPx = remember(density) { with(density) { 2.5.dp.toPx() } }
 
+    val reportProgress by rememberUpdatedState(onProgress)
     LaunchedEffect(sheetState) {
         var expandedOffsetPx: Float? = null
         snapshotFlow {
@@ -44,14 +45,14 @@ fun SheetProgressTracker(
                 }
                 val cutoffOffsetPx = windowHeightPx - cutoffThresholdPx
                 if (offset >= cutoffOffsetPx) {
-                    onProgress(0f)
+                    reportProgress(0f)
                 } else {
                     val effectiveRange = expandedOffsetPx
                         ?.let { cutoffOffsetPx - it }
                         ?.coerceAtLeast(1f)
                         ?: cutoffOffsetPx.coerceAtLeast(1f)
                     val progress = ((cutoffOffsetPx - offset) / effectiveRange).coerceIn(0f, 1f)
-                    onProgress(progress)
+                    reportProgress(progress)
                 }
             }
         }
@@ -59,7 +60,7 @@ fun SheetProgressTracker(
 
     DisposableEffect(Unit) {
         onDispose {
-            onProgress(0f)
+            reportProgress(0f)
         }
     }
 }

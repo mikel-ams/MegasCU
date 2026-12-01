@@ -474,7 +474,7 @@ fun UpdateAvailableDialog(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedButton(
+                            ExpressiveOutlinedButton(
                                 onClick = {
                                     try {
                                         val url = updateResult.releaseHtmlUrl.ifBlank { "https://github.com/${GitHubUpdateChecker.DEFAULT_REPO}/releases" }
@@ -488,7 +488,7 @@ fun UpdateAvailableDialog(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(44.dp),
+                                    .heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                             ) {
@@ -506,7 +506,7 @@ fun UpdateAvailableDialog(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            TextButton(
+                            ExpressiveTextButton(
                                 onClick = {
                                     if (!isSimulation) {
                                         val prefs = context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
@@ -582,13 +582,13 @@ fun UpdateAvailableDialog(
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                OutlinedButton(
+                                ExpressiveOutlinedButton(
                                     onClick = {
                                         downloadJob?.cancel()
                                         downloadStatus = DownloadStatus.IDLE
                                     },
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.height(38.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -638,7 +638,7 @@ fun UpdateAvailableDialog(
 
                                 if (!hasInstallPermission && !isSimulation) {
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    OutlinedButton(
+                                    ExpressiveOutlinedButton(
                                         onClick = {
                                             PermissionUtils.openInstallUnknownAppsSettings(context)
                                         },
@@ -698,7 +698,7 @@ fun UpdateAvailableDialog(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                TextButton(
+                                ExpressiveTextButton(
                                     onClick = onDismiss,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -747,13 +747,13 @@ fun UpdateAvailableDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    OutlinedButton(
+                                    ExpressiveOutlinedButton(
                                         onClick = { downloadStatus = DownloadStatus.IDLE },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text("Volver")
                                     }
-                                    Button(
+                                    ExpressiveButton(
                                         onClick = { startDownload() },
                                         modifier = Modifier.weight(1f)
                                     ) {

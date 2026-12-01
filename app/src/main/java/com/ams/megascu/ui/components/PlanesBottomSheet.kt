@@ -135,13 +135,31 @@ fun PlanesBottomSheet(
             onDismissRequest = { planToConfirm = null },
             modifier = Modifier.expressiveModalEntrance(),
             title = { Text(if (canAfford) stringResource(R.string.confirm_purchase_title) else stringResource(R.string.insufficient_balance_title)) },
-            text = { 
-                if (currentBalance == -1.0) {
-                    Text("Se va a comprar el paquete ${plan.title} por ${plan.price}. Asegúrate de tener saldo suficiente.")
-                } else if (!canAfford) {
-                    Text("No tienes saldo suficiente para comprar el paquete ${plan.title}. Cuesta ${plan.price} y tienes ${currentBalance} CUP.")
-                } else {
-                    Text("Se va a comprar el paquete ${plan.title} por ${plan.price}. Tienes saldo suficiente (${currentBalance} CUP). ¿Deseas continuar?")
+            shape = RoundedCornerShape(28.dp),
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(plan.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(plan.description, style = MaterialTheme.typography.bodySmall)
+                            Text(plan.price, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text(if (currentBalance < 0) "Saldo disponible: sin información"
+                        else "Saldo disponible: ${String.format(java.util.Locale.US, "%.2f", currentBalance)} CUP",
+                        style = MaterialTheme.typography.bodyMedium)
+                    val message = when {
+                        currentBalance < 0 -> "Comprueba tu saldo antes de continuar."
+                        !canAfford -> "Saldo insuficiente para esta compra."
+                        else -> "Saldo restante estimado: ${String.format(java.util.Locale.US, "%.2f", currentBalance - priceVal)} CUP"
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp),
+                        color = if (canAfford) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        contentColor = if (canAfford) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer) {
+                        Text(message, Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             },
             confirmButton = {
@@ -214,17 +232,9 @@ fun PlanesBottomSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             val listState = rememberLazyListState()
+            var selectedCategory by remember { mutableStateOf(categories.first().title) }
             val density = LocalDensity.current
-            val topScrollProgress by remember {
-                derivedStateOf {
-                    if (listState.firstVisibleItemIndex > 0) {
-                        1f
-                    } else {
-                        val scrollThresholdPx = with(density) { 32.dp.toPx() }
-                        (listState.firstVisibleItemScrollOffset / scrollThresholdPx).coerceIn(0f, 1f)
-                    }
-                }
-            }
+            val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 32.dp)
 
             Box(
                 modifier = Modifier
@@ -236,8 +246,8 @@ fun PlanesBottomSheet(
                         direction = BlurDirection.TOP
                     )
                     .progressiveBlur(
-                        blurRadius = if (disableBlur) 0f else 20f,
-                        height = with(LocalDensity.current) { 24.dp.toPx() },
+                        blurRadius = if (disableBlur) 0f else 20f * bottomScrollProgress,
+                        height = with(LocalDensity.current) { 24.dp.toPx() * bottomScrollProgress },
                         direction = BlurDirection.BOTTOM
                     )
             ) {
@@ -267,15 +277,21 @@ fun PlanesBottomSheet(
                     }
 
                     item {
-                        Text(
-                            text = "Catálogo de Planes Disponibles",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Catálogo de planes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            ConnectedSegmentedGroup(
+                                items = categories.mapIndexed { index, category ->
+                                    SegmentOption(category.title, listOf("Datos", "Voz", "SMS")[index], category.icon)
+                                },
+                                selectedValue = selectedCategory,
+                                onItemSelected = { selectedCategory = it; expandedCategory = it },
+                                showDotIndicator = false,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
-                    items(categories) { category ->
+                    items(categories.filter { it.title == selectedCategory }) { category ->
                     val isExpanded = expandedCategory == category.title
                     val categoryInteraction = remember { MutableInteractionSource() }
                     Card(
@@ -441,8 +457,8 @@ fun PlanesBottomSheet(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.surface
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+                                    MaterialTheme.colorScheme.surface.copy(alpha = bottomScrollProgress)
                                 )
                             )
                         )
@@ -458,111 +474,43 @@ fun ActivePlanHeaderCard(
     planStatus: PlanStatusEntity?,
     onRequestRefresh: (() -> Unit)? = null
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Plan Activo Actual",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-
-                if (onRequestRefresh != null) {
-                    ExpressiveIconButton(
-                        onClick = onRequestRefresh,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapVert,
-                            contentDescription = "Actualizar",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+    val colors = MaterialTheme.colorScheme
+    fun formatMb(value: Long?): String = when {
+        value == null -> "—"
+        value >= 1024L -> String.format(java.util.Locale.US, "%.2f GB", value / 1024.0)
+        else -> "$value MB"
+    }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(shape = RoundedCornerShape(14.dp), color = colors.primary, contentColor = colors.onPrimary) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Saldo disponible", style = MaterialTheme.typography.labelMedium)
+                        Text(planStatus?.let { String.format(java.util.Locale.US, "%.2f CUP", it.balanceCup) } ?: "—",
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    }
+                    if (onRequestRefresh != null) ExpressiveIconButton(onClick = onRequestRefresh, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.SwapVert, "Actualizar", tint = colors.onPrimary)
                     }
                 }
             }
-
-            val totalDataMb = (planStatus?.dataMb ?: 0L) + (planStatus?.dataLteMb ?: 0L)
-            val dataFormatted = if (totalDataMb >= 1024L) {
-                String.format(java.util.Locale.US, "%.2f GB", totalDataMb.toFloat() / 1024f)
-            } else {
-                String.format(java.util.Locale.US, "%.0f MB", totalDataMb.toFloat())
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Datos Restantes",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                    Text(
-                        text = dataFormatted,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-
-                val bonusMb = planStatus?.bonusDataMb ?: 0L
-                if (bonusMb > 0L) {
-                    val bonusFormatted = if (bonusMb >= 1024L) {
-                        String.format(java.util.Locale.US, "%.2f GB", bonusMb.toFloat() / 1024f)
-                    } else {
-                        String.format(java.util.Locale.US, "%.0f MB", bonusMb.toFloat())
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "Bono .CU",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Text(
-                            text = bonusFormatted,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+            val metric = homeMetricColors(HomeCardStyle.Bento, false, colors.primaryContainer, colors.onPrimaryContainer, colors.surface)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Datos restantes" to formatMb(planStatus?.let { it.dataMb + it.dataLteMb }),
+                    "Bono .CU" to formatMb(planStatus?.bonusDataMb)).forEach { (title, value) ->
+                    Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = metric.surface, contentColor = metric.foreground) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(title, style = MaterialTheme.typography.labelSmall)
+                            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
-
-            if (!planStatus?.nextRechargeDateStr.isNullOrBlank() || (planStatus?.dataDays ?: 0) > 0) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val dateStr = planStatus?.nextRechargeDateStr.orEmpty().ifBlank { "Vigente" }
-                    Text(
-                        text = "Vencimiento: $dateStr",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    if ((planStatus?.dataDays ?: 0) > 0) {
-                        Text(
-                            text = "${planStatus?.dataDays} días restantes",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            }
+            planStatus?.let { plan ->
+                if (plan.dataDays > 0) Text("Vencimiento de datos: ${plan.dataDays} días restantes", style = MaterialTheme.typography.labelMedium)
+                if (!plan.nextRechargeDateStr.isNullOrBlank()) Text("Próxima recarga: ${plan.nextRechargeDateStr}", style = MaterialTheme.typography.labelMedium)
+            } ?: Text("Actualiza tus recursos para consultar los datos disponibles.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

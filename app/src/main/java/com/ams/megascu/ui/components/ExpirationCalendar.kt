@@ -151,7 +151,8 @@ private fun PlanStatusEntity.calendarEvents(today: LocalDate): List<CalendarEven
 internal fun ExpirationCalendarIconButton(
     plan: PlanStatusEntity?,
     onOpenChanged: (Boolean) -> Unit,
-    disableBlurEffects: Boolean = false
+    disableBlurEffects: Boolean = false,
+    onProgress: (Float) -> Unit = {}
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     FilledTonalIconButton(
@@ -174,7 +175,7 @@ internal fun ExpirationCalendarIconButton(
             reportOpen(true)
             onDispose { reportOpen(false) }
         }
-        ExpirationCalendarSheet(plan, onDismiss = { open = false }, disableBlurEffects = disableBlurEffects)
+        ExpirationCalendarSheet(plan, onDismiss = { open = false }, disableBlurEffects = disableBlurEffects, onProgress = onProgress)
     }
 }
 
@@ -182,7 +183,8 @@ internal fun ExpirationCalendarIconButton(
 private fun ExpirationCalendarSheet(
     plan: PlanStatusEntity?,
     onDismiss: () -> Unit,
-    disableBlurEffects: Boolean
+    disableBlurEffects: Boolean,
+    onProgress: (Float) -> Unit
 ) {
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -217,6 +219,7 @@ private fun ExpirationCalendarSheet(
             setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
         } else setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
+    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
     var direction by remember { mutableIntStateOf(1) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val cellHeight = (18.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale + 18.dp).coerceAtLeast(50.dp)
@@ -232,8 +235,7 @@ private fun ExpirationCalendarSheet(
 
     val scrollState = rememberScrollState()
     val sheetColor = BottomSheetDefaults.ContainerColor
-    val topFade by animateFloatAsState(if (scrollState.canScrollBackward) 1f else 0f, tween(180), label = "calendarTopFade")
-    val bottomFade by animateFloatAsState(if (scrollState.canScrollForward) 1f else 0f, tween(180), label = "calendarBottomFade")
+    val (topFade, bottomFade) = expressiveScrollEdges(scrollState, 28.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

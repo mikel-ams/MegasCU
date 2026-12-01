@@ -27,6 +27,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -345,18 +347,20 @@ fun rememberExpressiveMorphShape(
 
 @Composable
 fun Modifier.expressiveModalEntrance(): Modifier {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
     val scale by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (entered) 1f else 0.96f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "expressiveModalScale"
     )
     val alpha by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (entered) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "expressiveModalAlpha"
     )
     val offsetY by animateDpAsState(
-        targetValue = 0.dp,
+        targetValue = if (entered) 0.dp else 12.dp,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "expressiveModalOffsetY"
     )

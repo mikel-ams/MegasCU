@@ -774,32 +774,37 @@ private fun WelcomePage() {
 @Composable
 private fun WelcomeBalancePreview() {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.primaryContainer
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Saldo Principal", color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("564.02 CUP", color = colors.onPrimaryContainer, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                WelcomeBalanceMetric("Datos Disponibles", "8.11 GB", Modifier.weight(1f))
-                WelcomeBalanceMetric("Bono Datos .CU", "299 MB", Modifier.weight(1f))
+    var style by remember { mutableStateOf(HomeCardStyle.Bento) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val hero = homeMetricColors(style, true, colors.primaryContainer, colors.onPrimaryContainer, colors.primaryContainer)
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = hero.surface, contentColor = hero.foreground) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Saldo principal", style = MaterialTheme.typography.labelMedium)
+                        Text("564.02 CUP", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+                val cell = homeMetricColors(style, false, colors.primaryContainer, colors.onPrimaryContainer, colors.primaryContainer)
+                listOf(listOf("Datos disponibles" to "8.11 GB", "Bono .CU" to "299 MB"),
+                    listOf("Llamadas" to "35 Min", "Mensajes" to "82 SMS")).forEach { metrics ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        metrics.forEach { (title, value) ->
+                            Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = cell.surface, contentColor = cell.foreground) {
+                                Column(Modifier.padding(8.dp)) {
+                                    Text(title, style = MaterialTheme.typography.labelSmall)
+                                    Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Vista previa · datos de ejemplo", style = MaterialTheme.typography.labelSmall)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                WelcomeBalanceMetric("Llamadas (Voz)", "35 Min", Modifier.weight(1f))
-                WelcomeBalanceMetric("Mensajes", "82 SMS", Modifier.weight(1f))
-            }
-            Text("▦  Puede recargar el 24-11-26", color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
         }
-    }
-}
-
-@Composable
-private fun WelcomeBalanceMetric(title: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(title, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        Text(value, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        ConnectedSegmentedGroup(items = HomeCardStyle.entries.map { SegmentOption(it, it.name) },
+            selectedValue = style, onItemSelected = { style = it }, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -1237,64 +1242,8 @@ private fun CustomizationPage(
         modeChoices()
         Spacer(Modifier.height(20.dp))
 
-        // Theme Options
-        Text(
-            text = "Modo de Tema",
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            ),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ThemeCardOption(
-                    title = "Sistema",
-                    icon = Icons.Rounded.Smartphone,
-                    isSelected = themeMode == "SYSTEM",
-                    onClick = { onSelectThemeMode("SYSTEM") },
-                    modifier = Modifier.weight(1f)
-                )
-                ThemeCardOption(
-                    title = "Claro",
-                    icon = Icons.Rounded.LightMode,
-                    isSelected = themeMode == "LIGHT",
-                    badge = "Recomendado",
-                    onClick = { onSelectThemeMode("LIGHT") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ThemeCardOption(
-                    title = "Oscuro",
-                    icon = Icons.Rounded.DarkMode,
-                    isSelected = themeMode == "DARK",
-                    onClick = { onSelectThemeMode("DARK") },
-                    modifier = Modifier.weight(1f)
-                )
-                ThemeCardOption(
-                    title = "AMOLED",
-                    icon = Icons.Rounded.Contrast,
-                    isSelected = themeMode == "AMOLED",
-                    onClick = { onSelectThemeMode("AMOLED") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
+        // Same theme selector as Settings; retain the onboarding AMOLED choice.
+        ExpressiveThemeSelector(themeMode, onSelectThemeMode, includeAmoled = true)
         Spacer(modifier = Modifier.height(20.dp))
 
         // Segmented Toggle Cards (M3 Expressive)

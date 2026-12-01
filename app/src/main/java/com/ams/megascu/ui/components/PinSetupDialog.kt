@@ -1,5 +1,9 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -83,19 +87,24 @@ fun PinSetupDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                Text(
-                    text = if (step == 1) "Crear Nuevo PIN" else "Confirmar PIN",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (step == 1) "Introduce un PIN de 4 dígitos para proteger la app" else "Ingresa nuevamente el PIN para confirmar",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
+                androidx.compose.animation.AnimatedContent(targetState = step,
+                    transitionSpec = { fadeIn(tween(ExpressiveMotion.Fade)) togetherWith fadeOut(tween(ExpressiveMotion.Fade)) },
+                    label = "pinStage") { stage ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Paso $stage de 2", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(2) { index ->
+                                Surface(Modifier.weight(1f).height(5.dp), shape = RoundedCornerShape(4.dp),
+                                    color = if (index < stage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant) {}
+                            }
+                        }
+                        Text(if (stage == 1) "Crear Nuevo PIN" else "Confirmar PIN",
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        Text(if (stage == 1) "Introduce un PIN de 4 dígitos para proteger la app" else "Ingresa nuevamente el PIN para confirmar",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
                 Spacer(modifier = Modifier.height(22.dp))
 
                 fun triggerErrorFeedback() {

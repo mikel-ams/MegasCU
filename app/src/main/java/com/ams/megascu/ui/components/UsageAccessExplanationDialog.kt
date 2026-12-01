@@ -313,65 +313,29 @@ fun UsageAccessExplanationDialog(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Botones de acción
-                    ExpressiveButton(
-                        onClick = onConfirm,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Abrir Ajustes",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.5.sp
-                            )
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    // Two explicit paths, using the same presentation as the permission card in Settings.
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Estadísticas de Android", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Utiliza las estadísticas de consumo del sistema cuando estén disponibles.", style = MaterialTheme.typography.bodySmall)
+                            ExpressiveButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text("Abrir ajustes de Android")
+                            }
+                        }
                     }
-
                     if (onUseAlternativeEstimator != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        ExpressiveFilledTonalButton(
-                            onClick = {
-                                onUseAlternativeEstimator()
-                                onDismiss()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.QueryStats,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Activar Estimador Alternativo",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp
-                                )
-                            )
+                        Spacer(Modifier.height(8.dp))
+                        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Estimador alternativo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Calcula el consumo con el historial de consultas USSD. No requiere el acceso a estadísticas.", style = MaterialTheme.typography.bodySmall)
+                                ExpressiveOutlinedButton(onClick = { onUseAlternativeEstimator(); onDismiss() },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text("Utilizar estimador")
+                                }
+                            }
                         }
                     }
 
@@ -381,8 +345,8 @@ fun UsageAccessExplanationDialog(
                         onClick = onDismiss,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp),
-                        shape = RoundedCornerShape(10.dp)
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(18.dp)
                     ) {
                         Text(
                             text = "Ahora no",

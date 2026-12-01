@@ -94,18 +94,8 @@ fun StableReleaseDialog(
                         .padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Surface(
-                        modifier = Modifier.padding(bottom = 14.dp),
-                        shape = CircleShape,
-                        color = colors.tertiaryContainer
-                    ) {
-                        Icon(
-                            Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.padding(16.dp),
-                            tint = colors.onTertiaryContainer
-                        )
-                    }
+                    ExpressiveStatusIcon(Icons.Rounded.AutoAwesome)
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         "Primera versión estable",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
@@ -133,7 +123,7 @@ fun StableReleaseDialog(
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(18.dp))
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             runCatching {
@@ -148,14 +138,14 @@ fun StableReleaseDialog(
                         Text("Canal oficial de Telegram")
                     }
                     Spacer(Modifier.height(10.dp))
-                    ElevatedButton(
+                    ExpressiveButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onContinue()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.elevatedButtonColors(
+                        colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primary,
                             contentColor = colors.onPrimary
                         )

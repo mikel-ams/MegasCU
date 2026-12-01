@@ -105,21 +105,7 @@ fun WhatsNewDialog(
                     .padding(horizontal = 22.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header Badge
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Celebration,
-                            contentDescription = "Novedades",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
+                ExpressiveStatusIcon(Icons.Rounded.Celebration)
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -334,14 +320,14 @@ fun WhatsNewDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                OutlinedButton(
+                ExpressiveOutlinedButton(
                     onClick = {
                         onDismiss()
                         onViewFullChangelog()
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 ) {

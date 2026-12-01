@@ -404,7 +404,7 @@ fun AuthScreen(
                         Spacer(modifier = Modifier.width(16.dp))
                     }
 
-                    if (failedAttempts >= 3) {
+                    if (failedAttempts >= 3 && onResetApp != null) {
                         ExpressiveTextButton(
                             onClick = { showResetConfirmDialog = true },
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -420,7 +420,7 @@ fun AuthScreen(
         }
         }
 
-        if (showResetConfirmDialog) {
+        if (showResetConfirmDialog && onResetApp != null) {
             AlertDialog(
                 onDismissRequest = { showResetConfirmDialog = false },
                 modifier = Modifier.expressiveModalEntrance(),

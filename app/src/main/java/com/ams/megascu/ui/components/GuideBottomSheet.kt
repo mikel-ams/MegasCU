@@ -40,7 +40,9 @@ fun GuideBottomSheet(
     onDismiss: () -> Unit,
     onStartInteractiveTutorial: () -> Unit = {},
     onExecuteConsulta: (code: String, title: String?) -> Unit = { _, _ -> },
-    onProgress: (Float) -> Unit = {}
+    onProgress: (Float) -> Unit = {},
+    simple: Boolean = false,
+    disableBlur: Boolean = false
 ) {
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect {
@@ -90,7 +92,7 @@ fun GuideBottomSheet(
             )
 
             val scrollState = rememberScrollState()
-            val fadeAlpha by remember { derivedStateOf { (scrollState.value / 40f).coerceIn(0f, 1f) } }
+            val (fadeAlpha, bottomFade) = expressiveScrollEdges(scrollState, 24.dp)
 
             Box(
                 modifier = Modifier
@@ -107,54 +109,12 @@ fun GuideBottomSheet(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     
-                    // 0. Tutorial Interactivo
-                    val tutorialInteraction = remember { MutableInteractionSource() }
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .expressivePressEffect(interactionSource = tutorialInteraction)
-                            .clickable(
-                                interactionSource = tutorialInteraction,
-                                indication = null
-                            ) {
-                                tutorialScope.launch {
-                                    sheetState.hide()
-                                    onStartInteractiveTutorial()
-                                }
-                            },
-                        shape = rememberExpressiveMorphShape(
-                            defaultRadius = 22.dp,
-                            pressedRadius = 12.dp,
-                            interactionSource = tutorialInteraction
-                        ),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "Tutorial Interactivo",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = "Inicia una guía paso a paso sobre cómo realizar la primera consulta USSD",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
-                                )
-                            }
+                    SettingsTutorialCard(simple = simple, onStart = {
+                        tutorialScope.launch {
+                            sheetState.hide()
+                            onStartInteractiveTutorial()
                         }
-                    }
+                    })
 
                     // Inicio Rápido y Uso Sin Datos
                     Card(
@@ -268,29 +228,7 @@ fun GuideBottomSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 2. Bonos Nacionales vs Internacionales
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.SignalCellularAlt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Diferencia de Datos (.CU vs LTE)",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
+            ExpressiveGuideCard(title = "Diferencia de Datos (.CU vs LTE)", icon = Icons.Rounded.SignalCellularAlt, disableBlur = disableBlur) {
                     Text(
                         text = "• Datos .CU (Bono Nacional *222*266#): Se descuentan únicamente al navegar en dominios cubanos finalizados en .cu (Portal ETECSA, Picta, Apklis, etc.).\n\n" +
                                 "• Datos Internacionales / LTE (*222*328#): Se consumen al acceder a internet global, redes sociales, streaming y aplicaciones internacionales.\n\n" +
@@ -298,70 +236,24 @@ fun GuideBottomSheet(
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
             // 3. Protección de Saldo y Tarifa por Consumo
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Protección de Saldo ETECSA",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
+            ExpressiveGuideCard(title = "Protección de Saldo ETECSA", icon = Icons.Rounded.Info, disableBlur = disableBlur) {
                     Text(
                         text = "• Desactivar Tarifa por Consumo (*133*1*1#): Evita que se consuma automáticamente tu saldo principal en CUP cuando se acaben los megas de tus paquetes activos.\n\n" +
                                 "• Acumulación (Vigencia 35 días): Comprar cualquier paquete de datos antes de que venza el plazo actual (35 días) suma tus megas restantes al nuevo paquete y extiende la vigencia completa.",
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
             // 4. Consejos de Ahorro y Funcionamiento Offline
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lightbulb,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Ahorro de Datos y Operación Offline",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
+            ExpressiveGuideCard(title = "Ahorro de Datos y Operación Offline", icon = Icons.Rounded.Lightbulb, disableBlur = disableBlur) {
                     Text(
                         text = "• Operación 100% Offline: MegasCU procesa las consultas directamente con la red telefónica USSD e intercepta las notificaciones SMS de ETECSA para actualizar tus contadores sin gastar un solo mega.\n\n" +
                                 "• Sincronización Automática con SMS: Al otorgar permisos de lectura de SMS, cada recarga o compra de datos recibida actualiza el widget y el panel central automáticamente.\n\n" +
@@ -369,42 +261,18 @@ fun GuideBottomSheet(
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
             // 5. Transferencias y Servicios de Red
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Call,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Transferencia de Saldo y Adelanto",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
+            ExpressiveGuideCard(title = "Transferencia de Saldo y Adelanto", icon = Icons.Rounded.Call, disableBlur = disableBlur) {
                     Text(
                         text = "• Transferir Saldo (*234#): Permite enviar saldo principal a otro número de teléfono utilizando tu clave de transferencia registrada.\n\n" +
                                 "• Adelanta Saldo (*234#): Servicio que te presta saldo cuando tu cuenta no tiene dinero para realizar llamadas de emergencia.",
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-                }
             }
 
                     Spacer(modifier = Modifier.height(32.dp))
@@ -434,8 +302,8 @@ fun GuideBottomSheet(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.surface
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+                                    MaterialTheme.colorScheme.surface.copy(alpha = bottomFade)
                                 )
                             )
                         )

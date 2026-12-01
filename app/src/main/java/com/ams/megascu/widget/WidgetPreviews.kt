@@ -31,6 +31,9 @@ internal object WidgetPreviews {
     private val chartPoints = listOf(0.83f, 1.37f, 1.02f, 1.58f, 0.91f, 1.64f, 1.15f)
     private val attempts = mutableMapOf<ComponentName, Pair<String, Long>>()
 
+    fun standard(context: Context, width: Int, height: Int): RemoteViews =
+        render(context, R.layout.widget_megas_4x2, pickerSample, "megas", width, height)
+
     fun compact(context: Context, type: String, width: Int, height: Int): RemoteViews =
         render(context, R.layout.widget_megas_2x1, configurationSample, type, width, height)
 
@@ -47,7 +50,7 @@ internal object WidgetPreviews {
         val manager = AppWidgetManager.getInstance(context)
         val cache = context.getSharedPreferences("widget_picker_preview", Context.MODE_PRIVATE)
         val configuration = context.resources.configuration
-        val key = "${BuildConfig.VERSION_CODE}:r4-1:$nativeNight:$dynamic:${configuration.densityDpi}:${configuration.fontScale}:" +
+        val key = "${BuildConfig.VERSION_CODE}:r8-1:$nativeNight:$dynamic:${configuration.densityDpi}:${configuration.fontScale}:" +
             if (dynamic) context.getColor(android.R.color.system_accent1_200) else 0
         val providers = listOf(
             MegasWidgetProvider::class.java to {

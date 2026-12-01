@@ -93,7 +93,7 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
             context: Context,
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
-        ) {
+        ): Boolean {
                 try {
                     Log.d(TAG, "Starting updateAppWidget for ID=$appWidgetId")
                     val widgetPrefs = context.getSharedPreferences("megas_widget_prefs", Context.MODE_PRIVATE)
@@ -101,14 +101,15 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
                     val db = MegasDatabase.getDatabase(context)
                     val currentSubId = com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
                     val latestPlanRaw = db.planDao().getPlanStatusDirect(simSlot)
-                    val latestPlan = if (latestPlanRaw != null && latestPlanRaw.subscriptionId == currentSubId) {
+                    val latestPlan = if (latestPlanRaw != null && WidgetRestorePolicy.canUseSnapshot(
+                        currentSubId, latestPlanRaw.subscriptionId, latestPlanRaw.lastUpdatedTimestamp)) {
                         latestPlanRaw
                     } else null
 
                     val hasPermission = PermissionUtils.hasUsageStatsPermission(context)
-                    val systemDays = com.ams.megascu.utils.MobileDataUsageReader.lastDays(context, currentSubId)
+                    val systemDays = currentSubId?.let { com.ams.megascu.utils.MobileDataUsageReader.lastDays(context, it) }
                     val since = java.time.LocalDate.now().minusDays(30).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    val history = db.usageHistoryDao().getHistoryForSubscriptionSinceSync(simSlot, currentSubId, since)
+                    val history = if (currentSubId == null) emptyList() else db.usageHistoryDao().getHistoryForSubscriptionSinceSync(simSlot, currentSubId, since)
                     val estimates = com.ams.megascu.utils.UsageHistoryEstimator.dailyUsage(history, simSlot, currentSubId)
                     val format = java.time.format.DateTimeFormatter.ofPattern("EEE dd", Locale.getDefault())
                     val isEstimated = systemDays == null
@@ -117,8 +118,7 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
                     val chartLabels = systemDays?.map { format.format(it.date) }
                         ?: estimates.map { format.format(it.date) }
                     val isDataValid = dataPoints.isNotEmpty()
-                    val totalMb = (latestPlan?.dataMb ?: 0L) + (latestPlan?.dataLteMb ?: 0L)
-                    val totalGb = totalMb / 1024.0
+                    val totalGb = latestPlan?.let { (it.dataMb + it.dataLteMb) / 1024.0 } ?: Double.NaN
 
                     val isNightMode = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
 
@@ -161,8 +161,13 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
 
                     appWidgetManager.updateAppWidget(appWidgetId, views)
                     Log.d(TAG, "Successfully updated AppWidget $appWidgetId")
+                    // Empty history or an unavailable SIM is rendered intentionally; update itself succeeded.
+                    return true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     Log.e(TAG, "Error updating chart widget $appWidgetId: ${e.message}", e)
+                    return false
                 }
 
         }
@@ -193,7 +198,7 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
             }
             canvas.drawText("Consumo de Datos", 20f * density, 32f * density, paint)
             paint.textSize = 14f * density
-            val balance = String.format(Locale.US, "%.2f GB", currentGb)
+            val balance = if (currentGb.isFinite()) String.format(Locale.US, "%.2f GB", currentGb) else "—"
             val right = (width - 100f * density - paint.measureText(balance)).coerceAtLeast(paint.measureText("Consumo de Datos") + 30f * density)
             canvas.drawText(balance, right, 32f * density, paint)
             paint.textAlign = Paint.Align.CENTER
@@ -273,7 +278,7 @@ class MegasChartWidgetProvider : AppWidgetProvider() {
                 textSize = 14f * density
                 typeface = customTypeface ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
-            val gbText = if (currentGb > 0) String.format(Locale.US, "%.2f GB", currentGb) else "0.00 GB"
+            val gbText = if (currentGb.isFinite()) String.format(Locale.US, "%.2f GB", currentGb) else "—"
             val gbWidth = subTextPaint.measureText(gbText)
             val safeRightX = (width - 100f * density - gbWidth).coerceAtLeast(textPaint.measureText("Consumo de Datos") + 30f * density)
             canvas.drawText(gbText, safeRightX, 32f * density, subTextPaint)

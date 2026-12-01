@@ -102,12 +102,7 @@ open class MegasWidgetProvider(
             if (plan == null) {
                 return WidgetParamData(
                     label = label,
-                    value = when (type) {
-                        "saldo" -> "0.00 CUP"
-                        "llamadas" -> "0 Min"
-                        "mensajes" -> "0 SMS"
-                        else -> "0.00 GB"
-                    },
+                    value = "—",
                     badgeText = null,
                     showBadge = false,
                     daysText = null
@@ -202,9 +197,9 @@ open class MegasWidgetProvider(
             val prefs = context.getSharedPreferences("megas_widget_plan_cache", Context.MODE_PRIVATE)
             val prefix = if (simSlot > 1) "sim_${simSlot}_" else ""
             val currentSubId = com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
-            if (!prefs.contains("${prefix}subscriptionId") ||
-                prefs.getInt("${prefix}subscriptionId", -1) != (currentSubId ?: -1) ||
-                !prefs.contains("${prefix}lastUpdatedTimestamp")) return null
+            if (!prefs.contains("${prefix}subscriptionId") || !WidgetRestorePolicy.canUseSnapshot(
+                    currentSubId, prefs.getInt("${prefix}subscriptionId", -1), prefs.getLong("${prefix}lastUpdatedTimestamp", 0L)
+                )) return null
             return PlanStatusEntity(
                 id = simSlot,
                 subscriptionId = currentSubId,
@@ -324,11 +319,11 @@ open class MegasWidgetProvider(
                     val updatedTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(plan.lastUpdatedTimestamp))
                     views.setTextSafely(R.id.widget_last_updated, "Act. $updatedTime")
                 } else {
-                    views.setTextSafely(R.id.widget_data_value, "0.00 GB")
-                    views.setTextSafely(R.id.widget_balance_cup, "0.00 CUP")
-                    views.setTextSafely(R.id.widget_bonus_value, "0.00 GB")
-                    views.setTextSafely(R.id.widget_calls_value, "0 Min")
-                    views.setTextSafely(R.id.widget_sms_value, "0 SMS")
+                    views.setTextSafely(R.id.widget_data_value, "—")
+                    views.setTextSafely(R.id.widget_balance_cup, "—")
+                    views.setTextSafely(R.id.widget_bonus_value, "—")
+                    views.setTextSafely(R.id.widget_calls_value, "—")
+                    views.setTextSafely(R.id.widget_sms_value, "—")
 
                     views.setVisibilitySafely(R.id.widget_data_days_badge, android.view.View.GONE)
                     views.setVisibilitySafely(R.id.widget_bonus_days_badge, android.view.View.GONE)
@@ -350,14 +345,21 @@ open class MegasWidgetProvider(
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int,
             layoutResId: Int = R.layout.widget_megas_4x2
-        ) {
+        ): Boolean {
                 try {
                     val widgetPrefs = context.getSharedPreferences("megas_widget_prefs", Context.MODE_PRIVATE)
                     val simSlot = widgetPrefs.getInt("widget_${appWidgetId}_sim_slot", 1).coerceIn(1, 2)
-                    val db = MegasDatabase.getDatabase(context)
                     val currentSubId = com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
-                    val dbPlanRaw = db.planDao().getPlanStatusDirect(simSlot)
-                    val dbPlan = if (dbPlanRaw != null && dbPlanRaw.subscriptionId == currentSubId) {
+                    val dbPlanRaw = try {
+                        MegasDatabase.getDatabase(context).planDao().getPlanStatusDirect(simSlot)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.w("MegasWidgetProvider", "Database unavailable; trying verified cache", error)
+                        null
+                    }
+                    val dbPlan = if (dbPlanRaw != null && WidgetRestorePolicy.canUseSnapshot(
+                        currentSubId, dbPlanRaw.subscriptionId, dbPlanRaw.lastUpdatedTimestamp)) {
                         dbPlanRaw
                     } else null
 
@@ -365,7 +367,7 @@ open class MegasWidgetProvider(
                         saveCachedPlan(context, dbPlan, simSlot)
                         dbPlan
                     } else {
-                        getCachedPlan(context, simSlot)
+                        if (currentSubId != null) getCachedPlan(context, simSlot) else null
                     }
 
                     val compact = layoutResId == R.layout.widget_megas_2x1
@@ -404,8 +406,13 @@ open class MegasWidgetProvider(
                     views.setOnClickPendingIntent(R.id.widget_root, mainPendingIntent)
 
                     appWidgetManager.updateAppWidget(appWidgetId, WidgetTextRenderer.render(context, appWidgetManager, appWidgetId, views, themedLayout))
+                    // A missing snapshot is a valid rendered empty state; the RemoteViews update succeeded.
+                    return true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     android.util.Log.e("MegasCU", "Unhandled exception", e)
+                    return false
                 }
 
         }
@@ -422,23 +429,25 @@ open class MegasWidgetProvider(
             }
         }
 
-        private suspend fun updateAllWidgetsSuspend(context: Context) {
+        internal suspend fun updateAllWidgetsSuspend(context: Context): Boolean {
             val appWidgetManager = AppWidgetManager.getInstance(context)
+            var restored = true
 
             val standardComp = ComponentName(context, MegasWidgetProvider::class.java)
             for (id in appWidgetManager.getAppWidgetIds(standardComp)) {
-                updateAppWidgetInternal(context, appWidgetManager, id, R.layout.widget_megas_4x2)
+                if (!updateAppWidgetInternal(context, appWidgetManager, id, R.layout.widget_megas_4x2)) restored = false
             }
 
             val widget2x1Comp = ComponentName(context, MegasWidget2x1Provider::class.java)
             for (id in appWidgetManager.getAppWidgetIds(widget2x1Comp)) {
-                updateAppWidgetInternal(context, appWidgetManager, id, R.layout.widget_megas_2x1)
+                if (!updateAppWidgetInternal(context, appWidgetManager, id, R.layout.widget_megas_2x1)) restored = false
             }
 
             val chartComp = ComponentName(context, MegasChartWidgetProvider::class.java)
             for (id in appWidgetManager.getAppWidgetIds(chartComp)) {
-                MegasChartWidgetProvider.updateAppWidgetInternal(context, appWidgetManager, id)
+                if (!MegasChartWidgetProvider.updateAppWidgetInternal(context, appWidgetManager, id)) restored = false
             }
+            return restored
         }
 
         fun updateAllWidgets(context: Context) {

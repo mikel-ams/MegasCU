@@ -505,6 +505,8 @@ fun MegasMainApp(
     val syncIntervalHours by viewModel.syncIntervalHours.collectAsStateWithLifecycle()
     val lowDataThresholdMb by viewModel.lowDataThresholdMb.collectAsStateWithLifecycle()
     val dualSimEnabled by viewModel.dualSimEnabled.collectAsStateWithLifecycle()
+    val detectedSims by viewModel.detectedSims.collectAsStateWithLifecycle()
+    val isAnyUssdRunning by viewModel.isAnyUssdRunning.collectAsStateWithLifecycle()
 
     val quickActionCode by viewModel.quickActionCode.collectAsStateWithLifecycle()
     val quickActionLabel by viewModel.quickActionLabel.collectAsStateWithLifecycle()
@@ -521,6 +523,7 @@ fun MegasMainApp(
     var showUssdTutorial by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showSecuritySettings by remember { mutableStateOf(false) }
+    var showSecurityPinGate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showChangelogSheet by remember { mutableStateOf(false) }
     var showMatrixTerminal by remember { mutableStateOf(false) }
@@ -564,6 +567,7 @@ fun MegasMainApp(
             showUssdTutorial = false
             showSettingsSheet = false
             showSecuritySettings = false
+            showSecurityPinGate = false
             showAbout = false
             showChangelogSheet = false
             showMatrixTerminal = false
@@ -618,6 +622,7 @@ fun MegasMainApp(
 
     var primarySheetProgress by remember { mutableFloatStateOf(0f) }
     var securitySheetProgress by remember { mutableFloatStateOf(0f) }
+    var calendarSheetProgress by remember { mutableFloatStateOf(0f) }
 
     val purchaseAlertState = remember(planStatus, prefs) {
         PurchaseAlertHelper.calculateAlertState(planStatus, prefs)
@@ -626,7 +631,7 @@ fun MegasMainApp(
     val isUpdateModalOpen = updateCheckResult != null && updateCheckResult!!.isUpdateAvailable
 
     var isCalendarOpen by remember { mutableStateOf(false) }
-    val isAnyDialogOnlyOpen = isCalendarOpen || showAbout || showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
+    val isAnyDialogOnlyOpen = showSecurityPinGate || showAbout || showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
             (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)
 
     val dialogBlurFraction by animateFloatAsState(
@@ -638,7 +643,7 @@ fun MegasMainApp(
         label = "DialogBlurFraction"
     )
 
-    val activeSheetProgress = maxOf(primarySheetProgress, securitySheetProgress)
+    val activeSheetProgress = maxOf(primarySheetProgress, securitySheetProgress, calendarSheetProgress)
     val effectiveBlurAmount = maxOf(dialogBlurFraction, activeSheetProgress)
     val backgroundBlurRadius = if (disableBlurEffects) 0.dp else (24.dp * effectiveBlurAmount).coerceIn(0.dp, 24.dp)
     val isDarkScrimDialog = (showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
@@ -653,7 +658,31 @@ fun MegasMainApp(
 
     val guidedAnchors = remember { GuidedAnchors() }
     val guidedLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    val educationBlocked = guidedLifecycle != Lifecycle.State.RESUMED || widgetPromptVisible || isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog ||
+    var subscriptionsEpoch by remember { mutableIntStateOf(0) }
+    val canReadSims = PermissionUtils.hasPhoneStatePermission(context)
+    DisposableEffect(context, canReadSims) {
+        val manager = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? android.telephony.SubscriptionManager
+        val listener = object : android.telephony.SubscriptionManager.OnSubscriptionsChangedListener() {
+            override fun onSubscriptionsChanged() { subscriptionsEpoch++ }
+        }
+        var registered = false
+        if (manager != null && canReadSims) {
+            registered = runCatching {
+                if (Build.VERSION.SDK_INT >= 30) manager.addOnSubscriptionsChangedListener(context.mainExecutor, listener)
+                else manager.addOnSubscriptionsChangedListener(listener)
+            }.isSuccess
+        }
+        onDispose { if (registered) runCatching { manager?.removeOnSubscriptionsChangedListener(listener) } }
+    }
+    LaunchedEffect(guidedLifecycle, subscriptionsEpoch, canReadSims, isAnyUssdRunning) {
+        if (guidedLifecycle == Lifecycle.State.RESUMED && !isAnyUssdRunning) {
+            repeat(20) {
+                if (viewModel.refreshDetectedSims()) return@LaunchedEffect
+                delay(300)
+            }
+        }
+    }
+    val educationBlocked = guidedLifecycle != Lifecycle.State.RESUMED || widgetPromptVisible || isCalendarOpen || isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog ||
         showPlanesSheet || showGuideSheet || showSettingsSheet || showSecuritySettings ||
         showChangelogSheet || showQuickActionSelector || activeSheetProgress > 0.001f ||
         isRefreshing || ussdState is UssdUiState.Executing
@@ -1018,6 +1047,7 @@ fun MegasMainApp(
                                 onSelectSimSlot = { viewModel.selectSimSlot(it, context) },
                                 onExecuteConsulta = { code, title -> safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } },
                                 onCalendarOpenChanged = { isCalendarOpen = it },
+                                onCalendarProgress = { calendarSheetProgress = it },
                                 onCardClick = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } }
                             )
                         }
@@ -1087,7 +1117,9 @@ fun MegasMainApp(
                                 ConsultasSection(
                                     modifier = Modifier.guidedAnchor(GuidedTarget.Queries, 24),
                                     planStatus = planStatus,
-                                    onExecuteConsulta = { code, title -> safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } }
+                                    disableBlur = disableBlurEffects,
+                                    isBusy = isAnyUssdRunning,
+                                    onExecuteConsulta = { code, title -> if (!isAnyUssdRunning) safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } }
                                 )
 
                                 Spacer(modifier = Modifier.height(24.dp))
@@ -1166,6 +1198,8 @@ fun MegasMainApp(
             }
             if (showGuideSheet) {
                 GuideBottomSheet(
+                    simple = isSimpleMode,
+                    disableBlur = disableBlurEffects,
                     onDismiss = { showGuideSheet = false },
                     onStartInteractiveTutorial = {
                         showGuideSheet = false
@@ -1181,6 +1215,7 @@ fun MegasMainApp(
             if (showQuickActionSelector) {
                 QuickActionSelectorBottomSheet(
                     currentCode = quickActionCode,
+                    disableBlur = disableBlurEffects,
                     onDismiss = { showQuickActionSelector = false },
                     onSelectCode = { code, label ->
                         viewModel.setQuickAction(code, label)
@@ -1218,6 +1253,7 @@ fun MegasMainApp(
                     disableBlurEffects = disableBlurEffects,
                     paletteStyle = paletteStyle,
                     dualSimEnabled = dualSimEnabled,
+                    detectedSims = detectedSims,
                     themeMode = themeMode,
                     isAmoledMode = isAmoledMode,
                     syncIntervalHours = syncIntervalHours,
@@ -1247,7 +1283,7 @@ fun MegasMainApp(
                         showUssdTutorial = true
                     },
                     onResetOnboarding = { viewModel.resetOnboarding() },
-                    onOpenSecurity = { showSecuritySettings = true },
+                    onOpenSecurity = { showSecurityPinGate = true },
                     onRequestPermissions = onRequestPermissions,
                     onRequestNotificationPermission = onRequestNotificationPermission,
                     onRequestUsageStatsPermission = onRequestUsageStatsPermission,
@@ -1264,6 +1300,7 @@ fun MegasMainApp(
                     },
                     onDismiss = {
                         showSecuritySettings = false
+                        showSecurityPinGate = false
                         showSettingsSheet = false
                     },
                     onProgress = { primarySheetProgress = it },
@@ -1271,6 +1308,30 @@ fun MegasMainApp(
                 )
             }
 
+            if (showSecurityPinGate && showSettingsSheet) {
+                if (securityPin.isBlank()) {
+                    PinSetupDialog(
+                        onPinSet = { pin ->
+                            viewModel.setSecurityPin(pin)
+                            viewModel.setSecurityEnabled(true)
+                            onSecurityUnlocked()
+                            showSecurityPinGate = false
+                            showSecuritySettings = true
+                        },
+                        onDismiss = { showSecurityPinGate = false }
+                    )
+                } else {
+                    AuthDialog(
+                        correctPin = securityPin,
+                        biometricsEnabled = false,
+                        onAuthSuccess = {
+                            showSecurityPinGate = false
+                            showSecuritySettings = true
+                        },
+                        onDismiss = { showSecurityPinGate = false }
+                    )
+                }
+            }
             if (showSecuritySettings) {
                 com.ams.megascu.ui.components.SecuritySettingsDialog(
                     viewModel = viewModel,
@@ -1341,165 +1402,16 @@ fun MegasMainApp(
 
             // Full-screen overlay removed so system USSD prompts (e.g. reply 1 to buy) remain visible and unobscured.
 
-            // Success/Error Dialogs
-            when (ussdState) {
-                is UssdUiState.Success -> {
-                    val state = ussdState as UssdUiState.Success
-                    val responseText = state.message.ifBlank { state.rawResponse }
-                    val isRechargeHistoryQuery = state.code == "*222*732#" ||
-                            state.title?.contains("Historial", ignoreCase = true) == true
-                    val isRechargeAvailable = isRechargeHistoryQuery &&
-                            (responseText.contains("puede recargar un", ignoreCase = true) ||
-                             responseText.contains("UD puede recargar", ignoreCase = true) ||
-                             responseText.contains("monto de recarga", ignoreCase = true) ||
-                             responseText.contains("puede recargar", ignoreCase = true))
-
-                    AlertDialog(
-                        onDismissRequest = { viewModel.dismissUssdDialog() },
-                        modifier = Modifier.expressiveModalEntrance(),
-                        shape = RoundedCornerShape(28.dp),
-                        icon = {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                            }
-                        },
-                        title = { 
-                            Column {
-                                val displayTitle = if (!state.title.isNullOrBlank()) "Respuesta USSD para ${state.title}" else "Respuesta USSD para ${state.code}"
-                                Text(
-                                    text = displayTitle,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Código USSD: ${state.code}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                    fontWeight = FontWeight.Medium,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        },
-                        text = { 
-                            Text(
-                                text = responseText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        confirmButton = {
-                            ExpressiveButton(
-                                onClick = {
-                                    viewModel.dismissUssdDialog()
-                                },
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Text("Aceptar", fontWeight = FontWeight.Bold)
-                            }
-                        },
-                        dismissButton = if (isRechargeAvailable) {
-                            {
-                                ExpressiveButton(
-                                    onClick = {
-                                        viewModel.dismissUssdDialog()
-                                        showPlanesSheet = true
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ShoppingCart,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Ir a Compras", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        } else null,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        textContentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                is UssdUiState.Error -> {
-                    val state = ussdState as UssdUiState.Error
-                    AlertDialog(
-                        onDismissRequest = { viewModel.dismissUssdDialog() },
-                        modifier = Modifier.expressiveModalEntrance(),
-                        shape = RoundedCornerShape(28.dp),
-                        icon = {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.errorContainer,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Error,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                            }
-                        },
-                        title = { 
-                            Column {
-                                val displayTitle = if (!state.title.isNullOrBlank()) "Respuesta USSD para ${state.title}" else "Error USSD"
-                                Text(
-                                    text = displayTitle,
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Código USSD: ${state.code}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                    fontWeight = FontWeight.Medium,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        },
-                        text = { 
-                            Text(
-                                text = state.errorMessage,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            ) 
-                        },
-                        confirmButton = {
-                            ExpressiveButton(
-                                onClick = {
-                                    viewModel.dismissUssdDialog()
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                            ) {
-                                Text("Aceptar", fontWeight = FontWeight.Bold)
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        textContentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                else -> {}
+            // Shared result dialog; do not cover the system USSD prompts while executing.
+            if (ussdState is UssdUiState.Success || ussdState is UssdUiState.Error) {
+                UssdResultDialog(
+                    state = ussdState,
+                    onDismiss = { viewModel.dismissUssdDialog() },
+                    onBuyPlan = {
+                        viewModel.dismissUssdDialog()
+                        showPlanesSheet = true
+                    }
+                )
             }
 
             // Alerta de SIM no compatible con Cubacel
@@ -1508,22 +1420,7 @@ fun MegasMainApp(
                     onDismissRequest = { viewModel.dismissNonCubacelAlert() },
                     modifier = Modifier.expressiveModalEntrance(),
                     shape = RoundedCornerShape(28.dp),
-                    icon = {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.size(52.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SimCard,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                    },
+                    icon = { ExpressiveStatusIcon(Icons.Rounded.SimCard, error = true) },
                     title = {
                         Text(
                             text = "SIM no compatible con Cubacel",
@@ -1561,21 +1458,7 @@ fun MegasMainApp(
                     onDismissRequest = { viewModel.dismissMissingSimAlert() },
                     modifier = Modifier.expressiveModalEntrance(),
                     shape = RoundedCornerShape(28.dp),
-                    icon = {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.size(52.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                DualSimIcon(
-                                    tint = MaterialTheme.colorScheme.error,
-                                    contourColor = MaterialTheme.colorScheme.errorContainer,
-                                    size = 32.dp
-                                )
-                            }
-                        }
-                    },
+                    icon = { ExpressiveStatusIcon(Icons.Rounded.SimCard, error = true) },
                     title = {
                         Text(
                             text = "Segunda SIM no detectada",
@@ -1614,22 +1497,7 @@ fun MegasMainApp(
                     onDismissRequest = { showPhonePermissionRequiredDialog = false },
                     modifier = Modifier.expressiveModalEntrance(),
                     shape = RoundedCornerShape(28.dp),
-                    icon = {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(52.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Call,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                    },
+                    icon = { ExpressiveStatusIcon(Icons.Rounded.Call) },
                     title = {
                         Text(
                             text = "Permiso de Teléfono Necesario",

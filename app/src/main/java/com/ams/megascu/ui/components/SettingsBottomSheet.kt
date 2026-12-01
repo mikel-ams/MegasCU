@@ -98,6 +98,7 @@ fun SettingsBottomSheet(
     disableBlurEffects: Boolean = false,
     paletteStyle: String = "Tonal Spot",
     dualSimEnabled: Boolean = false,
+    detectedSims: List<com.ams.megascu.data.ussd.SimOperatorDetails> = emptyList(),
     themeMode: String = "SYSTEM",
     isAmoledMode: Boolean = false,
     syncIntervalHours: Int = 6,
@@ -529,7 +530,7 @@ fun SettingsBottomSheet(
             }
             val visibleScroll = category?.let { categoryScroll[it.ordinal] }
                 ?: if (searching) searchScroll else rootScroll
-            val fadeAlpha by remember(visibleScroll) { derivedStateOf { (visibleScroll.value / 40f).coerceIn(0f, 1f) } }
+            val (fadeAlpha, bottomFade) = expressiveScrollEdges(visibleScroll, 24.dp)
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 navigationTransition.AnimatedContent(
@@ -602,7 +603,7 @@ fun SettingsBottomSheet(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SettingsQuickAccessCard(
                                 title = "Apariencia",
-                                description = "Tema, fuente y colores",
+                                description = "Interfaz y experiencia",
                                 icon = Icons.Rounded.Palette,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -611,7 +612,7 @@ fun SettingsBottomSheet(
                             )
                             SettingsQuickAccessCard(
                                 title = "Alertas",
-                                description = "Avisos y sincronización",
+                                description = "Consumo e indicadores",
                                 icon = Icons.Rounded.NotificationsActive,
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -620,7 +621,16 @@ fun SettingsBottomSheet(
                             )
                         }
                     }
-                    if ((category == null && !searching) || category == SettingsCategory.Experience) {
+                    if (category == null && !searching) {
+                        SettingsThemeCard(
+                            themeMode = themeMode,
+                            onSelect = onSelectThemeMode,
+                            color = settingsCardColor,
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (category == SettingsCategory.Appearance) {
 
 
                     // 0. Modo Simple (Contenedor Separado en la parte Superior)
@@ -676,7 +686,7 @@ fun SettingsBottomSheet(
 
 
                     }
-                    if (category == SettingsCategory.Experience) {
+                    if (category == SettingsCategory.Appearance) {
             // 1. Tarjeta Seguridad (Saldo vs Datos) - Tarjeta independiente al inicio
             var primaryCardFirstField by remember {
                 mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
@@ -747,13 +757,14 @@ fun SettingsBottomSheet(
                         )
                     }
                     if (category == null && !searching) {
-                        Text("Todos los ajustes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Más ajustes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SettingsCategory.entries.forEachIndexed { index, item ->
+                            val remainingCategories = SettingsCategory.entries.filterNot { it == SettingsCategory.Appearance || it == SettingsCategory.Alerts }
+                            remainingCategories.forEachIndexed { index, item ->
                                 val top = if (index == 0) 24.dp else 4.dp
-                                val bottom = if (index == SettingsCategory.entries.lastIndex) 24.dp else 4.dp
+                                val bottom = if (index == remainingCategories.lastIndex) 24.dp else 4.dp
                                 Surface(
-                                    onClick = { openCategory(item) },
+                                    onClick = { if (item == SettingsCategory.Security) onOpenSecurity() else openCategory(item) },
                                     shape = RoundedCornerShape(top, top, bottom, bottom),
                                     color = settingsCardColor,
                                     contentColor = MaterialTheme.colorScheme.onSurface
@@ -774,8 +785,7 @@ fun SettingsBottomSheet(
                             }
                         }
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            SettingsTutorialCard(
-                                simple = isSimpleMode,
+                            CompactTutorialAccess(
                                 onStart = {
                                     coroutineScope.launch {
                                         sheetState.hide()
@@ -1370,7 +1380,7 @@ fun SettingsBottomSheet(
                     // Sección independiente: Gráficos e Indicadores (Stacked Cards Layout)
 
                     }
-                    if (category == SettingsCategory.Charts) {
+                    if (category == SettingsCategory.Alerts) {
                     var isLineChartMainPref by remember { mutableStateOf(prefs.getBoolean("pref_use_line_chart", true)) }
                     var showDailyLimitBarPref by remember { mutableStateOf(prefs.getBoolean("pref_show_daily_recommendation_bar", true)) }
 
@@ -1423,50 +1433,6 @@ fun SettingsBottomSheet(
                             }
                         }
 
-                        // 2. Estimador Alternativo de Consumo (Middle Card)
-                        Card(
-                            modifier = Modifier.fillMaxWidth().searchAnchor("Estimador Alternativo de Consumo", RoundedCornerShape(4.dp)),
-                            shape = RoundedCornerShape(4.dp),
-                            colors = CardDefaults.cardColors(containerColor = settingsCardColor)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.QueryStats,
-                                        contentDescription = "Estimador Alternativo",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
-                                        Text(
-                                            text = "Estimador Alternativo de Consumo",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = "Calcula el ritmo diario y consumo a partir del historial USSD si no se otorga el permiso de Android",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                                        )
-                                    }
-                                }
-                                ExpressiveSwitch(
-                                    checked = useAlternativeUsageEstimator,
-                                    onCheckedChange = { checked ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onToggleAlternativeUsageEstimator(checked)
-                                    }
-                                )
-                            }
-                        }
-
                         // 3. Barra de Límite Diario (Bottom Card)
                         Card(
                             modifier = Modifier.fillMaxWidth().searchAnchor("Barra de Límite Diario", RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)),
@@ -1514,80 +1480,96 @@ fun SettingsBottomSheet(
                         }
                     }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-
-                    }
-                    if (category == SettingsCategory.Security) {
-            // Soporte Doble SIM (Tarjeta independiente)
-            Card(
-                modifier = Modifier.fillMaxWidth().searchAnchor("Soporte Doble SIM", RoundedCornerShape(24.dp)),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = settingsCardColor)
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    // Badge "Experimental" posicionado en la esquina superior derecha
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark) 0.30f else 0.22f),
-                        modifier = Modifier.align(Alignment.TopEnd)
-                    ) {
-                        Text(
-                            text = "Experimental",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.5.sp,
-                                letterSpacing = 0.4.sp
-                            ),
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
+                        // 2. Estimador Alternativo de Consumo (tarjeta independiente)
+                        Card(
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Estimador Alternativo de Consumo", RoundedCornerShape(24.dp)),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                         ) {
-                            DualSimIcon(
-                                tint = MaterialTheme.colorScheme.primary,
-                                contourColor = settingsCardColor,
-                                size = 24.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.padding(end = 8.dp)) {
-                                Text(
-                                    text = "Soporte Doble SIM",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Mostrar selector e indicador de tarjeta SIM en la barra superior",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QueryStats,
+                                        contentDescription = "Estimador Alternativo",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Estimador Alternativo de Consumo",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "Calcula el ritmo diario y consumo a partir del historial USSD si no se otorga el permiso de Android",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
+                                ExpressiveSwitch(
+                                    checked = useAlternativeUsageEstimator,
+                                    onCheckedChange = { checked ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onToggleAlternativeUsageEstimator(checked)
+                                    }
                                 )
                             }
                         }
-                        ExpressiveSwitch(
-                            checked = dualSimEnabled,
-                            onCheckedChange = { targetChecked ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleDualSim(targetChecked)
-                            },
-                            modifier = Modifier.testTag("dual_sim_switch")
-                        )
-                    }
-                }
-            }
+
 
             Spacer(modifier = Modifier.height(8.dp))
 
+
+                    }
+                    if (category == SettingsCategory.Connectivity) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().searchAnchor("Soporte Doble SIM", RoundedCornerShape(24.dp)),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DualSimIcon(tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    contourColor = MaterialTheme.colorScheme.primaryContainer, size = 36.dp)
+                                Text(if (detectedSims.isEmpty()) "Estado de SIM no disponible"
+                                    else if (dualSimEnabled) "Doble SIM detectada" else "Conectividad móvil",
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("Reconocimiento automático de tarjetas SIM.", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                        if (detectedSims.isEmpty()) {
+                            Text("Concede el permiso de teléfono para consultar las tarjetas SIM.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        detectedSims.forEach { sim ->
+                            Surface(shape = RoundedCornerShape(20.dp), color = settingsCardColor) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(Icons.Rounded.SimCard, null, tint = MaterialTheme.colorScheme.primary)
+                                    Column(Modifier.weight(1f)) {
+                                        Text("SIM ${sim.simSlot}", fontWeight = FontWeight.Bold)
+                                        Text(sim.operatorName, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text(when {
+                                        sim.isAbsent -> "Ausente"
+                                        sim.isPendingInfo -> "Pendiente"
+                                        sim.isCubacel -> "Cubacel"
+                                        else -> "Revisar"
+                                    }, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                    if (category == SettingsCategory.Security) {
             // Seguridad y Control Parental (Tarjeta independiente)
             val secInteraction = remember { MutableInteractionSource() }
             Card(
@@ -1650,68 +1632,13 @@ fun SettingsBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                // 2. Modo de Tema Oscuro/Claro
-                Card(
-                    modifier = Modifier.fillMaxWidth().searchAnchor("Modo de Tema Oscuro/Claro", RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)),
+                SettingsThemeCard(
+                    themeMode = themeMode,
+                    onSelect = onSelectThemeMode,
+                    color = settingsCardColor,
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                    colors = CardDefaults.cardColors(containerColor = settingsCardColor)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Palette,
-                                    contentDescription = "Modo de Tema",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = "Modo de Tema Oscuro/Claro",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = when (themeMode) {
-                                            "LIGHT" -> "Forzar tema claro brillante"
-                                            "DARK" -> "Forzar tema oscuro de alto contraste"
-                                            else -> "Coincidir con la preferencia del sistema"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        val activeThemeId = if (themeMode == "AMOLED") "DARK" else themeMode
-                        val compactLabels = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
-                        val themeOptions = listOf(
-                            SegmentOption("SYSTEM", "Sistema", Icons.Rounded.Smartphone.takeUnless { compactLabels }),
-                            SegmentOption("LIGHT", "Claro", Icons.Rounded.LightMode.takeUnless { compactLabels }),
-                            SegmentOption("DARK", "Oscuro", Icons.Rounded.DarkMode.takeUnless { compactLabels })
-                        )
-                        ConnectedSegmentedGroup(
-                            items = themeOptions,
-                            selectedValue = activeThemeId,
-                            onItemSelected = { mode ->
-                                onSelectThemeMode(mode)
-                            },
-                            showDotIndicator = false,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Modo de Tema Oscuro/Claro", RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+                )
 
                 // 3. Tema Negro AMOLED
                 Card(
@@ -3539,19 +3466,13 @@ fun SettingsBottomSheet(
                 .align(Alignment.TopCenter)
         )
 
-        // Bottom fade overlay
+        // Bottom fade overlay only when more content remains.
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(20.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.surface
-                        )
-                    )
-                )
+            modifier = Modifier.fillMaxWidth().height(20.dp)
+                .background(Brush.verticalGradient(listOf(
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = bottomFade)
+                )))
                 .align(Alignment.BottomCenter)
         )
     }
@@ -3565,14 +3486,63 @@ fun SettingsBottomSheet(
 
 
 private enum class SettingsCategory(val label: String, val description: String, val icon: ImageVector) {
-    Experience("Interfaz y experiencia", "Modo Simple y tarjeta principal", Icons.Rounded.Tune),
-    Appearance("Personalización visual", "Tema, tipografía y colores", Icons.Rounded.Palette),
-    Alerts("Alertas y sincronización", "Vencimientos, consumo y recargas", Icons.Rounded.NotificationsActive),
-    Charts("Gráficas e indicadores", "Estadísticas y estimadores", Icons.Rounded.BarChart),
-    Security("Conectividad y seguridad", "SIM, PIN y biometría", Icons.Rounded.Security),
+    Appearance("Interfaz y apariencia", "Tema, accesibilidad y tarjeta principal", Icons.Rounded.Palette),
+    Alerts("Alertas e indicadores", "Vencimientos, consumo y estadísticas", Icons.Rounded.NotificationsActive),
+    Connectivity("Conectividad", "Red móvil y tarjetas SIM", Icons.Rounded.SimCard),
+    Security("Seguridad", "PIN, biometría y protección", Icons.Rounded.Security),
     Permissions("Permisos y accesos", "Concede los accesos necesarios", Icons.Rounded.AdminPanelSettings),
     Updates("Actualizaciones", "Versiones y comprobaciones", Icons.Rounded.SystemUpdate),
     Data("Compartir y gestión de datos", "Exporta o administra tus datos", Icons.Rounded.Share)
+}
+
+@Composable
+private fun SettingsThemeCard(
+    themeMode: String,
+    onSelect: (String) -> Unit,
+    color: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier
+) {
+    Card(modifier = modifier, shape = shape, colors = CardDefaults.cardColors(containerColor = color)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Modo de tema", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(when (themeMode) {
+                        "LIGHT" -> "Tema claro"
+                        "DARK" -> "Tema oscuro"
+                        "AMOLED" -> "Tema negro AMOLED"
+                        else -> "Sigue la configuración del sistema"
+                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            ExpressiveThemeSelector(themeMode, onSelect)
+        }
+    }
+}
+
+@Composable
+private fun CompactTutorialAccess(onStart: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Card(
+        modifier = Modifier.fillMaxWidth().expressivePressEffect(interactionSource = interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onStart),
+        shape = rememberExpressiveMorphShape(defaultRadius = 22.dp, pressedRadius = 12.dp, interactionSource = interaction),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Tutorial interactivo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("Aprende a utilizar MegasCU paso a paso.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+    }
 }
 
 @Composable
@@ -3680,9 +3650,9 @@ private fun normalizeSettingsText(text: String): String =
         .lowercase(java.util.Locale.ROOT)
 
 private val SettingsSearchEntries = listOf(
-    SettingsSearchEntry(SettingsCategory.Experience, "Modo Simple", "minimalista"),
-    SettingsSearchEntry(SettingsCategory.Experience, "Prioridad de tarjeta principal", "saldo datos megas"),
-    SettingsSearchEntry(SettingsCategory.Experience, "Estilo de tarjeta principal", "pure focus bento"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Modo Simple", "minimalista"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Prioridad de tarjeta principal", "saldo datos megas"),
+    SettingsSearchEntry(SettingsCategory.Appearance, "Estilo de tarjeta principal", "pure focus bento"),
     SettingsSearchEntry(SettingsCategory.Appearance, "Modo de Tema Oscuro/Claro", "sistema claro oscuro"),
     SettingsSearchEntry(SettingsCategory.Appearance, "Tema Negro AMOLED", "negro puro"),
     SettingsSearchEntry(SettingsCategory.Appearance, "Fuente personalizada", "space mono tipografía"),
@@ -3696,10 +3666,10 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Recarga de Saldo", "avisar saldo"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Umbral de Datos Bajos", "megas saldo restante"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Sincronización en Segundo Plano", "frecuencia verificación"),
-    SettingsSearchEntry(SettingsCategory.Charts, "Gráfica Lineal con Puntos", "gráfico indicadores"),
-    SettingsSearchEntry(SettingsCategory.Charts, "Estimador Alternativo de Consumo", "permiso historial ussd"),
-    SettingsSearchEntry(SettingsCategory.Charts, "Barra de Límite Diario", "progreso"),
-    SettingsSearchEntry(SettingsCategory.Security, "Soporte Doble SIM", "conectividad experimental"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Gráfica Lineal con Puntos", "gráfico indicadores"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Estimador Alternativo de Consumo", "permiso historial ussd"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Barra de Límite Diario", "progreso"),
+    SettingsSearchEntry(SettingsCategory.Connectivity, "Soporte Doble SIM", "conectividad sim red móvil"),
     SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
     SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización versión instalada manual github"),

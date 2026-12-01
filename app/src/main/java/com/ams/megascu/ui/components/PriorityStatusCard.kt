@@ -393,7 +393,8 @@ fun PriorityStatusCard(
     onExecuteConsulta: (code: String, title: String?) -> Unit = { _, _ -> },
     onCardClick: () -> Unit = {},
     onCalendarOpenChanged: (Boolean) -> Unit = {},
-    disableBlurEffects: Boolean = false
+    disableBlurEffects: Boolean = false,
+    onCalendarProgress: (Float) -> Unit = {}
 ) {
     val showCard = planStatus != null
     var revealPrimaryValues by remember(selectedSimSlot, showCard) { mutableStateOf(false) }
@@ -961,7 +962,7 @@ fun PriorityStatusCard(
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            ExpirationCalendarIconButton(planStatus, onCalendarOpenChanged, disableBlurEffects)
+                            ExpirationCalendarIconButton(planStatus, onCalendarOpenChanged, disableBlurEffects, onCalendarProgress)
                         }
                     }
 

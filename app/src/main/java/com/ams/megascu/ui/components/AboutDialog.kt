@@ -532,7 +532,7 @@ fun AboutBottomSheet(
                                 }
                                 Text(
                                     text = "Versión ${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -544,7 +544,7 @@ fun AboutBottomSheet(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    ExpressiveOutlinedButton(
+                    ExpressiveFilledTonalButton(
                         onClick = requestOpenChangelog,
                         modifier = Modifier
                             .fillMaxWidth()

@@ -52,7 +52,8 @@ fun QuickActionSelectorBottomSheet(
     currentCode: String,
     onDismiss: () -> Unit,
     onSelectCode: (code: String, label: String) -> Unit,
-    onProgress: (Float) -> Unit = {}
+    onProgress: (Float) -> Unit = {},
+    disableBlur: Boolean = false
 ) {
     val options = listOf(
         // Combinados / Datos
@@ -156,33 +157,38 @@ fun QuickActionSelectorBottomSheet(
                 )
             }
 
+            options.firstOrNull { it.code == selectedOptionCode }?.let { current ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Acción seleccionada", style = MaterialTheme.typography.labelMedium)
+                        Text(current.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(current.code, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
 
             val listState = rememberLazyListState()
             val density = LocalDensity.current
-            val topScrollProgress by remember {
-                derivedStateOf {
-                    if (listState.firstVisibleItemIndex > 0) {
-                        1f
-                    } else {
-                        val scrollThresholdPx = with(density) { 24.dp.toPx() }
-                        (listState.firstVisibleItemScrollOffset / scrollThresholdPx).coerceIn(0f, 1f)
-                    }
-                }
-            }
+            val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 24.dp)
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .progressiveBlur(
-                        blurRadius = 16f * topScrollProgress,
+                        blurRadius = if (disableBlur) 0f else 16f * topScrollProgress,
                         height = with(density) { 20.dp.toPx() * topScrollProgress },
                         direction = BlurDirection.TOP
                     )
                     .progressiveBlur(
-                        blurRadius = 20f,
-                        height = with(density) { 24.dp.toPx() },
+                        blurRadius = if (disableBlur) 0f else 20f * bottomScrollProgress,
+                        height = with(density) { 24.dp.toPx() * bottomScrollProgress },
                         direction = BlurDirection.BOTTOM
                     )
             ) {

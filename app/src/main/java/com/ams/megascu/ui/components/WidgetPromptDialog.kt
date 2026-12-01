@@ -255,208 +255,26 @@ fun WidgetPromptDialog(
 
 @Composable
 fun WidgetCardPreview() {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFF7C3AED).copy(alpha = 0.5f),
-                        Color(0xFFC084FC).copy(alpha = 0.5f)
-                    )
-                ),
-                shape = RoundedCornerShape(22.dp)
-            ),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF2A0066))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // Header Row inside preview widget
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Saldo Principal",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFD8D2E3)
-                    )
-                    Text(
-                        text = "816.44 CUP",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Black,
-                            fontSize = 22.sp
-                        ),
-                        color = Color.White
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF5B1FE6)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Actualizar",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Grid Metrics
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Left column: Datos & Llamadas
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Datos Disponibles",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFD8D2E3)
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "9.59 GB",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF5B1FE6)
-                        ) {
-                            Text(
-                                text = "28d",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Llamadas (Voz)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFD8D2E3)
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "00:51:28",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF5B1FE6)
-                        ) {
-                            Text(
-                                text = "28d",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Right column: Bono .CU & SMS
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Bono Datos .CU",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFD8D2E3)
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "300 MB",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF5B1FE6)
-                        ) {
-                            Text(
-                                text = "28d",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Mensajes",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFD8D2E3)
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "96 SMS",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF5B1FE6)
-                        ) {
-                            Text(
-                                text = "28d",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Footer pill tag inside preview
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "MegasCU (Estándar 4x2)",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White.copy(alpha = 0.9f)
+    val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val palette = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val width = maxWidth.coerceAtMost(348.dp)
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val height = (180.dp * fontScale.coerceAtLeast(1f)).coerceAtMost(320.dp)
+        val preview = remember(context, configuration, palette, width, height) {
+            runCatching { com.ams.megascu.widget.WidgetPreviews.standard(context,
+                width.value.toInt().coerceAtLeast(1), height.value.toInt().coerceAtLeast(1)) }.getOrNull()
+        }
+        if (preview != null) {
+            key(preview) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    modifier = Modifier.size(width, height),
+                    factory = { host -> android.widget.FrameLayout(host).apply { addView(preview.apply(host, this)) } }
                 )
             }
+        } else {
+            Text("Vista previa no disponible", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

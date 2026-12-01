@@ -88,7 +88,7 @@
             android:layout_weight="1">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:id="@+id/widget_value"
-            android:text="0.00 GB"
+            android:text="—"
             android:fontFamily="@font/space_mono_bold"
             android:textColor="@color/widget_card_text_primary"
             android:textSize="22sp"
@@ -110,7 +110,7 @@
             android:background="@drawable/widget_card_badge_bg"
             android:paddingHorizontal="8dp"
             android:paddingVertical="4dp"
-            android:text="0 días restantes"
+            android:text="—"
             android:fontFamily="@font/space_mono_bold"
             android:textColor="@color/widget_card_text_primary"
             android:textSize="10sp"

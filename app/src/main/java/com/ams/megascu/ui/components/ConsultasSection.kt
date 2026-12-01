@@ -1,6 +1,12 @@
 package com.ams.megascu.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,7 +51,9 @@ data class ConsultaItem(
 fun ConsultasSection(
     planStatus: PlanStatusEntity?,
     onExecuteConsulta: (code: String, title: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    disableBlur: Boolean = false,
+    isBusy: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val items = remember {
@@ -156,6 +164,7 @@ fun ConsultasSection(
     }
 
     var showAll by remember { mutableStateOf(false) }
+    val expansionRotation by animateFloatAsState(if (showAll) 180f else 0f, tween(ExpressiveMotion.Fade), label = "queriesExpand")
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -222,23 +231,31 @@ fun ConsultasSection(
         
         AnimatedVisibility(
             visible = showAll,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
+            enter = fadeIn(tween(ExpressiveMotion.Expand)) + expandVertically(tween(ExpressiveMotion.Expand)),
+            exit = fadeOut(tween(ExpressiveMotion.Fade)) + shrinkVertically(tween(ExpressiveMotion.Expand))
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            val visibilityScope = this
+            val radius by transition.animateDp(transitionSpec = { tween(ExpressiveMotion.Fade) }, label = "queriesBlur") { state ->
+                if (disableBlur || android.os.Build.VERSION.SDK_INT < 31 || state == EnterExitState.Visible) 0.dp else 6.dp
+            }
+            Column(modifier = Modifier.fillMaxWidth().blur(radius)) {
                 for (i in extraItems.indices step 2) {
                     Spacer(modifier = Modifier.height(12.dp))
                     if (i + 1 < extraItems.size) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
+                                .height(IntrinsicSize.Max)
+                                .then(with(visibilityScope) { Modifier.animateEnterExit(
+                                    enter = fadeIn(tween(ExpressiveMotion.Fade, delayMillis = (i / 2) * ExpressiveMotion.Stagger)),
+                                    exit = fadeOut(tween(ExpressiveMotion.Fade))
+                                ) }),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             ConsultaCard(
                                 item = extraItems[i],
                                 valueText = extraItems[i].getValueText(planStatus),
-                                onClick = { onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
+                                onClick = { if (!isBusy) onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -246,7 +263,7 @@ fun ConsultasSection(
                             ConsultaCard(
                                 item = extraItems[i + 1],
                                 valueText = extraItems[i + 1].getValueText(planStatus),
-                                onClick = { onExecuteConsulta(extraItems[i + 1].ussdCode, extraItems[i + 1].title) },
+                                onClick = { if (!isBusy) onExecuteConsulta(extraItems[i + 1].ussdCode, extraItems[i + 1].title) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -256,13 +273,17 @@ fun ConsultasSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
+                                .height(IntrinsicSize.Max)
+                                .then(with(visibilityScope) { Modifier.animateEnterExit(
+                                    enter = fadeIn(tween(ExpressiveMotion.Fade, delayMillis = (i / 2) * ExpressiveMotion.Stagger)),
+                                    exit = fadeOut(tween(ExpressiveMotion.Fade))
+                                ) }),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             ConsultaCard(
                                 item = extraItems[i],
                                 valueText = extraItems[i].getValueText(planStatus),
-                                onClick = { onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
+                                onClick = { if (!isBusy) onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -292,9 +313,9 @@ fun ConsultasSection(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    imageVector = if (showAll) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (showAll) "Contraer consultas" else "Expandir consultas",
+                    modifier = Modifier.size(20.dp).rotate(expansionRotation)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(

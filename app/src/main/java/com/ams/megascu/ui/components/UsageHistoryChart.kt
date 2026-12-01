@@ -703,7 +703,8 @@ fun ConsumoYRegistrosCard(
                 )
             }
 
-            AnimatedVisibility(visible = isExpanded) {
+            AnimatedVisibility(visible = isExpanded, enter = fadeIn(tween(ExpressiveMotion.Expand)) + expandVertically(tween(ExpressiveMotion.Expand)),
+                exit = fadeOut(tween(ExpressiveMotion.Fade)) + shrinkVertically(tween(ExpressiveMotion.Expand))) {
                 Column(modifier = Modifier.padding(top = 2.dp)) {
                     // Section 1: Charts
                     if (chartData.isNotEmpty()) {
@@ -1194,7 +1195,8 @@ fun ConsumoYRegistrosCard(
                             )
                         }
 
-                        AnimatedVisibility(visible = isRegistrosExpanded) {
+                        AnimatedVisibility(visible = isRegistrosExpanded, enter = fadeIn(tween(ExpressiveMotion.Expand)) + expandVertically(tween(ExpressiveMotion.Expand)),
+                            exit = fadeOut(tween(ExpressiveMotion.Fade)) + shrinkVertically(tween(ExpressiveMotion.Expand))) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1202,7 +1204,8 @@ fun ConsumoYRegistrosCard(
                             ) {
                                 LazyColumn(
                                     modifier = Modifier.fillMaxWidth(),
-                                    contentPadding = PaddingValues(vertical = 2.dp)
+                                    contentPadding = PaddingValues(vertical = 2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     items(sortedHistory) { item ->
                                         val dateString = sdf.format(Date(item.timestamp))
@@ -1220,7 +1223,8 @@ fun ConsumoYRegistrosCard(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                                                 )
                                             },
-                                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                                            modifier = Modifier.clip(RoundedCornerShape(16.dp)),
+                                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                                         ) {
                                             Text(
                                                 text = dateString,

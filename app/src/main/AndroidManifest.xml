@@ -73,6 +73,15 @@
                 android:value="Notifies user of impending Cubacel ETECSA mobile data plan expiration." />
         </service>
 
+        <!-- Restore existing widgets after an in-place application update. -->
+        <receiver
+            android:name=".widget.WidgetPackageUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- HomeScreen 4x2 AppWidget Provider (Standard/Configurable) -->
         <receiver
             android:name=".widget.MegasWidgetProvider"

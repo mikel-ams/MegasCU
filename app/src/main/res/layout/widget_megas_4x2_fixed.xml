@@ -48,7 +48,7 @@
             android:layout_height="wrap_content">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:id="@+id/widget_balance_cup"
-                android:text="0.00 CUP"
+                android:text="—"
                 android:fontFamily="@font/space_mono_bold"
                 android:textColor="@color/widget_card_text_primary_fixed"
                 android:textSize="18sp"
@@ -149,7 +149,7 @@
             android:layout_weight="1">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:id="@+id/widget_data_value"
-                    android:text="0.00 GB"
+                    android:text="—"
                     android:fontFamily="@font/space_mono_bold"
                     android:textColor="@color/widget_card_text_primary_fixed"
                     android:textSize="14sp"
@@ -224,7 +224,7 @@
             android:layout_weight="1">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:id="@+id/widget_bonus_value"
-                    android:text="0.00 GB"
+                    android:text="—"
                     android:fontFamily="@font/space_mono_bold"
                     android:textColor="@color/widget_card_text_primary_fixed"
                     android:textSize="14sp"
@@ -308,7 +308,7 @@
             android:layout_weight="1">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:id="@+id/widget_calls_value"
-                    android:text="0 Min"
+                    android:text="—"
                     android:fontFamily="@font/space_mono_bold"
                     android:textColor="@color/widget_card_text_primary_fixed"
                     android:textSize="14sp"
@@ -383,7 +383,7 @@
             android:layout_weight="1">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:id="@+id/widget_sms_value"
-                    android:text="0 SMS"
+                    android:text="—"
                     android:fontFamily="@font/space_mono_bold"
                     android:textColor="@color/widget_card_text_primary_fixed"
                     android:textSize="14sp"

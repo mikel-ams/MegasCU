@@ -422,9 +422,10 @@ fun SecuritySettingsBottomSheet(
             }
 
             if (showVerifyPinForDisable) {
-                PinVerifyDialog(
+                AuthDialog(
                     correctPin = securityPin,
-                    onVerified = {
+                    biometricsEnabled = false,
+                    onAuthSuccess = {
                         showVerifyPinForDisable = false
                         showDisableWarning = true
                     },

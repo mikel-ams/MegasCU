@@ -491,17 +491,7 @@ fun ChangelogBottomSheet(
                 .navigationBarsPadding()
         ) {
             val scrollState = rememberScrollState()
-            val fadeDistance = with(LocalDensity.current) { 32.dp.toPx() }.coerceAtLeast(1f)
-            val topFade by remember(scrollState, fadeDistance) {
-                derivedStateOf { (scrollState.value / fadeDistance).coerceIn(0f, 1f) }
-            }
-            val bottomFade by remember(scrollState, fadeDistance) {
-                derivedStateOf {
-                    val max = scrollState.maxValue
-                    if (max == Int.MAX_VALUE) 0f
-                    else ((max - scrollState.value) / fadeDistance).coerceIn(0f, 1f)
-                }
-            }
+            val (topFade, bottomFade) = expressiveScrollEdges(scrollState, 32.dp)
 
             // Keep the header outside the scroll viewport.
             Row(
