@@ -271,7 +271,7 @@ private fun ExpirationCalendarSheet(
                     val showExpand = sheetState.currentValue == SheetValue.PartiallyExpanded &&
                         sheetState.targetValue != SheetValue.Expanded
                     Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = showExpand,
                             enter = fadeIn(tween(280)),
                             exit = fadeOut(tween(280))
