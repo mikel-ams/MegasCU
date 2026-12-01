@@ -3,6 +3,17 @@
 package com.ams.megascu.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
@@ -23,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -59,8 +71,8 @@ internal enum class GuidedTarget(val title: String, val explanation: String) {
     History("Tu historial de datos", "Revisa tu evolución y los registros anteriores."),
     Queries("Consultas rápidas", "Accede a tus consultas habituales sin escribir códigos."),
     Purchase("Compra de paquetes", "Encuentra los planes disponibles desde Comprar."),
-    Settings("Personaliza MegasCU", "Cambia el tema, las alertas y otras opciones en Ajustes."),
-    Guide("Consejos para aprovechar MegasCU", "Descubre consejos y aprende a aprovechar todas las funciones de MegasCU.")
+    Guide("Consejos para aprovechar MegasCU", "Descubre consejos y aprende a aprovechar todas las funciones de MegasCU."),
+    Settings("Personaliza MegasCU", "Cambia el tema, las alertas y otras opciones en Ajustes.")
 }
 
 internal fun guidedTargets(simple: Boolean): List<GuidedTarget> = if (simple) {
@@ -129,7 +141,7 @@ internal fun guidedCandidates(steps: List<GuidedTarget>, start: Int, direction: 
     else (start..steps.lastIndex).filter { it in steps.indices }
 
 @Composable
-internal fun GuidedTour(registry: GuidedAnchors, simple: Boolean, onDismiss: () -> Unit) {
+internal fun GuidedTour(registry: GuidedAnchors, simple: Boolean, disableBlurEffects: Boolean = false, onDismiss: () -> Unit) {
     val steps = remember(simple) { guidedTargets(simple) }
     var index by rememberSaveable(simple) { mutableIntStateOf(0) }
     var requested by rememberSaveable(simple) { mutableIntStateOf(index) }
@@ -168,39 +180,62 @@ internal fun GuidedTour(registry: GuidedAnchors, simple: Boolean, onDismiss: () 
         }
     }
     SpotlightFrame(anchor, coach = false) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().semantics { paneTitle = "Tutorial de MegasCU" }
-        ) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        val travel = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.roundToPx() }
+        AnimatedContent(
+            targetState = index,
+            transitionSpec = {
+                val direction = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(340)) + scaleIn(tween(340), initialScale = 0.96f) +
+                    slideInVertically(tween(340)) { travel * direction }) togetherWith
+                    (fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.96f) +
+                        slideOutVertically(tween(180)) { -travel * direction }) using SizeTransform(clip = false)
+            },
+            label = "guidedStepMotion"
+        ) { displayedIndex ->
+            val displayedTarget = steps.getOrNull(displayedIndex)
+            val active = displayedIndex == index
+            val blurRadius by transition.animateDp(transitionSpec = { tween(260) }, label = "guidedStepBlur") {
+                if (it == EnterExitState.Visible || disableBlurEffects || android.os.Build.VERSION.SDK_INT < 31) 0.dp else 8.dp
+            }
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().blur(blurRadius).then(
+                    if (active) Modifier.semantics { paneTitle = "Tutorial de MegasCU" }
+                    else Modifier.clearAndSetSemantics { }
+                )
             ) {
-                if (ready && target != null) {
-                    Text("Paso ${index + 1} de ${steps.size}", style = MaterialTheme.typography.labelMedium)
-                    Text(target.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    Text(target.explanation, style = MaterialTheme.typography.bodyMedium)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
-                    ExpressiveTextButton(onClick = { dismiss() }) { Text("Omitir") }
-                    if (index > 0) ExpressiveOutlinedButton(
-                        enabled = ready,
-                        onClick = {
-                            ready = false
-                            direction = -1
-                            requested = index - 1
-                        }
-                    ) { Text("Atrás") }
-                    if (ready) {
-                        val final = steps.drop(index + 1).none { registry.entries[it] != null }
-                        ExpressiveButton(onClick = {
-                            if (final) dismiss() else {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (displayedTarget != null) {
+                        Text("Paso ${displayedIndex + 1} de ${steps.size}", style = MaterialTheme.typography.labelMedium)
+                        Text(displayedTarget.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        Text(displayedTarget.explanation, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
+                        ExpressiveTextButton(onClick = { if (active) dismiss() }) { Text("Omitir") }
+                        if (displayedIndex > 0) ExpressiveOutlinedButton(
+                            enabled = active && ready,
+                            onClick = {
                                 ready = false
-                                direction = 1
-                                requested = index + 1
+                                direction = -1
+                                requested = index - 1
                             }
-                        }) { Text(if (final) "Finalizar" else "Siguiente") }
+                        ) { Text("Atrás") }
+                        val final = steps.drop(displayedIndex + 1).none { registry.entries[it] != null }
+                        if (ready || !active) {
+                            ExpressiveButton(onClick = {
+                                if (active && ready) {
+                                    if (final) dismiss() else {
+                                        ready = false
+                                        direction = 1
+                                        requested = index + 1
+                                    }
+                                }
+                            }) { Text(if (final) "Finalizar" else "Siguiente") }
+                        }
                     }
                 }
             }

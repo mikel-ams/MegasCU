@@ -30,7 +30,9 @@ class GuidedSpotlightTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun normalAndSimpleTargetsAreOrderedAndBackwardsNavigationStartsAtPreviousIndex() {
-        assertEquals(9, guidedTargets(simple = false).size)
+        val normal = guidedTargets(simple = false)
+        assertEquals(10, normal.size)
+        assertEquals(listOf(GuidedTarget.Guide, GuidedTarget.Settings), normal.takeLast(2))
         val simple = guidedTargets(simple = true)
         assertEquals(listOf(GuidedTarget.Refresh, GuidedTarget.Resources, GuidedTarget.Expiry, GuidedTarget.Calendar, GuidedTarget.Settings), simple)
         assertEquals(listOf(3, 2, 1, 0), guidedCandidates(simple, 3, -1))

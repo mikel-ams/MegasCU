@@ -7,6 +7,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 internal enum class HomeCardStyle(val description: String) {
@@ -28,6 +31,35 @@ internal val HomeOuterRadius = 28.dp
 internal val HomeHighlightedInset = 14.dp
 internal val HomeHeroRadius = (HomeOuterRadius - HomeHighlightedInset).coerceAtLeast(0.dp)
 
+internal data class HomeMetricColors(val surface: Color, val foreground: Color)
+
+private fun metricContrast(a: Color, b: Color): Float {
+    val first = a.luminance()
+    val second = b.luminance()
+    return (maxOf(first, second) + 0.05f) / (minOf(first, second) + 0.05f)
+}
+
+/** Violet Signature: theme-relative, with readable foregrounds for dynamic palettes. */
+@Composable
+internal fun homeMetricColors(
+    style: HomeCardStyle,
+    featured: Boolean,
+    container: Color,
+    foreground: Color,
+    fallbackTint: Color
+): HomeMetricColors {
+    val scheme = MaterialTheme.colorScheme
+    if (style == HomeCardStyle.Pure || (!featured && style != HomeCardStyle.Bento)) {
+        return HomeMetricColors(fallbackTint, foreground)
+    }
+    val dark = scheme.surface.luminance() < 0.5f
+    val surface = if (featured) scheme.primary else lerp(container, scheme.primary, if (dark) 0.32f else 0.35f)
+    val preferred = if (featured) scheme.onPrimary else foreground
+    val readable = if (metricContrast(surface, preferred) >= 4.5f) preferred else
+        listOf(Color.Black, Color.White).maxBy { metricContrast(surface, it) }
+    return HomeMetricColors(surface, readable)
+}
+
 internal fun Modifier.homeMetricSurface(style: HomeCardStyle, featured: Boolean, tint: androidx.compose.ui.graphics.Color): Modifier {
     val highlighted = when {
         featured -> style != HomeCardStyle.Pure
@@ -42,19 +74,21 @@ internal fun Modifier.homeMetricSurface(style: HomeCardStyle, featured: Boolean,
 @Composable
 internal fun HomeCardStylePreview(style: HomeCardStyle) {
     val colors = MaterialTheme.colorScheme
+    val hero = homeMetricColors(style, true, colors.primaryContainer, colors.onPrimaryContainer, colors.onPrimaryContainer.copy(alpha = 0.25f))
+    val cell = homeMetricColors(style, false, colors.primaryContainer, colors.onPrimaryContainer, colors.onPrimaryContainer.copy(alpha = 0.12f))
     Column(
         Modifier.widthIn(max = 104.dp).fillMaxWidth().background(colors.primaryContainer, RoundedCornerShape(12.dp)).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Box(Modifier.fillMaxWidth().height(12.dp).background(
-            if (style == HomeCardStyle.Pure) colors.onPrimaryContainer.copy(alpha = 0.25f) else colors.primary,
+            hero.surface,
             RoundedCornerShape(6.dp)
         ))
         repeat(2) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(2) {
                     Box(Modifier.weight(1f).height(6.dp).background(
-                        colors.onPrimaryContainer.copy(alpha = if (style == HomeCardStyle.Bento) 0.25f else 0.12f),
+                        cell.surface,
                         RoundedCornerShape(3.dp)
                     ))
                 }

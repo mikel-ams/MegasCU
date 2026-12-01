@@ -1330,7 +1330,7 @@ fun MegasMainApp(
 
             if (tourActive) {
                 guidedState.SaveableStateProvider("guided_home_tour") {
-                    GuidedTour(guidedAnchors, isSimpleMode, onDismiss = {
+                    GuidedTour(guidedAnchors, isSimpleMode, disableBlurEffects = disableBlurEffects, onDismiss = {
                         showUssdTutorial = false
                         guidedState.removeState("guided_home_tour")
                     })

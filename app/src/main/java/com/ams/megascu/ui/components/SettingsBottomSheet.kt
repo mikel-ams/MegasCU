@@ -639,9 +639,9 @@ fun SettingsBottomSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f),
@@ -653,24 +653,22 @@ fun SettingsBottomSheet(
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "Modo Simple",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        IconButton(onClick = { showModeInfo = true }) {
-                                            Icon(Icons.Rounded.Info, "Información sobre los modos Normal y Simple", tint = MaterialTheme.colorScheme.primary)
-                                        }
-                                    }
                                     Text(
-                                        text = "Vista minimalista enfocada únicamente en los datos y saldos principales",
+                                        text = "Modo Simple",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Vista centrada en tus datos y saldos principales.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                            }
+                            IconButton(onClick = { showModeInfo = true }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.Info, "Información sobre los modos Normal y Simple", tint = MaterialTheme.colorScheme.primary)
                             }
                             ExpressiveSwitch(
                                 checked = isSimpleMode,

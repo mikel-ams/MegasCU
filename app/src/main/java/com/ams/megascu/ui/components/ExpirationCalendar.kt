@@ -7,6 +7,7 @@ package com.ams.megascu.ui.components
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +30,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -209,18 +215,34 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
         selectionEpoch = next.toEpochDay()
     }
 
+    val scrollState = rememberScrollState()
+    val sheetColor = BottomSheetDefaults.ContainerColor
+    val topFade by animateFloatAsState(if (scrollState.canScrollBackward) 1f else 0f, tween(180), label = "calendarTopFade")
+    val bottomFade by animateFloatAsState(if (scrollState.canScrollForward) 1f else 0f, tween(180), label = "calendarBottomFade")
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetMaxWidth = if (tablet) 860.dp else 640.dp,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = sheetColor,
         dragHandle = { ExpressiveDragHandle() },
         contentWindowInsets = { WindowInsets.safeDrawing }
     ) {
         Column(
             Modifier.fillMaxWidth()
                 .heightIn(max = (config.screenHeightDp - 40).coerceAtLeast(240).dp)
-                .verticalScroll(rememberScrollState())
+                .drawWithContent {
+                    drawContent()
+                    val edge = 24.dp.toPx().coerceAtMost(size.height / 2f)
+                    if (edge > 0f && topFade > 0f) {
+                        drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = topFade), sheetColor.copy(alpha = 0f)), startY = 0f, endY = edge), size = Size(size.width, edge))
+                    }
+                    if (edge > 0f && bottomFade > 0f) {
+                        val start = size.height - edge
+                        drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = 0f), sheetColor.copy(alpha = bottomFade)), startY = start, endY = size.height), topLeft = Offset(0f, start), size = Size(size.width, edge))
+                    }
+                }
+                .verticalScroll(scrollState)
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -229,9 +251,15 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
                     Text("Vencimientos", Modifier.semantics { heading() }, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("Tus servicios, bajo control", style = MaterialTheme.typography.bodyMedium)
                 }
-                ExpressiveFilledTonalIconButton(
-                    onClick = { scope.launch { sheetState.hide(); onDismiss() } }
-                ) { Icon(Icons.Rounded.Close, "Cerrar calendario") }
+                AnimatedVisibility(
+                    visible = allowPartial && sheetState.currentValue == SheetValue.PartiallyExpanded && sheetState.targetValue != SheetValue.Expanded,
+                    enter = fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.8f) + expandHorizontally(tween(220)),
+                    exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.8f) + shrinkHorizontally(tween(180))
+                ) {
+                    ExpressiveFilledTonalIconButton(
+                        onClick = { scope.launch { sheetState.expand() } }
+                    ) { Icon(Icons.Rounded.ExpandLess, "Expandir calendario") }
+                }
             }
             CalendarHero(today, nextDate, confirmed.filter { it.date == nextDate }, events.isNotEmpty())
 
@@ -241,11 +269,6 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (sheetState.currentValue == SheetValue.PartiallyExpanded) {
-                        ExpressiveFilledTonalIconButton(
-                            onClick = { scope.launch { sheetState.expand() } }
-                        ) { Icon(Icons.Rounded.ExpandLess, "Expandir calendario") }
-                    }
                     Text(
                         month.format(calendarMonthFormat).replaceFirstChar { it.titlecase(calendarLocale) },
                         Modifier.weight(1f).semantics { heading() },
@@ -360,6 +383,21 @@ private fun ExpirationCalendarSheet(plan: PlanStatusEntity?, onDismiss: () -> Un
     }
 }
 
+private val CalendarCookieSixShape = GenericShape { size, _ ->
+    val radius = minOf(size.width, size.height) / 2f
+    val centerX = size.width / 2f
+    val centerY = size.height / 2f
+    // Six smooth, equally spaced lobes; fixed phase avoids asymmetry.
+    repeat(144) { index ->
+        val angle = index * 2.0 * Math.PI / 144.0 - Math.PI / 2.0
+        val r = radius * (0.91 + 0.09 * kotlin.math.cos(6.0 * (angle + Math.PI / 2.0)))
+        val x = centerX + (r * kotlin.math.cos(angle)).toFloat()
+        val y = centerY + (r * kotlin.math.sin(angle)).toFloat()
+        if (index == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
 @Composable
 private fun CalendarHero(today: LocalDate, date: LocalDate?, nextEvents: List<CalendarEvent>, hasEvents: Boolean) {
     val colors = MaterialTheme.colorScheme
@@ -402,7 +440,7 @@ private fun CalendarHero(today: LocalDate, date: LocalDate?, nextEvents: List<Ca
                 }
             }
             Surface(
-                shape = Cookie9LadosShape(),
+                shape = CalendarCookieSixShape,
                 color = LocalContentColor.current.copy(alpha = 0.12f)
             ) {
                 Icon(Icons.Rounded.Event, null, Modifier.padding(12.dp).size(24.dp), tint = LocalContentColor.current)

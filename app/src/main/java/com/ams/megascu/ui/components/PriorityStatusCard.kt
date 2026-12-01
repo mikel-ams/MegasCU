@@ -238,9 +238,12 @@ private fun getDaysBadgeColors(
     days: Int,
     isDark: Boolean,
     defaultBg: Color,
-    defaultText: Color
+    defaultText: Color,
+    solidStatus: Boolean = false
 ): Pair<Color, Color> {
     return when {
+        days <= 0 && solidStatus -> (if (isDark) Color(0xFF4D1212) else Color(0xFFFEE2E2)) to (if (isDark) Color(0xFFFF8A80) else Color(0xFFB91C1C))
+        days in 1..3 && solidStatus -> (if (isDark) Color(0xFF45320B) else Color(0xFFFEF3C7)) to (if (isDark) Color(0xFFFFD54F) else Color(0xFF92400E))
         days <= 0 -> {
             (if (isDark) Color(0x33FF8A80) else Color(0x22B91C1C)) to (if (isDark) Color(0xFFFF8A80) else Color(0xFFB91C1C))
         }
@@ -451,8 +454,12 @@ fun PriorityStatusCard(
         } else {
             contentColor.copy(alpha = 0.85f)
         }
-        val featuredTint = contentColor.copy(alpha = 0.16f)
-        val cellTint = contentColor.copy(alpha = 0.08f)
+        val heroColors = homeMetricColors(homeStyle, true, containerColor, contentColor, contentColor.copy(alpha = 0.16f))
+        val cellColors = homeMetricColors(homeStyle, false, containerColor, contentColor, contentColor.copy(alpha = 0.08f))
+        val featuredTint = heroColors.surface
+        val cellTint = cellColors.surface
+        val heroLabelColor = if (homeStyle == HomeCardStyle.Pure) secondaryContentColor else heroColors.foreground
+        val cellLabelColor = if (homeStyle == HomeCardStyle.Bento) cellColors.foreground else secondaryContentColor
         val badgeBgColor = contentColor.copy(alpha = 0.15f)
 
         val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
@@ -554,7 +561,7 @@ fun PriorityStatusCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 ),
-                                color = secondaryContentColor
+                                color = heroLabelColor
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -566,17 +573,18 @@ fun PriorityStatusCard(
                                         fontSize = if (homeStyle == HomeCardStyle.Focus) 20.sp else 22.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = contentColor,
+                                    color = heroColors.foreground,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
 
                                 if ((planStatus?.dataDays ?: 0) > 0) {
                                     Spacer(modifier = Modifier.width(if (isNarrowOrLargeFont) 4.dp else 6.dp))
+                                    val metricDaysColors = if (homeStyle != HomeCardStyle.Pure) getDaysBadgeColors(dataDays, isDark, heroColors.foreground.copy(alpha = 0.15f), heroColors.foreground, solidStatus = true) else daysBadgeBg to daysBadgeText
                                     ExpressiveDaysChip(
                                         days = planStatus?.dataDays ?: 0,
                                         modifier = Modifier.guidedAnchor(GuidedTarget.Expiry, 6),
-                                        containerColor = daysBadgeBg,
-                                        contentColor = daysBadgeText,
+                                        containerColor = metricDaysColors.first,
+                                        contentColor = metricDaysColors.second,
                                         reveal = revealPrimaryValues
                                     )
                                 }
@@ -605,7 +613,7 @@ fun PriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = secondaryContentColor,
+                                    color = cellLabelColor,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -615,7 +623,7 @@ fun PriorityStatusCard(
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = contentColor
+                                    color = cellColors.foreground
                                 )
                             }
 
@@ -634,7 +642,7 @@ fun PriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = secondaryContentColor,
+                                    color = cellLabelColor,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -649,16 +657,17 @@ fun PriorityStatusCard(
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         ),
-                                        color = contentColor,
+                                        color = cellColors.foreground,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
 
                                     if ((planStatus?.dataDays ?: 0) > 0 && bonusMb > 0) {
                                         Spacer(modifier = Modifier.width(4.dp))
+                                        val metricDaysColors = if (homeStyle == HomeCardStyle.Bento) getDaysBadgeColors(dataDays, isDark, cellColors.foreground.copy(alpha = 0.15f), cellColors.foreground, solidStatus = true) else daysBadgeBg to daysBadgeText
                                         ExpressiveDaysChip(
                                             days = planStatus?.dataDays ?: 0,
-                                            containerColor = daysBadgeBg,
-                                            contentColor = daysBadgeText,
+                                            containerColor = metricDaysColors.first,
+                                            contentColor = metricDaysColors.second,
                                             reveal = revealPrimaryValues
                                         )
                                     }
@@ -679,7 +688,7 @@ fun PriorityStatusCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 ),
-                                color = secondaryContentColor
+                                color = heroLabelColor
                             )
                             AnimatedAnnotatedText(
                                 targetText = balanceText,
@@ -687,7 +696,7 @@ fun PriorityStatusCard(
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
-                                color = contentColor
+                                color = heroColors.foreground
                             )
                         }
                         
@@ -713,7 +722,7 @@ fun PriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = if (isNarrowOrLargeFont) 11.5.sp else 13.sp
                                     ),
-                                    color = secondaryContentColor,
+                                    color = cellLabelColor,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -727,17 +736,18 @@ fun PriorityStatusCard(
                                             fontSize = if (isNarrowOrLargeFont) 15.sp else 17.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         ),
-                                        color = contentColor,
+                                        color = cellColors.foreground,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
 
                                     if ((planStatus?.dataDays ?: 0) > 0) {
                                         Spacer(modifier = Modifier.width(if (isNarrowOrLargeFont) 3.dp else 4.dp))
+                                        val metricDaysColors = if (homeStyle == HomeCardStyle.Bento) getDaysBadgeColors(dataDays, isDark, cellColors.foreground.copy(alpha = 0.15f), cellColors.foreground, solidStatus = true) else daysBadgeBg to daysBadgeText
                                         ExpressiveDaysChip(
                                             days = planStatus?.dataDays ?: 0,
                                             modifier = Modifier.guidedAnchor(GuidedTarget.Expiry, 6),
-                                            containerColor = daysBadgeBg,
-                                            contentColor = daysBadgeText,
+                                            containerColor = metricDaysColors.first,
+                                            contentColor = metricDaysColors.second,
                                             reveal = revealPrimaryValues
                                         )
                                     }
@@ -759,7 +769,7 @@ fun PriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = if (isNarrowOrLargeFont) 11.5.sp else 13.sp
                                     ),
-                                    color = secondaryContentColor,
+                                    color = cellLabelColor,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -774,16 +784,17 @@ fun PriorityStatusCard(
                                             fontSize = if (isNarrowOrLargeFont) 15.sp else 17.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         ),
-                                        color = contentColor,
+                                        color = cellColors.foreground,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
 
                                     if ((planStatus?.dataDays ?: 0) > 0 && bonusMb > 0) {
                                         Spacer(modifier = Modifier.width(if (isNarrowOrLargeFont) 3.dp else 4.dp))
+                                        val metricDaysColors = if (homeStyle == HomeCardStyle.Bento) getDaysBadgeColors(dataDays, isDark, cellColors.foreground.copy(alpha = 0.15f), cellColors.foreground, solidStatus = true) else daysBadgeBg to daysBadgeText
                                         ExpressiveDaysChip(
                                             days = planStatus?.dataDays ?: 0,
-                                            containerColor = daysBadgeBg,
-                                            contentColor = daysBadgeText,
+                                            containerColor = metricDaysColors.first,
+                                            contentColor = metricDaysColors.second,
                                             reveal = revealPrimaryValues
                                         )
                                     }
@@ -814,7 +825,7 @@ fun PriorityStatusCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 ),
-                                color = secondaryContentColor,
+                                color = cellLabelColor,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -834,13 +845,13 @@ fun PriorityStatusCard(
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = contentColor,
+                                    color = cellColors.foreground,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
 
                                 val minDays = planStatus?.minutesDays ?: 0
                                 if (minDays > 0) {
-                                    val (minBadgeBg, minBadgeText) = getDaysBadgeColors(minDays, isDark, badgeBgColor, contentColor)
+                                    val (minBadgeBg, minBadgeText) = getDaysBadgeColors(minDays, isDark, cellColors.foreground.copy(alpha = 0.15f), cellColors.foreground, solidStatus = homeStyle == HomeCardStyle.Bento)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     ExpressiveDaysChip(
                                         days = minDays,
@@ -867,7 +878,7 @@ fun PriorityStatusCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 ),
-                                color = secondaryContentColor,
+                                color = cellLabelColor,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -887,13 +898,13 @@ fun PriorityStatusCard(
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = contentColor,
+                                    color = cellColors.foreground,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
 
                                 val smsDays = planStatus?.smsDays ?: 0
                                 if (smsDays > 0) {
-                                    val (smsBadgeBg, smsBadgeText) = getDaysBadgeColors(smsDays, isDark, badgeBgColor, contentColor)
+                                    val (smsBadgeBg, smsBadgeText) = getDaysBadgeColors(smsDays, isDark, cellColors.foreground.copy(alpha = 0.15f), cellColors.foreground, solidStatus = homeStyle == HomeCardStyle.Bento)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     ExpressiveDaysChip(
                                         days = smsDays,
@@ -1066,8 +1077,11 @@ fun SimplePriorityStatusCard(
         mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
     }
 
+    var homeStyle by remember(prefs) { mutableStateOf(HomeCardStyle.read(prefs)) }
+
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key == HomeCardStyle.Preference || key == null) homeStyle = HomeCardStyle.read(p)
             if (key == "pref_primary_card_first_field") {
                 primaryCardFirstField = p.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO"
             }
@@ -1091,6 +1105,10 @@ fun SimplePriorityStatusCard(
     val secondaryContentColor = contentColor.copy(alpha = 0.9f)
     val badgeBgColor = contentColor.copy(alpha = 0.18f)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val simpleTint = contentColor.copy(alpha = 0.08f)
+    val saldoColors = homeMetricColors(homeStyle, primaryCardFirstField != "DATOS", containerColor, contentColor, simpleTint)
+    val datosColors = homeMetricColors(homeStyle, primaryCardFirstField == "DATOS", containerColor, contentColor, simpleTint)
+    val secondaryColors = homeMetricColors(homeStyle, false, containerColor, contentColor, simpleTint)
 
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
@@ -1210,7 +1228,7 @@ fun SimplePriorityStatusCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    color = contentColor.copy(alpha = 0.08f)
+                    color = saldoColors.surface
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp)
@@ -1219,7 +1237,7 @@ fun SimplePriorityStatusCard(
                             Icon(
                                 imageVector = Icons.Rounded.AttachMoney,
                                 contentDescription = "Saldo",
-                                tint = secondaryContentColor,
+                                tint = if (homeStyle == HomeCardStyle.Bento || (homeStyle == HomeCardStyle.Focus && primaryCardFirstField != "DATOS")) saldoColors.foreground else secondaryContentColor,
                                 modifier = Modifier.size(18.dp).clip(RoundedCornerShape(2.5.dp))
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1229,7 +1247,7 @@ fun SimplePriorityStatusCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 ),
-                                color = secondaryContentColor
+                                color = if (homeStyle == HomeCardStyle.Bento || (homeStyle == HomeCardStyle.Focus && primaryCardFirstField != "DATOS")) saldoColors.foreground else secondaryContentColor
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1242,7 +1260,7 @@ fun SimplePriorityStatusCard(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 24.sp
                             ),
-                            color = contentColor
+                            color = saldoColors.foreground
                         )
                     }
                 }
@@ -1255,7 +1273,7 @@ fun SimplePriorityStatusCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    color = contentColor.copy(alpha = 0.08f)
+                    color = datosColors.surface
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp)
@@ -1269,7 +1287,7 @@ fun SimplePriorityStatusCard(
                                 Icon(
                                     imageVector = Icons.Rounded.SwapVert,
                                     contentDescription = "Datos",
-                                    tint = secondaryContentColor,
+                                    tint = if (homeStyle == HomeCardStyle.Bento || (homeStyle == HomeCardStyle.Focus && primaryCardFirstField == "DATOS")) datosColors.foreground else secondaryContentColor,
                                     modifier = Modifier.size(18.dp).clip(RoundedCornerShape(2.5.dp))
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1279,17 +1297,18 @@ fun SimplePriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     ),
-                                    color = secondaryContentColor
+                                    color = if (homeStyle == HomeCardStyle.Bento || (homeStyle == HomeCardStyle.Focus && primaryCardFirstField == "DATOS")) datosColors.foreground else secondaryContentColor
                                 )
                             }
 
                             val dataDays = planStatus?.dataDays ?: 0
                             if (dataDays > 0) {
+                                val metricDaysColors = if (homeStyle == HomeCardStyle.Bento || (homeStyle == HomeCardStyle.Focus && primaryCardFirstField == "DATOS")) getDaysBadgeColors(dataDays, isDark, datosColors.foreground.copy(alpha = 0.18f), datosColors.foreground, solidStatus = true) else daysBadgeBg to daysBadgeText
                                 ExpressiveDaysChip(
                                     days = dataDays,
                                     modifier = Modifier.guidedAnchor(GuidedTarget.Expiry, 6),
-                                    containerColor = daysBadgeBg,
-                                    contentColor = daysBadgeText,
+                                    containerColor = metricDaysColors.first,
+                                    contentColor = metricDaysColors.second,
                                     reveal = revealPrimaryValues
                                 )
                             }
@@ -1311,7 +1330,7 @@ fun SimplePriorityStatusCard(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 24.sp
                             ),
-                            color = contentColor
+                            color = datosColors.foreground
                         )
                     }
                 }
@@ -1333,7 +1352,7 @@ fun SimplePriorityStatusCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    color = contentColor.copy(alpha = 0.08f)
+                    color = secondaryColors.surface
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp)
@@ -1342,7 +1361,7 @@ fun SimplePriorityStatusCard(
                             Icon(
                                 imageVector = Icons.Rounded.CardGiftcard,
                                 contentDescription = "Bono",
-                                tint = secondaryContentColor,
+                                tint = if (homeStyle == HomeCardStyle.Bento) secondaryColors.foreground else secondaryContentColor,
                                 modifier = Modifier.size(18.dp).clip(RoundedCornerShape(2.5.dp))
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1352,7 +1371,7 @@ fun SimplePriorityStatusCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 ),
-                                color = secondaryContentColor
+                                color = if (homeStyle == HomeCardStyle.Bento) secondaryColors.foreground else secondaryContentColor
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1367,7 +1386,7 @@ fun SimplePriorityStatusCard(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 22.sp
                             ),
-                            color = contentColor,
+                            color = secondaryColors.foreground,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -1386,7 +1405,7 @@ fun SimplePriorityStatusCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    color = contentColor.copy(alpha = 0.08f)
+                    color = secondaryColors.surface
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp)
@@ -1400,7 +1419,7 @@ fun SimplePriorityStatusCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Call,
                                     contentDescription = "Voz",
-                                    tint = secondaryContentColor,
+                                    tint = if (homeStyle == HomeCardStyle.Bento) secondaryColors.foreground else secondaryContentColor,
                                     modifier = Modifier.size(16.dp).clip(RoundedCornerShape(2.5.dp))
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -1410,12 +1429,12 @@ fun SimplePriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = secondaryContentColor
+                                    color = if (homeStyle == HomeCardStyle.Bento) secondaryColors.foreground else secondaryContentColor
                                 )
                             }
                             val minutesDays = planStatus?.minutesDays ?: 0
                             if (minutesDays > 0) {
-                                val (minBadgeBg, minBadgeText) = getDaysBadgeColors(minutesDays, isDark, badgeBgColor, contentColor)
+                                val (minBadgeBg, minBadgeText) = getDaysBadgeColors(minutesDays, isDark, secondaryColors.foreground.copy(alpha = 0.18f), secondaryColors.foreground, solidStatus = homeStyle == HomeCardStyle.Bento)
                                 ExpressiveDaysChip(
                                     days = minutesDays,
                                     containerColor = minBadgeBg,
@@ -1432,7 +1451,7 @@ fun SimplePriorityStatusCard(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp
                             ),
-                            color = contentColor,
+                            color = secondaryColors.foreground,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -1445,7 +1464,7 @@ fun SimplePriorityStatusCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    color = contentColor.copy(alpha = 0.08f)
+                    color = secondaryColors.surface
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp)
@@ -1459,7 +1478,7 @@ fun SimplePriorityStatusCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Sms,
                                     contentDescription = "SMS",
-                                    tint = secondaryContentColor,
+                                    tint = if (homeStyle == HomeCardStyle.Bento) secondaryColors.foreground else secondaryContentColor,
                                     modifier = Modifier.size(16.dp).clip(RoundedCornerShape(2.5.dp))
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -1469,12 +1488,12 @@ fun SimplePriorityStatusCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = secondaryContentColor
+                                    color = if (homeStyle == HomeCardStyle.Bento) secondaryColors.foreground else secondaryContentColor
                                 )
                             }
                             val smsDays = planStatus?.smsDays ?: 0
                             if (smsDays > 0) {
-                                val (smsBadgeBg, smsBadgeText) = getDaysBadgeColors(smsDays, isDark, badgeBgColor, contentColor)
+                                val (smsBadgeBg, smsBadgeText) = getDaysBadgeColors(smsDays, isDark, secondaryColors.foreground.copy(alpha = 0.18f), secondaryColors.foreground, solidStatus = homeStyle == HomeCardStyle.Bento)
                                 ExpressiveDaysChip(
                                     days = smsDays,
                                     containerColor = smsBadgeBg,
@@ -1491,7 +1510,7 @@ fun SimplePriorityStatusCard(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp
                             ),
-                            color = contentColor,
+                            color = secondaryColors.foreground,
                             maxLines = 1,
                             softWrap = false
                         )
