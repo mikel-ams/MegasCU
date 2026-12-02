@@ -22,7 +22,7 @@ internal fun ExpressiveSheetHeader(
     onBack: (() -> Unit)? = null
 ) {
     Row(
-        modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

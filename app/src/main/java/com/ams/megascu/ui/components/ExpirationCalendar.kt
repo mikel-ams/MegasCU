@@ -235,7 +235,6 @@ private fun ExpirationCalendarSheet(
 
     val scrollState = rememberScrollState()
     val sheetColor = BottomSheetDefaults.ContainerColor
-    val (topFade, bottomFade) = expressiveScrollEdges(scrollState, 28.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -303,17 +302,7 @@ private fun ExpirationCalendarSheet(
                 }
             Column(
                 Modifier.fillMaxWidth().weight(1f, fill = false)
-                    .drawWithContent {
-                        drawContent()
-                        val edge = 24.dp.toPx().coerceAtMost(size.height / 2f)
-                        if (edge > 0f && topFade > 0f) {
-                            drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = topFade), sheetColor.copy(alpha = 0f)), startY = 0f, endY = edge), size = Size(size.width, edge))
-                        }
-                        if (edge > 0f && bottomFade > 0f) {
-                            val start = size.height - edge
-                            drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = 0f), sheetColor.copy(alpha = bottomFade)), startY = start, endY = size.height), topLeft = Offset(0f, start), size = Size(size.width, edge))
-                        }
-                    }
+                    .r15AlphaEdges(scrollState)
                     .verticalScroll(scrollState)
                     .padding(bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)

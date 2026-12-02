@@ -458,11 +458,21 @@ fun SettingsBottomSheet(
 
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var recentSearches by remember { mutableStateOf(R15SearchHistory.read(prefs)) }
+    fun rememberSearch(value: String) {
+        recentSearches = R15SearchHistory.add(recentSearches, value)
+        R15SearchHistory.write(prefs, recentSearches)
+    }
+    fun deleteRecent(value: String? = null) {
+        recentSearches = if (value == null) emptyList() else recentSearches.filterNot { it == value }
+        R15SearchHistory.write(prefs, recentSearches)
+    }
     var requestedRow by rememberSaveable { mutableStateOf<String?>(null) }
     var highlightedRow by remember { mutableStateOf<String?>(null) }
     val category = SettingsCategory.entries.firstOrNull { it.name == categoryName }
     val focusManager = LocalFocusManager.current
-    val searching = category == null && query.isNotBlank()
+    val searching = category == null && (searchActive || query.isNotBlank())
     var homeStyle by remember { mutableStateOf(HomeCardStyle.read(prefs)) }
 
     fun openCategory(destination: SettingsCategory, row: String? = null) {
@@ -482,7 +492,9 @@ fun SettingsBottomSheet(
             requestedRow = null
             highlightedRow = null
         } else {
+            focusManager.clearFocus()
             query = ""
+            searchActive = false
         }
     }
 
@@ -530,7 +542,7 @@ fun SettingsBottomSheet(
                     title = headerCategory?.label ?: "Configuración",
                     icon = Icons.Rounded.Settings,
                     modifier = Modifier.padding(horizontal = 20.dp).settingsPageInput(page == categoryName),
-                    onBack = if (headerCategory != null || query.isNotBlank()) ::navigateBack else null
+                    onBack = if (headerCategory != null || searching) ::navigateBack else null
                 )
             }
 
@@ -539,9 +551,6 @@ fun SettingsBottomSheet(
             val categoryScroll = SettingsCategory.entries.map { destination ->
                 androidx.compose.runtime.key(destination) { rememberScrollState() }
             }
-            val visibleScroll = category?.let { categoryScroll[it.ordinal] }
-                ?: if (searching) searchScroll else rootScroll
-            val (fadeAlpha, bottomFade) = expressiveScrollEdges(visibleScroll, 24.dp)
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 navigationTransition.AnimatedContent(
@@ -554,7 +563,7 @@ fun SettingsBottomSheet(
                     contentAlignment = Alignment.TopStart
                 ) { page ->
                     val category = SettingsCategory.entries.firstOrNull { it.name == page }
-                    val searching = category == null && query.isNotBlank()
+                    val searching = category == null && (searchActive || query.isNotBlank())
                     val activePage = page == categoryName
                     val settled = activePage && navigationTransition.currentState == page && !navigationTransition.isRunning
                     val scrollState = category?.let { categoryScroll[it.ordinal] }
@@ -572,9 +581,10 @@ fun SettingsBottomSheet(
                     Column(
                         modifier = Modifier.fillMaxSize()
                             .settingsPageInput(activePage)
+                            .r15AlphaEdges(scrollState)
                             .verticalScroll(scrollState)
                             .padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (category == SettingsCategory.Appearance) 14.dp else 10.dp)
                     ) {
                     Spacer(modifier = Modifier.height(2.dp))
                     
@@ -583,6 +593,7 @@ fun SettingsBottomSheet(
                         val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
                         val searchInteraction = remember { MutableInteractionSource() }
                         val searchFocused by searchInteraction.collectIsFocusedAsState()
+                        LaunchedEffect(searchFocused, activePage) { if (searchFocused && activePage) searchActive = true }
                         val searchTone by androidx.compose.animation.animateColorAsState(
                             if (searchFocused) androidx.compose.ui.graphics.lerp(searchColors.r133Raised, searchColors.primaryContainer, 0.18f)
                             else searchColors.r133Raised,
@@ -595,12 +606,14 @@ fun SettingsBottomSheet(
                             contentColor = searchColors.onSurface
                         ) {
                             Row(Modifier.padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { searchFocus.requestFocus() }) {
+                                IconButton(onClick = { searchActive = true; searchFocus.requestFocus() }) {
                                     Icon(Icons.Rounded.Search, "Buscar ajustes", tint = searchColors.primary, modifier = Modifier.size(24.dp))
                                 }
                                 BasicTextField(
                                     value = query,
-                                    onValueChange = { query = it },
+                                    onValueChange = { query = it; searchActive = true },
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { rememberSearch(query); focusManager.clearFocus() }),
                                     modifier = Modifier.weight(1f).focusRequester(searchFocus)
                                         .semantics { contentDescription = "Buscar ajustes" },
                                     interactionSource = searchInteraction,
@@ -822,7 +835,15 @@ fun SettingsBottomSheet(
                             Text("MegasCU · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         }
                     }
-                    if (searching) {
+                    AnimatedVisibility(visible = searching && query.isBlank(), enter = fadeIn(tween(250)), exit = fadeOut(tween(150))) {
+                        R15SettingsSuggestions(
+                            recent = recentSearches,
+                            onChoose = { query = it; searchActive = true; rememberSearch(it) },
+                            onRemove = { deleteRecent(it) },
+                            onClear = { deleteRecent() }
+                        )
+                    }
+                    if (searching && query.isNotBlank()) {
                         val matches = SettingsSearchEntries.filter { entry ->
                             (entry.title != "Permiso de Notificaciones Desactivado" || !hasNotificationPermission) &&
                                 entry.matches(query)
@@ -830,7 +851,7 @@ fun SettingsBottomSheet(
                         if (matches.isEmpty()) Text("No se encontraron ajustes.")
                         matches.forEach { entry ->
                             Surface(
-                                onClick = { openCategory(entry.category, entry.title) },
+                                onClick = { rememberSearch(query); openCategory(entry.category, entry.title) },
                                 shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -1722,8 +1743,8 @@ fun SettingsBottomSheet(
                 val appearanceFont: @Composable () -> Unit = {
                 // Fuente personalizada
                 Card(
-                    modifier = Modifier.fillMaxWidth().searchAnchor("Fuente personalizada", RoundedCornerShape(4.dp)),
-                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.fillMaxWidth().searchAnchor("Fuente personalizada", RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                 ) {
                     Row(
@@ -1821,10 +1842,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                Text("Pantalla principal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                appearanceHome()
-                Text("Accesibilidad y experiencia", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                appearanceSimple()
+                Text("Pantalla principal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 17.dp, bottom = 11.dp))
+                Column(Modifier.fillMaxWidth()) { appearanceHome() }
+                Text("Interfaz y experiencia", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 17.dp, bottom = 11.dp))
                 appearanceFont()
                 // Desactivar Efectos Blur
                 Card(
@@ -1874,8 +1894,8 @@ fun SettingsBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            
+            Text("Accesibilidad", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            appearanceSimple()
 
                     }
                     if (category == SettingsCategory.Permissions) {
@@ -3481,31 +3501,6 @@ fun SettingsBottomSheet(
         }
                 }
 
-        // Top fade overlay
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(16.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            settingsPageColor.copy(alpha = fadeAlpha),
-                            settingsPageColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .align(Alignment.TopCenter)
-        )
-
-        // Bottom fade overlay only when more content remains.
-        Box(
-            modifier = Modifier.fillMaxWidth().height(20.dp)
-                .background(Brush.verticalGradient(listOf(
-                    settingsPageColor.copy(alpha = 0f),
-                    settingsPageColor.copy(alpha = bottomFade)
-                )))
-                .align(Alignment.BottomCenter)
-        )
     }
 }
 }
@@ -3656,15 +3651,17 @@ private fun SettingsHomeStyleOption(
             .expressivePressEffect(interactionSource = interaction),
         interactionSource = interaction,
         shape = rememberExpressiveMorphShape(defaultRadius = 14.dp, pressedRadius = 8.dp, interactionSource = interaction),
-        color = if (isSelected) colors.primaryContainer else colors.r133Card,
-        contentColor = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
-        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, colors.primary) else null
+        color = colors.r133Card,
+        contentColor = colors.onSurface
     ) {
         Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             HomeCardStylePreview(style)
-            Text(style.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                RadioButton(selected = isSelected, onClick = null, modifier = Modifier.size(18.dp))
+                Text(style.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center)
+            }
         }
     }
 }

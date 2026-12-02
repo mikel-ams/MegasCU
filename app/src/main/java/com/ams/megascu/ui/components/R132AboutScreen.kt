@@ -53,7 +53,7 @@ private fun openR132Link(context: Context, url: String) {
 /** Opaque full-size destination, no scrim, dimming, drag handle or sheet progress. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit = {}, onProgress: (Float) -> Unit = {}) {
+internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit = {}, onProgress: (Float) -> Unit = {}, active: Boolean = true) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val repo = "https://github.com/${GitHubUpdateChecker.DEFAULT_REPO}"
@@ -69,12 +69,12 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     LaunchedEffect(pressed) { if (pressed && !superSaiyan) { delay(3000); superSaiyan = true } }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
     if (showLicenses) {
-        OpenSourceLicensesScreen(onBack = { showLicenses = false })
+        OpenSourceLicensesScreen(onBack = { showLicenses = false }, active = active)
         return
     }
-    BackHandler(enabled = !showDonations, onBack = onDismiss)
+    BackHandler(enabled = active && !showDonations, onBack = onDismiss)
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
-    Scaffold(modifier = Modifier.fillMaxSize().zIndex(10f), containerColor = colors.r133Page,
+    Scaffold(modifier = Modifier.fillMaxSize().zIndex(10f).r15DestinationInput(active), containerColor = colors.r133Page,
         contentColor = pageForeground,
         topBar = { TopAppBar(title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.r133Page,
@@ -82,7 +82,8 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 navigationIconContentColor = pageForeground),
             navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") } }) }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            val aboutScroll = rememberScrollState()
+            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(aboutScroll).verticalScroll(aboutScroll).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 R132AboutCard(highlighted = true) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -146,7 +147,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
             }
         }
     }
-    if (showDonations) R132DonationSheet(repo = repo, onDismiss = { showDonations = false })
+    if (active && showDonations) R132DonationSheet(repo = repo, onDismiss = { showDonations = false })
 }
 
 @Composable
@@ -204,7 +205,8 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
-        Column(Modifier.fillMaxWidth().widthIn(max = 680.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val donationScroll = rememberScrollState()
+        Column(Modifier.fillMaxWidth().widthIn(max = 680.dp).r15AlphaEdges(donationScroll).verticalScroll(donationScroll).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(72.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = colors.onPrimary, modifier = Modifier.size(34.dp)) } }
@@ -277,7 +279,7 @@ private val openSourceLicenses = listOf(
 /** R14: connected tonal license catalog and full, selectable legal text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OpenSourceLicensesScreen(onBack: () -> Unit) {
+private fun OpenSourceLicensesScreen(onBack: () -> Unit, active: Boolean = true) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
@@ -285,8 +287,9 @@ private fun OpenSourceLicensesScreen(onBack: () -> Unit) {
     val entry = openSourceLicenses.find { it.name == selectedName }
     val back = { if (entry == null) onBack() else selectedName = null }
     val listScroll = rememberScrollState()
-    BackHandler(onBack = back)
+    BackHandler(enabled = active, onBack = back)
     Scaffold(
+        modifier = Modifier.fillMaxSize().r15DestinationInput(active),
         containerColor = colors.r133Page,
         contentColor = pageForeground,
         topBar = {
@@ -309,6 +312,7 @@ private fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                 val detailScroll = rememberScrollState()
                 Column(
                     Modifier.widthIn(max = 680.dp).fillMaxWidth()
+                        .r15AlphaEdges(if (entry == null) listScroll else detailScroll)
                         .verticalScroll(if (entry == null) listScroll else detailScroll).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

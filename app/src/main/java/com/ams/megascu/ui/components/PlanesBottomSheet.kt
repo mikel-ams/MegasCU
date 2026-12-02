@@ -268,22 +268,13 @@ fun PlanesBottomSheet(
             val listState = rememberLazyListState()
             var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(categories.firstOrNull { category -> category.plans.any { it.ussdCode == initialPurchaseCode } }?.title ?: categories.first().title) }
             val density = LocalDensity.current
-            val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 32.dp)
+            val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 28.dp)
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .progressiveBlur(
-                        blurRadius = if (disableBlur) 0f else (16f * topScrollProgress),
-                        height = with(LocalDensity.current) { (20.dp.toPx() * topScrollProgress) },
-                        direction = BlurDirection.TOP
-                    )
-                    .progressiveBlur(
-                        blurRadius = if (disableBlur) 0f else 20f * bottomScrollProgress,
-                        height = with(LocalDensity.current) { 24.dp.toPx() * bottomScrollProgress },
-                        direction = BlurDirection.BOTTOM
-                    )
+                    .r15AlphaEdges(topScrollProgress, bottomScrollProgress)
             ) {
                 LazyColumn(
                     state = listState,
@@ -377,37 +368,6 @@ fun PlanesBottomSheet(
                     }
                 }
 
-                // Top fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = topScrollProgress),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        .align(Alignment.TopCenter)
-                )
-
-                // Bottom fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0f),
-                                    MaterialTheme.colorScheme.surface.copy(alpha = bottomScrollProgress)
-                                )
-                            )
-                        )
-                        .align(Alignment.BottomCenter)
-                )
             }
         }
     }

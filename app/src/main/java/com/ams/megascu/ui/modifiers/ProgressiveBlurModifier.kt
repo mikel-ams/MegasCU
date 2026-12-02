@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ams.megascu.utils.DeviceUtils
+import com.ams.megascu.ui.components.r15AlphaEdges
 
 enum class BlurDirection {
     TOP,
@@ -22,11 +23,10 @@ enum class BlurDirection {
 }
 
 /**
- * Modificador de desenfoque progresivo nativo de Jetpack Compose.
- * Aplica un gradiente gaussiano limpio en la parte superior o inferior,
- * fusionándolo gradualmente con el contenedor de la superficie para eliminar
- * cualquier línea dura, pixelado o corte abrupto.
+ * Compatibility entry point: the previous implementation painted a surface-color gradient,
+ * not a true Gaussian blur. Keep the signature, but use the shared transparent alpha mask.
  */
+@Suppress("UNUSED_PARAMETER")
 fun Modifier.progressiveBlur(
     blurRadius: Float,
     height: Float,
@@ -34,44 +34,12 @@ fun Modifier.progressiveBlur(
     showGradientOverlay: Boolean = true,
     edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
 ): Modifier = composed {
-    val context = LocalContext.current
-    val isPowerSave = remember(context) { DeviceUtils.isPowerSaveMode(context) }
-    val overlayColor = MaterialTheme.colorScheme.surface
-
-    val gradientModifier = if (height > 0f) {
-        Modifier.drawWithContent {
-            drawContent()
-            if (showGradientOverlay) {
-                val brush = when (direction) {
-                    BlurDirection.TOP -> Brush.verticalGradient(
-                        colors = listOf(
-                            overlayColor,
-                            overlayColor.copy(alpha = 0.85f),
-                            overlayColor.copy(alpha = 0.40f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = height
-                    )
-                    BlurDirection.BOTTOM -> Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            overlayColor.copy(alpha = 0.40f),
-                            overlayColor.copy(alpha = 0.85f),
-                            overlayColor
-                        ),
-                        startY = (size.height - height).coerceAtLeast(0f),
-                        endY = size.height
-                    )
-                }
-                drawRect(brush = brush)
-            }
-        }
-    } else {
-        Modifier
-    }
-
-    this.then(gradientModifier)
+    if (!showGradientOverlay || !height.isFinite() || height <= 0f) this
+    else r15AlphaEdges(
+        top = if (direction == BlurDirection.TOP) 1f else 0f,
+        bottom = if (direction == BlurDirection.BOTTOM) 1f else 0f,
+        distance = with(LocalDensity.current) { height.toDp() }
+    )
 }
 
 fun Modifier.progressiveBlur(

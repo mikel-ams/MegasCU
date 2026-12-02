@@ -92,7 +92,6 @@ fun GuideBottomSheet(
             )
 
             val scrollState = rememberScrollState()
-            val (fadeAlpha, bottomFade) = expressiveScrollEdges(scrollState, 24.dp)
 
             Box(
                 modifier = Modifier
@@ -102,6 +101,7 @@ fun GuideBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .r15AlphaEdges(scrollState)
                         .verticalScroll(scrollState)
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -244,37 +244,6 @@ fun GuideBottomSheet(
                     Spacer(modifier = Modifier.height(32.dp))
                 }
 
-                // Top fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = fadeAlpha),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        .align(Alignment.TopCenter)
-                )
-
-                // Bottom fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0f),
-                                    MaterialTheme.colorScheme.surface.copy(alpha = bottomFade)
-                                )
-                            )
-                        )
-                        .align(Alignment.BottomCenter)
-                )
             }
         }
     }

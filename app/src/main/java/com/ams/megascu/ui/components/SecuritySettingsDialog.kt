@@ -150,6 +150,7 @@ fun SecuritySettingsBottomSheet(
                 }
             }
 
+            val r15Scroll = rememberScrollState()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,7 +160,8 @@ fun SecuritySettingsBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .r15AlphaEdges(r15Scroll)
+                        .verticalScroll(r15Scroll),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -392,21 +394,6 @@ fun SecuritySettingsBottomSheet(
                     Spacer(modifier = Modifier.height(32.dp))
                 }
 
-                // Top fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface,
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        .align(Alignment.TopCenter)
-                )
             }
 
             if (showPinSetupDialog) {

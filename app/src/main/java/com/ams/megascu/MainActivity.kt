@@ -212,23 +212,23 @@ class MainActivity : FragmentActivity() {
             }
             val hasUsageStatsPermission = remember(permissionsTrigger) { checkUsageStatsPermission() }
 
-            DisposableEffect(isDarkTheme) {
-                enableEdgeToEdge(
-                    statusBarStyle = if (isDarkTheme) {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                    },
-                    navigationBarStyle = if (isDarkTheme) {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                    }
-                )
-                onDispose {}
-            }
-            
             MegasTheme(darkTheme = isDarkTheme, isAmoled = isAmoled, useMonospace = useMonospace, useDynamicColors = useDynamicColors, paletteStyle = paletteStyle) {
+                val darkSystemBars = r15DarkSystemBars(MaterialTheme.colorScheme.background)
+                DisposableEffect(darkSystemBars) {
+                    enableEdgeToEdge(
+                        statusBarStyle = if (darkSystemBars) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                        },
+                        navigationBarStyle = if (darkSystemBars) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                        }
+                    )
+                    onDispose {}
+                }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -638,7 +638,7 @@ fun MegasMainApp(
     val isUpdateModalOpen = updateCheckResult != null && updateCheckResult!!.isUpdateAvailable
 
     var isCalendarOpen by remember { mutableStateOf(false) }
-    val isAnyDialogOnlyOpen = showSecurityPinGate || showAbout || showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
+    val isAnyDialogOnlyOpen = showSecurityPinGate || showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
             (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)
 
     val dialogBlurFraction by animateFloatAsState(
@@ -657,8 +657,6 @@ fun MegasMainApp(
             (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)) && !showAbout
     val backgroundOverlayAlpha = if (isDarkScrimDialog) {
         (0.25f * dialogBlurFraction).coerceIn(0f, 0.25f)
-    } else if (showAbout) {
-        (0.35f * dialogBlurFraction).coerceIn(0f, 0.35f)
     } else {
         (0.25f * activeSheetProgress).coerceIn(0f, 0.25f)
     }
@@ -718,18 +716,26 @@ fun MegasMainApp(
         }
     }
 
-    if (showAbout) {
+    AnimatedContent(
+        targetState = showAbout,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            val direction = if (targetState) 1 else -1
+            (slideInHorizontally(tween(350, easing = FastOutSlowInEasing)) { it / 8 * direction } + fadeIn(tween(280))) togetherWith
+                (slideOutHorizontally(tween(350, easing = FastOutSlowInEasing)) { -it / 8 * direction } + fadeOut(tween(220)))
+        }, label = "r15AboutSharedAxis"
+    ) { about ->
+    if (about) {
         R132AboutScreen(
+            active = showAbout,
             onDismiss = { showAbout = false },
             onOpenChangelog = { showChangelogSheet = true }
         )
-        if (showChangelogSheet) {
+        if (showAbout && showChangelogSheet) {
             ChangelogBottomSheet(onDismiss = { showChangelogSheet = false })
         }
-        return
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
+    } else {
+    Box(modifier = Modifier.fillMaxSize().r15DestinationInput(!showAbout)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1111,10 +1117,12 @@ fun MegasMainApp(
                         }
 
                         Box(modifier = Modifier.weight(1f)) {
+                            val r15HomeScroll = rememberScrollState()
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
+                                    .r15AlphaEdges(r15HomeScroll)
+                                    .verticalScroll(r15HomeScroll)
                                     .padding(horizontal = 16.dp)
                             ) {
                                 Spacer(modifier = Modifier.height(16.dp))
@@ -1167,21 +1175,6 @@ fun MegasMainApp(
                                 Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
                             }
                             
-                            // Fade effect
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(24.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                MaterialTheme.colorScheme.background,
-                                                Color.Transparent
-                                            )
-                                        )
-                                    )
-                                    .align(Alignment.TopCenter)
-                            )
                         }
                     }
                 }
@@ -1202,6 +1195,7 @@ fun MegasMainApp(
         }
 
         // Sheets and Dialogs
+         if (!showAbout) {
             if (showPlanesSheet) {
                 PlanesBottomSheet(
                     planStatus = planStatus,
@@ -1575,7 +1569,10 @@ fun MegasMainApp(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             }
+         }
         }
+    }
+    }
     }
 
 @Composable

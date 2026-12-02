@@ -28,7 +28,7 @@ internal enum class HomeCardStyle(val description: String) {
 }
 
 internal val HomeOuterRadius = 28.dp
-internal val HomeHighlightedInset = 8.dp
+internal val HomeHighlightedInset = 14.dp
 internal val HomeHeroRadius = (HomeOuterRadius - HomeHighlightedInset).coerceAtLeast(0.dp)
 internal val HomeCellRadius = HomeHeroRadius
 
@@ -68,14 +68,26 @@ internal fun homeMetricColors(
     return HomeMetricColors(surface, readable)
 }
 
+@Composable
+private fun r15CompactHome(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360 ||
+    androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
+
+@Composable
+internal fun r15HomeInset() = if (r15CompactHome()) 10.dp else HomeHighlightedInset
+
+@Composable
+internal fun r15HomeGap() = if (r15CompactHome()) 8.dp else 12.dp
+
+@Composable
 internal fun Modifier.homeMetricSurface(style: HomeCardStyle, featured: Boolean, tint: androidx.compose.ui.graphics.Color): Modifier {
     val highlighted = when {
         featured -> style != HomeCardStyle.Pure
         else -> style == HomeCardStyle.Bento
     }
     return if (highlighted) {
-        background(tint, RoundedCornerShape(if (featured) HomeHeroRadius else HomeCellRadius))
-            .padding(horizontal = 8.dp, vertical = if (style == HomeCardStyle.Focus && featured) 2.dp else 5.dp)
+        val radius = (HomeOuterRadius - r15HomeInset()).coerceAtLeast(0.dp)
+        val padding = if (r15CompactHome()) 8.dp else 10.dp
+        background(tint, RoundedCornerShape(radius)).padding(padding)
     } else this
 }
 

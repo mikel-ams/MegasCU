@@ -143,14 +143,7 @@ internal fun R132FinishCookie() {
 /** Do not draw a fade on an edge unless more content exists in that direction. */
 @Composable
 internal fun Modifier.r132RecordEdges(state: LazyListState): Modifier {
-    val (top, bottom) = expressiveScrollEdges(state, 18.dp)
-    val surface = MaterialTheme.colorScheme.surface
-    return drawWithContent {
-        drawContent()
-        val edge = 18.dp.toPx().coerceAtMost(size.height / 2f)
-        if (edge > 0f && top > 0f) drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = top), surface.copy(alpha = 0f)), 0f, edge), size = Size(size.width, edge))
-        if (edge > 0f && bottom > 0f) drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface.copy(alpha = bottom)), size.height - edge, size.height), topLeft = Offset(0f, size.height - edge), size = Size(size.width, edge))
-    }
+    return r15AlphaEdges(state)
 }
 
 /** Shared-axis X with matching timing and a restrained offset. */

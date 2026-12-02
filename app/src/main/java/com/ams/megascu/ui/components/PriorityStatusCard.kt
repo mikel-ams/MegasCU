@@ -503,8 +503,8 @@ fun PriorityStatusCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (homeStyle == HomeCardStyle.Pure) 16.dp else HomeHighlightedInset,
-                        vertical = if (homeStyle == HomeCardStyle.Pure) 12.dp else HomeHighlightedInset
+                        horizontal = if (homeStyle == HomeCardStyle.Pure) 16.dp else r15HomeInset(),
+                        vertical = if (homeStyle == HomeCardStyle.Pure) 12.dp else r15HomeInset()
                     )
             ) {
                     
@@ -592,12 +592,12 @@ fun PriorityStatusCard(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(if (homeStyle == HomeCardStyle.Pure) 8.dp else r15HomeGap()))
 
                         // ROW 2: Saldo Principal (Left) & Bono Datos .CU (Right)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
+                            horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(r15HomeGap()) else Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
                             // Left: Saldo Principal (*222#)
@@ -699,12 +699,12 @@ fun PriorityStatusCard(
                             )
                         }
                         
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(if (homeStyle == HomeCardStyle.Pure) 8.dp else r15HomeGap()))
                         
                         // ROW 2: Datos Disponibles (Left) & Bono Datos .CU (Right)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
+                            horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(r15HomeGap()) else Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
                             // Left: Datos Disponibles (*222*328#)
@@ -800,12 +800,12 @@ fun PriorityStatusCard(
                         }
                     }
                     
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(if (homeStyle == HomeCardStyle.Pure) 8.dp else r15HomeGap()))
                     
                     // ROW 3: Llamadas (Voz) (Left) & Mensajes (Right)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
+                        horizontalArrangement = if (homeStyle == HomeCardStyle.Bento) Arrangement.spacedBy(r15HomeGap()) else Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
                         // Left: Llamadas (Voz) (*222*869#)
@@ -914,7 +914,7 @@ fun PriorityStatusCard(
                     
                     // Footer: Date on the left + Recharge Days chip next to date
                     if (!planStatus?.nextRechargeDateStr.isNullOrBlank() || (planStatus?.nextRechargeDays ?: 0) > 0) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(if (homeStyle == HomeCardStyle.Pure) 8.dp else r15HomeGap()))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically

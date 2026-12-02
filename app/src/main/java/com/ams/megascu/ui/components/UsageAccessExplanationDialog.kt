@@ -48,46 +48,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
 /**
- * Modificador para difuminar suavemente los bordes superior e inferior cuando hay scroll,
- * evitando que el contenido se vea cortado de golpe en pantallas pequeñas.
- */
-private fun Modifier.fadingEdges(
-    scrollState: ScrollState,
-    topFadeHeight: Dp = 16.dp,
-    bottomFadeHeight: Dp = 16.dp
-): Modifier = this
-    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-    .drawWithContent {
-        drawContent()
-        val canScrollBackward = scrollState.canScrollBackward
-        val canScrollForward = scrollState.canScrollForward
-        val topFadePx = topFadeHeight.toPx()
-        val bottomFadePx = bottomFadeHeight.toPx()
-
-        if (canScrollBackward && topFadePx > 0f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, Color.Black),
-                    startY = 0f,
-                    endY = topFadePx
-                ),
-                blendMode = BlendMode.DstIn
-            )
-        }
-
-        if (canScrollForward && bottomFadePx > 0f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Black, Color.Transparent),
-                    startY = size.height - bottomFadePx,
-                    endY = size.height
-                ),
-                blendMode = BlendMode.DstIn
-            )
-        }
-    }
-
-/**
  * Diálogo explicativo previo a solicitar el permiso especial de acceso a datos de uso.
  * Diseñado con estética Material 3 Expressive, textos concisos, difuminado de bordes,
  * desenfoque de fondo y márgenes simétricos edge-to-edge.
@@ -237,7 +197,7 @@ fun UsageAccessExplanationDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fadingEdges(scrollState, topFadeHeight = 12.dp, bottomFadeHeight = 12.dp)
+                            .r15AlphaEdges(scrollState)
                             .verticalScroll(scrollState),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {

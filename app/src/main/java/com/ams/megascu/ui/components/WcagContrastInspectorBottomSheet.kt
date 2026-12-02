@@ -275,10 +275,13 @@ fun WcagContrastInspectorBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = { ExpressiveDragHandle() }
     ) {
+        val r15Scroll = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(
+            state = r15Scroll,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .r15AlphaEdges(r15Scroll)
                 .padding(horizontal = 20.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

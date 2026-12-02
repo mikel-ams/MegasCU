@@ -175,22 +175,13 @@ fun QuickActionSelectorBottomSheet(
 
             val listState = rememberLazyListState()
             val density = LocalDensity.current
-            val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 24.dp)
+            val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 28.dp)
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .progressiveBlur(
-                        blurRadius = if (disableBlur) 0f else 16f * topScrollProgress,
-                        height = with(density) { 20.dp.toPx() * topScrollProgress },
-                        direction = BlurDirection.TOP
-                    )
-                    .progressiveBlur(
-                        blurRadius = if (disableBlur) 0f else 20f * bottomScrollProgress,
-                        height = with(density) { 24.dp.toPx() * bottomScrollProgress },
-                        direction = BlurDirection.BOTTOM
-                    )
+                    .r15AlphaEdges(topScrollProgress, bottomScrollProgress)
             ) {
                 LazyColumn(
                     state = listState,

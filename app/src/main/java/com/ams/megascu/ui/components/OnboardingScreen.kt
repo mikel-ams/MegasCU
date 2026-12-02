@@ -303,75 +303,12 @@ fun OnboardingScreen(
 private fun ProgressiveFadedBox(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
-    fadeHeight: Dp = 36.dp,
-    fadeColor: Color = MaterialTheme.colorScheme.background,
+    fadeHeight: Dp = 28.dp,
     showScrollIndicator: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
-        content()
-
-        // Difuminado superior: solo visible si se requiere desplazamiento y el usuario ha scrolleado hacia abajo
-        val topAlpha by remember {
-            derivedStateOf {
-                if (scrollState.maxValue > 0) {
-                    (scrollState.value.toFloat() / 30f).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-            }
-        }
-
-        if (topAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(fadeHeight)
-                    .graphicsLayer { alpha = topAlpha }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                fadeColor,
-                                fadeColor.copy(alpha = 0.85f),
-                                fadeColor.copy(alpha = 0.40f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-                    .align(Alignment.TopCenter)
-            )
-        }
-
-        // Difuminado inferior: solo visible si se requiere desplazamiento y queda contenido por scrollear hacia abajo
-        val bottomAlpha by remember {
-            derivedStateOf {
-                if (scrollState.maxValue > 0) {
-                    ((scrollState.maxValue - scrollState.value).toFloat() / 30f).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-            }
-        }
-
-        if (bottomAlpha > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(fadeHeight)
-                    .graphicsLayer { alpha = bottomAlpha }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                fadeColor.copy(alpha = 0.40f),
-                                fadeColor.copy(alpha = 0.85f),
-                                fadeColor
-                            )
-                        )
-                    )
-                    .align(Alignment.BottomCenter)
-            )
-        }
+        Box(Modifier.fillMaxSize().r15AlphaEdges(scrollState, fadeHeight), content = content)
 
         // Indicador de bajar integrado estilo Material M3 Expressive
         if (showScrollIndicator) {

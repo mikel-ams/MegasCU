@@ -481,7 +481,7 @@ fun ChangelogBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(),
+        modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -490,24 +490,22 @@ fun ChangelogBottomSheet(
         scrimColor = Color.Black.copy(alpha = 0.35f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        val surfaceColor = MaterialTheme.colorScheme.surface
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .fillMaxHeight()
                 .widthIn(max = 680.dp)
                 .align(Alignment.CenterHorizontally)
                 .navigationBarsPadding()
         ) {
             val scrollState = rememberScrollState()
-            val (topFade, bottomFade) = expressiveScrollEdges(scrollState, 32.dp)
 
             // Keep the header outside the scroll viewport.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)
+                    .padding(start = 16.dp, end = 20.dp, top = 6.dp, bottom = 10.dp)
             ) {
                 Surface(
                     shape = CircleShape,
@@ -538,6 +536,7 @@ fun ChangelogBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .r15AlphaEdges(scrollState)
                         .verticalScroll(scrollState)
                         .padding(start = 16.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -629,37 +628,6 @@ fun ChangelogBottomSheet(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // Top fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    surfaceColor.copy(alpha = topFade),
-                                    surfaceColor.copy(alpha = 0f)
-                                )
-                            )
-                        )
-                        .align(Alignment.TopCenter)
-                )
-
-                // Bottom fade overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    surfaceColor.copy(alpha = 0f),
-                                    surfaceColor.copy(alpha = bottomFade)
-                                )
-                            )
-                        )
-                        .align(Alignment.BottomCenter)
-                )
             }
         }
     }

@@ -192,10 +192,13 @@ fun MaterialIconsBottomSheet(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
         ) {
+            val r15Scroll = androidx.compose.foundation.lazy.rememberLazyListState()
             LazyColumn(
+                state = r15Scroll,
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .r15AlphaEdges(r15Scroll)
                     .padding(horizontal = 20.dp),
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

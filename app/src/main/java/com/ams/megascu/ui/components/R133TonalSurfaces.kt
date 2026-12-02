@@ -5,24 +5,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
+// Smooth the R133 dark/light branch during a theme animation. The original light and
+// dark endpoint weights are preserved outside the transition band.
+private fun r15SmoothTone(value: Float): Float {
+    val t = value.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+private val ColorScheme.r15DarkWeight: Float
+    get() = 1f - r15SmoothTone((surface.luminance() - 0.40f) / 0.20f)
+
 internal val ColorScheme.r133Page: Color
-    get() = when {
-        background == Color.Black || surface == Color.Black -> Color.Black
-        surface.luminance() < 0.5f -> lerp(surface, primaryContainer, 0.12f)
-        else -> lerp(surface, background, 0.55f)
+    get() {
+        val normal = lerp(lerp(surface, background, 0.55f), lerp(surface, primaryContainer, 0.12f), r15DarkWeight)
+        // Fade into the existing AMOLED black endpoint instead of snapping on exact equality.
+        val nonBlack = r15SmoothTone(minOf(background.luminance(), surface.luminance()) / 0.005f)
+        return lerp(Color.Black, normal, nonBlack)
     }
 
 internal val ColorScheme.r133Card: Color
-    get() = when {
-        surface.luminance() < 0.5f -> lerp(r133Page, primaryContainer, 0.48f)
-        else -> lerp(r133Page, primaryContainer, 0.16f)
-    }
+    get() = lerp(r133Page, primaryContainer, 0.16f + 0.32f * r15DarkWeight)
 
 internal val ColorScheme.r133Raised: Color
-    get() = when {
-        surface.luminance() < 0.5f -> lerp(r133Page, primaryContainer, 0.72f)
-        else -> lerp(r133Page, primaryContainer, 0.27f)
-    }
+    get() = lerp(r133Page, primaryContainer, 0.27f + 0.45f * r15DarkWeight)
 
 /** Use the preferred theme foreground when it is readable; otherwise choose the stronger contrast. */
 internal fun r133ReadableForeground(background: Color, preferred: Color): Color {

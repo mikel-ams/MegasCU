@@ -205,7 +205,7 @@ fun MegasTheme(
     val typography = if (useMonospace) TypographyMono else TypographyDefault
 
     MaterialExpressiveTheme(
-        colorScheme = rawColorScheme,
+        colorScheme = r15AnimatedColorScheme(rawColorScheme),
         typography = typography,
         shapes = ExpressiveShapes,
         motionScheme = MotionScheme.expressive(),

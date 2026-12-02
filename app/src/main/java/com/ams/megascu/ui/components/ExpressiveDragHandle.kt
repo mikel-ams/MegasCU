@@ -15,15 +15,7 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpressiveDragHandle(
-    modifier: Modifier = Modifier,
-    width: Dp = 32.dp,
-    height: Dp = 4.dp,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    modifier: Modifier = Modifier
 ) {
-    BottomSheetDefaults.DragHandle(
-        modifier = modifier,
-        width = width,
-        height = height,
-        color = color
-    )
+    BottomSheetDefaults.DragHandle(modifier = modifier)
 }
