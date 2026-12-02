@@ -39,7 +39,8 @@ fun <T> ConnectedSegmentedGroup(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 12.sp,
     height: Dp = 44.dp,
-    showDotIndicator: Boolean = true
+    showDotIndicator: Boolean = true,
+    tonalUnselected: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -96,7 +97,9 @@ fun <T> ConnectedSegmentedGroup(
         ) {
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             val isAmoled = MaterialTheme.colorScheme.background == Color.Black || MaterialTheme.colorScheme.surface == Color.Black
-            val unselectedBg = if (isAmoled) {
+            val unselectedBg = if (tonalUnselected) {
+                MaterialTheme.colorScheme.r133Raised
+            } else if (isAmoled) {
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
             } else if (isDark) {
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)

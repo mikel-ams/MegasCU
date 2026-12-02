@@ -15,6 +15,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -241,7 +244,7 @@ fun SettingsBottomSheet(
             Surface(
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.96f),
                 shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                color = MaterialTheme.colorScheme.r133Card
             ) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Modos de visualización", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -450,11 +453,8 @@ fun SettingsBottomSheet(
     var showDeveloperSheet by remember { mutableStateOf(false) }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val settingsCardColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceVariant
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-    }
+    val settingsCardColor = MaterialTheme.colorScheme.r133Card
+    val settingsPageColor = MaterialTheme.colorScheme.r133Page
 
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -499,7 +499,7 @@ fun SettingsBottomSheet(
                 }
             ),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = settingsPageColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         dragHandle = { ExpressiveDragHandle(modifier = Modifier.statusBarsPadding()) },
@@ -579,34 +579,46 @@ fun SettingsBottomSheet(
                     Spacer(modifier = Modifier.height(2.dp))
                     
                     if (category == null) {
+                        val searchColors = MaterialTheme.colorScheme
+                        val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                        val searchInteraction = remember { MutableInteractionSource() }
+                        val searchFocused by searchInteraction.collectIsFocusedAsState()
+                        val searchTone by androidx.compose.animation.animateColorAsState(
+                            if (searchFocused) androidx.compose.ui.graphics.lerp(searchColors.r133Raised, searchColors.primaryContainer, 0.18f)
+                            else searchColors.r133Raised,
+                            animationSpec = tween(180), label = "settingsSearchTone"
+                        )
                         Surface(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            color = searchTone,
+                            contentColor = searchColors.onSurface
                         ) {
-                            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
-                                Spacer(Modifier.width(10.dp))
+                            Row(Modifier.padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { searchFocus.requestFocus() }) {
+                                    Icon(Icons.Rounded.Search, "Buscar ajustes", tint = searchColors.primary, modifier = Modifier.size(24.dp))
+                                }
                                 BasicTextField(
                                     value = query,
                                     onValueChange = { query = it },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).focusRequester(searchFocus)
+                                        .semantics { contentDescription = "Buscar ajustes" },
+                                    interactionSource = searchInteraction,
                                     singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSecondaryContainer),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = searchColors.onSurface),
+                                    cursorBrush = SolidColor(searchColors.primary),
                                     decorationBox = { inner ->
-                                        Box {
-                                            if (query.isEmpty()) Text("Buscar ajustes", color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyLarge)
+                                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                                            if (query.isEmpty()) Text("Buscar ajustes", color = searchColors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                                             inner()
                                         }
                                     }
                                 )
                                 if (query.isNotEmpty()) {
                                     IconButton(onClick = { query = "" }) {
-                                        Icon(Icons.Rounded.Close, "Limpiar búsqueda", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Icon(Icons.Rounded.Close, "Limpiar búsqueda", tint = searchColors.primary)
                                     }
-                                }
+                                } else Spacer(Modifier.width(12.dp))
                             }
                         }
                     }
@@ -646,8 +658,7 @@ fun SettingsBottomSheet(
                     Card(
                         modifier = Modifier.fillMaxWidth().searchAnchor("Modo Simple", RoundedCornerShape(24.dp)),
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = settingsCardColor),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                        colors = CardDefaults.cardColors(containerColor = settingsCardColor)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1911,10 +1922,10 @@ fun SettingsBottomSheet(
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = MaterialTheme.colorScheme.r133Page
                         ) {
                             Scaffold(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                containerColor = MaterialTheme.colorScheme.r133Page,
                                 topBar = {
                                     TopAppBar(
                                         title = {
@@ -1976,7 +1987,7 @@ fun SettingsBottomSheet(
                                             }
                                         },
                                         colors = TopAppBarDefaults.topAppBarColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                            containerColor = MaterialTheme.colorScheme.r133Page
                                         )
                                     )
                                 },
@@ -1999,11 +2010,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -2061,11 +2068,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Column(modifier = Modifier.padding(20.dp)) {
                                     Text(
@@ -2175,8 +2178,7 @@ fun SettingsBottomSheet(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -2209,11 +2211,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2390,11 +2388,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2599,11 +2593,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(
@@ -2765,11 +2755,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2875,11 +2861,7 @@ fun SettingsBottomSheet(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                                )
+                                color = MaterialTheme.colorScheme.r133Card
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3104,7 +3086,7 @@ fun SettingsBottomSheet(
             Card(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Gestor de Actualizaciones", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -3315,7 +3297,7 @@ fun SettingsBottomSheet(
             Card(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Compartir MegasCU", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
@@ -3507,8 +3489,8 @@ fun SettingsBottomSheet(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.surface.copy(alpha = fadeAlpha),
-                            Color.Transparent
+                            settingsPageColor.copy(alpha = fadeAlpha),
+                            settingsPageColor.copy(alpha = 0f)
                         )
                     )
                 )
@@ -3519,8 +3501,8 @@ fun SettingsBottomSheet(
         Box(
             modifier = Modifier.fillMaxWidth().height(20.dp)
                 .background(Brush.verticalGradient(listOf(
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0f),
-                    MaterialTheme.colorScheme.surface.copy(alpha = bottomFade)
+                    settingsPageColor.copy(alpha = 0f),
+                    settingsPageColor.copy(alpha = bottomFade)
                 )))
                 .align(Alignment.BottomCenter)
         )
@@ -3633,7 +3615,7 @@ private fun SettingsHomeStylePicker(
     onSelect: (HomeCardStyle) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.r133Card) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 4.dp))
@@ -3674,10 +3656,9 @@ private fun SettingsHomeStyleOption(
             .expressivePressEffect(interactionSource = interaction),
         interactionSource = interaction,
         shape = rememberExpressiveMorphShape(defaultRadius = 14.dp, pressedRadius = 8.dp, interactionSource = interaction),
-        color = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+        color = if (isSelected) colors.primaryContainer else colors.r133Card,
         contentColor = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
-        border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp,
-            if (isSelected) colors.primary else colors.outlineVariant)
+        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, colors.primary) else null
     ) {
         Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp)) {

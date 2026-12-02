@@ -144,7 +144,7 @@ private fun PermissionAccessRow(
     shape: RoundedCornerShape
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = shape, color = colors.surfaceContainerHigh, contentColor = colors.onSurface) {
+    Surface(Modifier.fillMaxWidth(), shape = shape, color = colors.r133Card, contentColor = colors.onSurface) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -194,7 +194,7 @@ internal fun SettingsHistoryCard(modifier: Modifier = Modifier, onOpen: () -> Un
     val versions = remember(context) { ChangelogRepository.getChangelogList(context).take(2) }
     val colors = MaterialTheme.colorScheme
     Card(modifier = modifier, shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh)) {
+        colors = CardDefaults.cardColors(containerColor = colors.r133Card)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Rounded.History, null, tint = colors.primary, modifier = Modifier.size(26.dp))
@@ -224,9 +224,15 @@ internal fun SettingsHistoryCard(modifier: Modifier = Modifier, onOpen: () -> Un
                                 Text("Primera versión estable", style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold)
                             }
-                            entry.sections.firstNotNullOfOrNull { it.items.firstOrNull() }?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis)
+                            val previewMarkdown = entry.sections.firstOrNull { it.items.isNotEmpty() }?.let { section ->
+                                buildString {
+                                    append("### ").append(section.category.label).append('\n')
+                                    section.items.take(1).forEach { append("- ").append(it).append('\n') }
+                                }
+                            }
+                            if (!previewMarkdown.isNullOrBlank()) {
+                                MarkdownChangelog(markdown = previewMarkdown, modifier = Modifier.fillMaxWidth(),
+                                    compact = true, foreground = colors.onPrimaryContainer)
                             }
                         }
                     }
@@ -269,7 +275,7 @@ internal fun SettingsTutorialCard(simple: Boolean, onStart: () -> Unit) {
                     drawCircle(colors.onPrimary, radius = .08f*h, center = target, style = Stroke(1.5.dp.toPx()))
                 }
                 Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.63f).padding(end = 10.dp)
-                    .clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainerHigh).padding(10.dp)) {
+                    .clip(RoundedCornerShape(16.dp)).background(colors.r133Card).padding(10.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Paso 1 de $steps", style = MaterialTheme.typography.labelSmall, color = colors.primary)
                         Text("Actualiza tu información", style = MaterialTheme.typography.bodySmall,

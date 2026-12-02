@@ -97,11 +97,11 @@ internal fun ExpressiveGuideCard(title: String, icon: ImageVector, disableBlur: 
     val radius by androidx.compose.animation.core.animateDpAsState(if (expanded) 28.dp else 20.dp,
         tween(ExpressiveMotion.Expand), label = "guideCorner")
     val container by androidx.compose.animation.animateColorAsState(
-        if (expanded) colors.secondaryContainer else colors.surfaceContainerHigh,
+        if (expanded) colors.r133Raised else colors.r133Card,
         tween(ExpressiveMotion.Fade), label = "guideColor")
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(radius),
         color = container,
-        contentColor = if (expanded) colors.onSecondaryContainer else colors.onSurface) {
+        contentColor = colors.onSurface) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).expressiveClick { expanded = !expanded },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

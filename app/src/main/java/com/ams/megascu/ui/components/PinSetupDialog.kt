@@ -123,8 +123,9 @@ fun PinSetupDialog(
                 }
 
                 val currentInput = if (step == 1) pin else confirmPin
+                val pinShapes = rememberR133PinShapes(currentInput.length, phase = step)
 
-                // Circle PIN Indicators
+                // Expressive PIN indicators
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -141,7 +142,7 @@ fun PinSetupDialog(
                         val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                         Surface(
-                            shape = r132PinShape(i, isFilled),
+                            shape = r133PinShape(i, isFilled, pinShapes),
                             color = indicatorColor,
                             modifier = Modifier.size(sizeDp)
                         ) {}
@@ -162,16 +163,19 @@ fun PinSetupDialog(
 
                 ExpressivePinKeypad(remaining = 4 - currentInput.length) { key ->
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val input = if (step == 1) pin else confirmPin
                     if (key == "DEL") {
-                        if (currentInput.isNotEmpty()) {
-                            val updated = currentInput.dropLast(1)
+                        if (input.isNotEmpty()) {
+                            val updated = input.dropLast(1)
                             if (step == 1) pin = updated else confirmPin = updated
+                            pinShapes.update(updated.length)
                             error = false
                         }
                     } else {
-                        if (currentInput.length < 4) {
-                            val updated = currentInput + key
+                        if (input.length < 4) {
+                            val updated = input + key
                             if (step == 1) pin = updated else confirmPin = updated
+                            pinShapes.update(updated.length)
                             error = false
                         }
                     }

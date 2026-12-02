@@ -74,11 +74,11 @@ object ChangelogRepository {
                     "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Bienvenida y Ajustes: Recorrido de seis pantallas con un botón fijo para avanzar, buscador y opciones agrupadas en Ajustes.",
+                    "Bienvenida y Ajustes: Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.",
                     "Calendario y consumo: Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.",
-                    "Planes, consultas y Consejos: Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema.",
+                    "Planes, consultas y Consejos: Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.",
                     "Widgets y accesos directos: Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.",
-                    "Acerca de y PIN: Pantalla completa de información con acceso al historial e indicadores animados al escribir el PIN."
+                    "Acerca de y PIN: Pantalla completa con acceso al historial e iconos por importe en Donaciones. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
                     "Compras: Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.",

@@ -320,6 +320,7 @@ fun PlanesBottomSheet(
                                 selectedValue = selectedCategory,
                                 onItemSelected = { selectedCategory = it },
                                 showDotIndicator = false,
+                                tonalUnselected = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -351,7 +352,7 @@ fun PlanesBottomSheet(
                                         enabled = !isBusy,
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                         shape = RoundedCornerShape(top, top, bottom, bottom),
-                                        color = colors.surfaceContainerHigh,
+                                        color = colors.r133Card,
                                         contentColor = colors.onSurface
                                     ) {
                                         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

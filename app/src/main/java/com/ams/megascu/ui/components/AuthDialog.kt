@@ -17,22 +17,26 @@ fun AuthDialog(
     biometricsEnabled: Boolean,
     onAuthSuccess: () -> Unit,
     onDismiss: () -> Unit,
-    onResetApp: (() -> Unit)? = null
+    onResetApp: (() -> Unit)? = null,
+    compact: Boolean = false
 ) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            modifier = if (compact) Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).fillMaxHeight(0.88f)
+                else Modifier.fillMaxSize(),
+            shape = if (compact) RoundedCornerShape(28.dp) else androidx.compose.ui.graphics.RectangleShape,
+            color = if (compact) MaterialTheme.colorScheme.r133Page else MaterialTheme.colorScheme.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AuthScreen(
                     correctPin = correctPin,
                     biometricsEnabled = biometricsEnabled,
                     onAuthSuccess = onAuthSuccess,
-                    onResetApp = onResetApp
+                    onResetApp = onResetApp,
+                    compact = compact
                 )
                 // Add a close button
                 ExpressiveIconButton(

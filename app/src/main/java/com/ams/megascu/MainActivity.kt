@@ -1367,6 +1367,7 @@ fun MegasMainApp(
                     AuthDialog(
                         correctPin = securityPin,
                         biometricsEnabled = false,
+                        compact = true,
                         onAuthSuccess = {
                             showSecurityPinGate = false
                             showSecuritySettings = true

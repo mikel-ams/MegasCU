@@ -178,12 +178,17 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
                     Icon(Icons.Rounded.KeyboardArrowRight, null)
                 }
             }
-            R132DonationOption(500, "Un cafecito para el desarrollo", Icons.Rounded.Favorite, true, Modifier.fillMaxWidth()) { selected = 500 }
+            R132DonationOption(500, "Invítame a una pizza", Icons.Rounded.LocalPizza, true, Modifier.fillMaxWidth()) { selected = 500 }
             listOf(listOf(250, 1000), listOf(1500, 2000)).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { amount ->
-                        val label = when (amount) { 250 -> "Un pequeño apoyo"; 1000 -> "Para seguir mejorando"; 1500 -> "Impulsa nuevas funciones"; else -> "Un gran apoyo" }
-                        R132DonationOption(amount, label, Icons.Rounded.VolunteerActivism, false, Modifier.weight(1f)) { selected = amount }
+                        val (label, icon) = when (amount) {
+                            250 -> "Un pequeño apoyo" to Icons.Rounded.FavoriteBorder
+                            1000 -> "Regálame un refresco" to Icons.Rounded.LocalDrink
+                            1500 -> "Invítame a una merienda" to Icons.Rounded.Fastfood
+                            else -> "Invítame a comer algo rico" to Icons.Rounded.Restaurant
+                        }
+                        R132DonationOption(amount, label, icon, false, Modifier.weight(1f)) { selected = amount }
                     }
                 }
             }
@@ -202,7 +207,7 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
 private fun R132DonationOption(amount: Int, label: String, icon: ImageVector, featured: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(24.dp),
-        color = if (featured) colors.primaryContainer else colors.surfaceContainerHigh, contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface) {
+        color = if (featured) colors.primaryContainer else colors.r133Card, contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, tint = colors.primary, modifier = Modifier.size(28.dp))
             if (featured) Text("SUGERENCIA PREFERIDA", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)

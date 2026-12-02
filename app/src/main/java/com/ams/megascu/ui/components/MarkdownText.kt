@@ -244,15 +244,20 @@ private fun parseMarkdownBlocks(rawMarkdown: String): List<MarkdownBlock> {
 @Composable
 fun MarkdownChangelog(
     markdown: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    foreground: Color? = null
 ) {
-    val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
+    val blocks = remember(markdown, compact) {
+        val parsed = parseMarkdownBlocks(markdown)
+        if (compact) parsed.take(3) else parsed
+    }
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val codeBgColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
-    val codeTextColor = MaterialTheme.colorScheme.primary
+    val primaryColor = foreground ?: MaterialTheme.colorScheme.primary
+    val onSurfaceColor = foreground ?: MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariantColor = foreground ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val codeBgColor = if (compact) MaterialTheme.colorScheme.r133Raised else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
+    val codeTextColor = if (compact) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -276,6 +281,8 @@ fun MarkdownChangelog(
                     )
                     Text(
                         text = styledText,
+                        maxLines = if (compact) 2 else Int.MAX_VALUE,
+                        overflow = if (compact) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
                         fontSize = fontSize,
                         fontWeight = fontWeight,
                         color = color,
@@ -304,6 +311,8 @@ fun MarkdownChangelog(
                         )
                         Text(
                             text = styledText,
+                            maxLines = if (compact) 2 else Int.MAX_VALUE,
+                            overflow = if (compact) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp
@@ -337,6 +346,8 @@ fun MarkdownChangelog(
                         )
                         Text(
                             text = styledText,
+                            maxLines = if (compact) 2 else Int.MAX_VALUE,
+                            overflow = if (compact) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp
@@ -369,6 +380,8 @@ fun MarkdownChangelog(
                         )
                         Text(
                             text = styledText,
+                            maxLines = if (compact) 2 else Int.MAX_VALUE,
+                            overflow = if (compact) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontStyle = FontStyle.Italic,
                                 fontSize = 12.sp,
@@ -388,6 +401,8 @@ fun MarkdownChangelog(
                     ) {
                         Text(
                             text = block.code,
+                            maxLines = if (compact) 2 else Int.MAX_VALUE,
+                            overflow = if (compact) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.5.sp,
                             color = codeTextColor,
@@ -412,6 +427,8 @@ fun MarkdownChangelog(
                     )
                     Text(
                         text = styledText,
+                        maxLines = if (compact) 2 else Int.MAX_VALUE,
+                        overflow = if (compact) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.5.sp,
                             lineHeight = 18.sp

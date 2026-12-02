@@ -120,7 +120,7 @@ fun GuideBottomSheet(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),

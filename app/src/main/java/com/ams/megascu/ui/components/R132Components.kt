@@ -61,12 +61,43 @@ private fun expressiveCookie(lobes: Int, progress: Float, depth: Float = .13f): 
     close()
 }
 
-/** Different silhouette per position, never determined by the PIN value. */
+/** Variant A: new shape only for a newly filled slot; other occupied slots stay unchanged. */
+internal class R133PinShapeState {
+    private val pool = listOf(3, 4, 5, 6, 7, 8, 9, 10)
+    private val shapes = mutableStateListOf(4, 6, 7, 9)
+    private var previousCount = 0
+    private var lastShape = -1
+
+    fun update(count: Int) {
+        val next = count.coerceIn(0, 4)
+        if (next > previousCount) {
+            for (i in previousCount until next) {
+                val active = shapes.take(i)
+                val candidates = pool.filter { it != shapes[i] && it != lastShape && it !in active }
+                val chosen = candidates.random()
+                shapes[i] = chosen
+                lastShape = chosen
+            }
+        }
+        previousCount = next
+    }
+
+    fun lobes(index: Int): Int = shapes[index.coerceIn(0, 3)]
+}
+
 @Composable
-internal fun r132PinShape(index: Int, filled: Boolean): Shape {
+internal fun rememberR133PinShapes(count: Int, phase: Int = 0): R133PinShapeState {
+    val state = remember(phase) { R133PinShapeState() }
+    SideEffect { state.update(count) }
+    return state
+}
+
+@Composable
+internal fun r133PinShape(index: Int, filled: Boolean, state: R133PinShapeState): Shape {
+    val lobes = state.lobes(index)
     val progress by animateFloatAsState(if (filled) 1f else 0f,
         animationSpec = tween(240, easing = FastOutSlowInEasing), label = "pinMorph_$index")
-    return remember(index, progress) { expressiveCookie(listOf(4, 6, 7, 9)[index.coerceIn(0, 3)], progress) }
+    return remember(lobes, progress) { expressiveCookie(lobes, progress) }
 }
 
 @Composable
@@ -111,12 +142,13 @@ internal fun R132GuideTopics(topics: List<R132GuideTopic>) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Consejos útiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         ConnectedSegmentedGroup(items = topics.map { SegmentOption(it.id, it.label, null) }, selectedValue = current.id,
-            onItemSelected = { selected = it }, showDotIndicator = false, modifier = Modifier.fillMaxWidth())
+            onItemSelected = { selected = it }, showDotIndicator = false, tonalUnselected = true,
+            modifier = Modifier.fillMaxWidth())
         AnimatedContent(targetState = current.id, transitionSpec = {
             r132CategoryTransition(if (topics.indexOfFirst { it.id == targetState } > topics.indexOfFirst { it.id == initialState }) 1 else -1)
         }, label = "guideTopic") { id ->
             val topic = topics.first { it.id == id }
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.r133Card,
                 contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

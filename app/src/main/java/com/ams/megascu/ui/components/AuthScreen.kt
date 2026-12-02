@@ -42,7 +42,8 @@ fun AuthScreen(
     correctPin: String,
     biometricsEnabled: Boolean,
     onAuthSuccess: () -> Unit,
-    onResetApp: (() -> Unit)? = null
+    onResetApp: (() -> Unit)? = null,
+    compact: Boolean = false
 ) {
     val context = LocalContext.current
     val initialLockout = remember(context) { PinVault.lockoutState(context) }
@@ -171,7 +172,7 @@ fun AuthScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = if (compact) MaterialTheme.colorScheme.r133Page else MaterialTheme.colorScheme.background
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -275,6 +276,7 @@ fun AuthScreen(
                     )
                 } else {
                     Spacer(modifier = Modifier.height(28.dp))
+                    val pinShapes = rememberR133PinShapes(enteredPin.length)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -291,7 +293,7 @@ fun AuthScreen(
                             val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                             Surface(
-                                shape = r132PinShape(i, isFilled),
+                                shape = r133PinShape(i, isFilled, pinShapes),
                                 color = indicatorColor,
                                 modifier = Modifier.size(sizeDp)
                             ) {}
@@ -318,12 +320,18 @@ fun AuthScreen(
                     ExpressivePinKeypad(remaining = 4 - enteredPin.length, biometric = biometricsEnabled, enabled = lockoutTimeLeft <= 0) { key ->
                         if (lockoutTimeLeft > 0) return@ExpressivePinKeypad
                         if (key == "DEL") {
-                            if (enteredPin.isNotEmpty()) enteredPin = enteredPin.dropLast(1)
+                            if (enteredPin.isNotEmpty()) {
+                                enteredPin = enteredPin.dropLast(1)
+                                pinShapes.update(enteredPin.length)
+                            }
                         } else if (key == "BIO") {
                             showPinMode = false
                             showBiometricPrompt.value = true
                         } else {
-                            if (enteredPin.length < 4) enteredPin += key
+                            if (enteredPin.length < 4) {
+                                enteredPin += key
+                                pinShapes.update(enteredPin.length)
+                            }
                         }
                     }
                 }

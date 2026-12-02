@@ -552,6 +552,7 @@ fun PinVerifyDialog(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(22.dp))
+                val pinShapes = rememberR133PinShapes(enteredPin.length)
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -569,7 +570,7 @@ fun PinVerifyDialog(
                         val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                         Surface(
-                            shape = r132PinShape(i, isFilled),
+                            shape = r133PinShape(i, isFilled, pinShapes),
                             color = indicatorColor,
                             modifier = Modifier.size(sizeDp)
                         ) {}
@@ -618,12 +619,14 @@ fun PinVerifyDialog(
                                             if (key == "DEL") {
                                                 if (enteredPin.isNotEmpty()) {
                                                     enteredPin = enteredPin.dropLast(1)
+                                                    pinShapes.update(enteredPin.length)
                                                     error = false
                                                 }
                                             } else {
                                                 if (enteredPin.length < 4) {
                                                     val next = enteredPin + key
                                                     enteredPin = next
+                                                    pinShapes.update(next.length)
                                                     error = false
                                                     if (next.length == 4) {
                                                         if (PinVault.verify(context, next, correctPin)) {

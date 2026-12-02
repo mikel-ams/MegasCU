@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -108,7 +109,18 @@ fun OnboardingScreen(
     BackHandler(enabled = pagerState.currentPage > 0 || navigating) {
         navigate(pagerState.settledPage - 1)
     }
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    var actionHeightPx by remember { mutableIntStateOf(0) }
+    var rootPosition by remember { mutableStateOf(Offset.Zero) }
+    var footerSlotPos by remember { mutableStateOf<Offset?>(null) }
+    var footerSlotSize by remember { mutableStateOf<IntSize?>(null) }
+    var finishSlotPos by remember { mutableStateOf<Offset?>(null) }
+    var finishSlotSize by remember { mutableStateOf<IntSize?>(null) }
+    var viewportTop by remember { mutableStateOf(0f) }
+    var viewportBottom by remember { mutableStateOf(0f) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootPosition = it.positionInRoot() }) {
+        val density = LocalDensity.current
+        val actionSlotHeight = with(density) { actionHeightPx.toDp() }.coerceAtLeast(56.dp)
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
@@ -120,17 +132,13 @@ fun OnboardingScreen(
             },
             bottomBar = {
                 BottomNavigationFooter(
-                    currentPage = pagerState.settledPage,
+                    currentPage = pagerState.currentPage,
                     totalPages = totalPages,
                     onPrev = { navigate(pagerState.settledPage - 1) },
-                    canAdvance = !navigating && !finished && !pagerState.isScrollInProgress,
-                    onNext = {
-                        if (!navigating && !finished && !pagerState.isScrollInProgress) {
-                            if (pagerState.settledPage == lastPage) {
-                                finished = true
-                                onFinish()
-                            } else navigate(pagerState.settledPage + 1)
-                        }
+                    actionSlotHeight = actionSlotHeight,
+                    onFooterSlotPositioned = { pos, size ->
+                        footerSlotPos = pos
+                        footerSlotSize = size
                     }
                 )
             }
@@ -195,14 +203,58 @@ fun OnboardingScreen(
                                     else -> "Sistema"
                                 } +
                                 " · Alertas de consumo " + (if (dataThresholdAlertEnabled || dailyLimitAlertsEnabled) "activas" else "desactivadas"),
-                            hasAllPermissions = hasPhonePermission && (hasNotificationPermission || android.os.Build.VERSION.SDK_INT < 33) && hasUsageStatsPermission
+                            hasAllPermissions = hasPhonePermission && (hasNotificationPermission || android.os.Build.VERSION.SDK_INT < 33) && hasUsageStatsPermission,
+                            onViewport = { top, bottom ->
+                                viewportTop = top
+                                viewportBottom = bottom
+                            },
+                            actionSlotHeight = actionSlotHeight,
+                            onFinishSlotPositioned = { pos, size ->
+                                finishSlotPos = pos
+                                finishSlotSize = size
+                            }
                         )
                     }
                 }
             }
         }
 
-        // The real navigation action is hosted by Scaffold.bottomBar.
+        // Restore the original shared action: interpolate measured anchors with pager progress.
+        // One actual CTA only; the slots are layout anchors, never clickable duplicates.
+        val start = footerSlotPos
+        val startSize = footerSlotSize
+        val end = finishSlotPos
+        val endSize = finishSlotSize
+        if (start != null && startSize != null) {
+            val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            val endFits = end != null && endSize != null && end.y >= viewportTop &&
+                end.y + maxOf(actionHeightPx, endSize.height) <= viewportBottom + 1f
+            val progress = if (pagerState.isScrollInProgress && end != null && endSize != null || endFits) (position - (lastPage - 1)).coerceIn(0f, 1f) else 0f
+            val target = end ?: start
+            val targetSize = endSize ?: startSize
+            val x = lerp(start.x, target.x, progress) - rootPosition.x
+            val y = lerp(start.y, target.y, progress) - rootPosition.y
+            val width = lerp(startSize.width.toFloat(), targetSize.width.toFloat(), progress)
+            val finalPage = pagerState.settledPage == lastPage
+            if (width > 0f) {
+                R132JourneyButton(
+                    finalPage = finalPage,
+                    enabled = !navigating && !finished && !pagerState.isScrollInProgress,
+                    onClick = {
+                        if (!navigating && !finished && !pagerState.isScrollInProgress) {
+                            if (pagerState.settledPage == lastPage) {
+                                finished = true
+                                onFinish()
+                            } else navigate(pagerState.settledPage + 1)
+                        }
+                    },
+                    modifier = Modifier
+                        .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                        .width(with(density) { width.toDp() })
+                        .onSizeChanged { actionHeightPx = it.height }
+                )
+            }
+        }
     }
 }
 
@@ -419,8 +471,8 @@ private fun BottomNavigationFooter(
     currentPage: Int,
     totalPages: Int,
     onPrev: () -> Unit,
-    canAdvance: Boolean,
-    onNext: () -> Unit
+    actionSlotHeight: Dp,
+    onFooterSlotPositioned: (Offset, IntSize) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     Column(
@@ -466,18 +518,15 @@ private fun BottomNavigationFooter(
         ) {
             AnimatedVisibility(
                 visible = currentPage > 0,
-                enter = fadeIn(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) +
-                        scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) +
-                        slideInHorizontally(initialOffsetX = { -it / 2 }, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)),
-                exit = fadeOut(animationSpec = tween(150)) +
-                       scaleOut(targetScale = 0.85f, animationSpec = tween(150)) +
-                       slideOutHorizontally(targetOffsetX = { -it / 2 }, animationSpec = tween(150))
+                enter = expandHorizontally(expandFrom = Alignment.Start, animationSpec = tween(320, easing = FastOutSlowInEasing)) +
+                        fadeIn(tween(240)) + scaleIn(initialScale = 0.85f, animationSpec = tween(320)),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.Start, animationSpec = tween(280)) + fadeOut(tween(180))
             ) {
                 ExpressiveOutlinedButton(
                     onClick = onPrev,
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
-                    modifier = Modifier.heightIn(min = 50.dp)
+                    modifier = Modifier.padding(end = 8.dp).heightIn(min = 50.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -489,8 +538,9 @@ private fun BottomNavigationFooter(
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
-            R132JourneyButton(currentPage == totalPages - 1, canAdvance, onNext, Modifier.weight(1f))
+            Box(Modifier.weight(1f).height(actionSlotHeight)
+                .onGloballyPositioned { onFooterSlotPositioned(it.positionInRoot(), it.size) }
+                .clearAndSetSemantics {})
         }
     }
 }
@@ -701,23 +751,32 @@ private fun WelcomeBalancePreview() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
     var style by remember { mutableStateOf(HomeCardStyle.read(prefs)) }
+    val hero = homeMetricColors(style, true, colors.primaryContainer, colors.onPrimaryContainer, colors.primaryContainer)
+    val cell = homeMetricColors(style, false, colors.primaryContainer, colors.onPrimaryContainer, colors.primaryContainer)
+    val heroTone by animateColorAsState(hero.surface, tween(350, easing = FastOutSlowInEasing), label = "previewHeroTone")
+    val cellTone by animateColorAsState(cell.surface, tween(350, easing = FastOutSlowInEasing), label = "previewCellTone")
+    val heroRadius by animateDpAsState(if (style == HomeCardStyle.Pure) 8.dp else HomeHeroRadius,
+        tween(350, easing = FastOutSlowInEasing), label = "previewHeroRadius")
+    val cellRadius by animateDpAsState(if (style == HomeCardStyle.Bento) HomeCellRadius else 8.dp,
+        tween(350, easing = FastOutSlowInEasing), label = "previewCellRadius")
+    // Keep content stable; choose a readable foreground against the actual animated tone.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = colors.primaryContainer,
             contentColor = colors.onPrimaryContainer) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val hero = homeMetricColors(style, true, colors.primaryContainer, colors.onPrimaryContainer, colors.primaryContainer)
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = hero.surface, contentColor = hero.foreground) {
+            Column(Modifier.padding(HomeHighlightedInset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(heroRadius), color = heroTone,
+                    contentColor = r133ReadableForeground(heroTone, hero.foreground)) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Saldo principal", style = MaterialTheme.typography.labelMedium)
                         Text("564.02 CUP", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                     }
                 }
-                val cell = homeMetricColors(style, false, colors.primaryContainer, colors.onPrimaryContainer, colors.primaryContainer)
                 listOf(listOf("Datos disponibles" to "8.11 GB", "Bono .CU" to "299 MB"),
                     listOf("Llamadas" to "35 Min", "Mensajes" to "82 SMS")).forEach { metrics ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         metrics.forEach { (title, value) ->
-                            Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = cell.surface, contentColor = cell.foreground) {
+                            Surface(Modifier.weight(1f), shape = RoundedCornerShape(cellRadius), color = cellTone,
+                                contentColor = r133ReadableForeground(cellTone, cell.foreground)) {
                                 Column(Modifier.padding(8.dp)) {
                                     Text(title, style = MaterialTheme.typography.labelSmall)
                                     Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -782,23 +841,6 @@ private fun WelcomeHighlightRow(
 // PAGE 1: FEATURES SHOWCASE
 // ----------------------------------------------------
 @Composable
-private fun JourneyPreview(title: String, detail: String, icon: ImageVector) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, contentDescription = null)
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(detail, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    Spacer(Modifier.height(20.dp))
-}
-
-@Composable
 private fun FeaturesShowcasePage() {
     val scrollState = rememberScrollState()
     ProgressiveFadedBox(
@@ -816,7 +858,6 @@ private fun FeaturesShowcasePage() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                JourneyPreview("Tus recursos de un vistazo", "Ejemplo · 8,50 GB disponibles, 120 CUP de saldo y 35 minutos", Icons.Rounded.Bolt)
                 Text(
                     text = "Todo Cubacel, en un lugar.",
                     style = MaterialTheme.typography.headlineMedium.copy(
@@ -950,7 +991,6 @@ private fun PermissionsPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-        JourneyPreview("Privacidad local", "Tú decides qué funciones habilitar. Sin algunos permisos, ciertas operaciones estarán limitadas.", Icons.Rounded.Shield)
         Text(
             text = "Tú tienes el control.",
             style = MaterialTheme.typography.headlineMedium.copy(
@@ -1433,12 +1473,18 @@ private fun FinishPage(
     hasAllPermissions: Boolean,
     permissionSummary: String,
     experienceSummary: String,
-    notificationsBlocked: Boolean
+    notificationsBlocked: Boolean,
+    onViewport: (Float, Float) -> Unit,
+    actionSlotHeight: Dp,
+    onFinishSlotPositioned: (Offset, IntSize) -> Unit
 ) {
     val scrollState = rememberScrollState()
     ProgressiveFadedBox(
         scrollState = scrollState,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().onGloballyPositioned {
+            val top = it.positionInRoot().y
+            onViewport(top, top + it.size.height)
+        }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val minHeight = maxHeight
@@ -1557,7 +1603,11 @@ private fun FinishPage(
                         textAlign = TextAlign.Center
                     )
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
+                Box(Modifier.fillMaxWidth().height(actionSlotHeight)
+                    .onGloballyPositioned { onFinishSlotPositioned(it.positionInRoot(), it.size) }
+                    .clearAndSetSemantics {})
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -1810,7 +1860,6 @@ private fun AlertsAndSyncPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                JourneyPreview("Así verás un aviso", "Ejemplo · Tu paquete vence en 2 días. Revisa tus recursos antes de renovar.", Icons.Rounded.NotificationsActive)
                 Text(
                     text = "Que nada te tome por sorpresa.",
                     style = MaterialTheme.typography.headlineMedium.copy(
