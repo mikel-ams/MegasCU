@@ -10,12 +10,21 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 ## [0.11.0_(267)] - 2026-11-29 — Estable
 
 ### Añadido
-- **Experiencia Expressive:** Bienvenida guiada, tutorial sobre la pantalla real y estilos Pure, Focus y Bento para personalizar Inicio.
-- **Widgets y accesos directos:** Vistas previas fieles, configuración visual de widgets y accesos tonales para saldo, datos e historial.
-- **Calendario:** Vista adaptativa de vencimientos con navegación mensual, eventos claros y estados accesibles.
+- **Inicio personalizable:** Estilos Pure, Focus y Bento.
+- **Guía interactiva:** Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.
+- **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
 
 ### Cambiado
-- **Interfaz:** Diseño Expressive aplicado a Inicio, Ajustes y ventanas, conservando las funciones y preferencias existentes.
+- **Bienvenida y Ajustes:** Recorrido de seis pantallas con un botón fijo para avanzar, buscador y opciones agrupadas en Ajustes.
+- **Calendario y consumo:** Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.
+- **Planes, consultas y Consejos:** Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema.
+- **Widgets y accesos directos:** Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.
+- **Acerca de y PIN:** Pantalla completa de información con acceso al historial e indicadores animados al escribir el PIN.
+
+### Corregido
+- **Compras:** Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.
+- **Restauración de widgets:** Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.
+- **Actualizaciones:** Detección del build desde el tag, el título o el APK, e indicador indeterminado cuando se desconoce el tamaño de la descarga.
 
 ---
 

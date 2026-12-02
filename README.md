@@ -128,6 +128,15 @@
 
 ---
 
+## Flujo de trabajo con ChatGPT, Codex y GitHub Actions
+
+1. **ChatGPT:** define el alcance, comparte referencias y prepara un prompt o diff con el SHA base, los criterios de aceptación y los archivos afectados.
+2. **Codex:** revisa el ZIP o diff contra el repositorio real, comprueba el estado local y adapta los fragmentos incompatibles. Mantiene las preferencias, el comportamiento y la paleta existente, y documenta qué pudo verificar.
+3. **Revisión:** antes de publicar, revisa el diff y las notas de versión. Las notas describen el resultado final desde el tag de la última release pública.
+4. **GitHub Actions:** ejecuta manualmente **Build signed APK** sobre la rama que contiene el commit revisado. Comprueba el SHA del run, descarga el APK y pruébalo antes de actualizar el borrador de la Release. Las credenciales de firma se gestionan en los secretos de GitHub.
+
+Para retomar el trabajo desde otra cuenta, lee [AGENTS.md](AGENTS.md) y [Next-IA.md](Next-IA.md).
+
 ## 📚 Documentación y Recursos del Proyecto
 
 * **[Descripción y Especificaciones de Release (APP_DESCRIPTION.md)](APP_DESCRIPTION.md):** Ficha técnica detallada, desglose arquitectónico, novedades de la versión actual (`0.9.0-beta_(255)`) y resumen funcional completo para notas de lanzamiento y publicación.

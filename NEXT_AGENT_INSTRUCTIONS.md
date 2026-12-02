@@ -1,3 +1,5 @@
+> Archivo histórico. Para el estado y flujo vigentes, lee [Next-IA.md](Next-IA.md).
+
 # Próximas instrucciones y estado de MegasCU
 
 ## Estado actual: 0.9.5-beta_(263)

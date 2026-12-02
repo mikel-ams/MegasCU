@@ -1,5 +1,14 @@
 # Instrucciones Persistentes (Reglas de Oro)
 
+## Registro de cambios en cada push
+
+Con cada commit que se suba, compara el candidato con la última release pública. Actualiza y sincroniza las notas visibles de la app, el CHANGELOG del repositorio y el borrador de GitHub. Usa Añadido, Cambiado y Corregido y entrega esa lista al usuario. Describe el resultado final para quien actualiza desde la release pública. Omite las idas y vueltas de pruebas y los cambios revertidos antes de publicar.
+
+## Continuidad del proyecto
+
+Lee [Next-IA.md](Next-IA.md) junto con estas instrucciones antes de trabajar. Describe el flujo vigente con ChatGPT, Codex y GitHub Actions, y el estado conocido de la próxima versión. Confirma el HEAD, la última release pública y los resultados del workflow en GitHub antes de usar un SHA o estado registrado allí. Las instrucciones explícitas del usuario determinan si se debe editar, compilar, hacer push o publicar.
+
+
 1. **Compilación Fresca en Release, Subida de APK y Enlaces de Descarga (Dual Upload):**
    - **Limpieza de APKs Residuales:** Antes de compilar, elimina siempre cualquier binario previo:
      ```bash
