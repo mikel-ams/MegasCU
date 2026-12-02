@@ -375,9 +375,8 @@ fun PlanesBottomSheet(
                         }
                     }
                 }
-            }
 
-            // Top fade overlay
+                // Top fade overlay
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

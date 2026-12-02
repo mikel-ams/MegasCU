@@ -98,7 +98,7 @@ internal fun Modifier.r132RecordEdges(state: LazyListState): Modifier {
 internal fun r132CategoryTransition(direction: Int): ContentTransform {
     val enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 10 * direction } + fadeIn(tween(240, delayMillis = 40))
     val exit = slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 * direction } + fadeOut(tween(160))
-    return (enter togetherWith exit).using(SizeTransform(clip = true) { _, _ -> tween(320, easing = FastOutSlowInEasing) })
+    return enter togetherWith exit
 }
 
 internal data class R132GuideTopic(val id: String, val label: String, val title: String, val icon: ImageVector, val content: @Composable () -> Unit)
