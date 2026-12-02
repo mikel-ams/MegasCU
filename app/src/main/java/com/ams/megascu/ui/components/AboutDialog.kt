@@ -533,8 +533,8 @@ fun AboutBottomSheet(
                                 Text(
                                     text = "Versión ${BuildConfig.VERSION_NAME}",
                                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    maxLines = 2,
+                                    softWrap = true,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     color = if (isDevModeEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
                                 )

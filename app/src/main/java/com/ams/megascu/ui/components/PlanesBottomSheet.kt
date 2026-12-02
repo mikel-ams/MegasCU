@@ -7,6 +7,7 @@ import androidx.compose.runtime.SideEffect
 
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -72,7 +73,12 @@ fun PlanesBottomSheet(
     onSelectPlan: (String) -> Unit,
     onRequestRefresh: (() -> Unit)? = null,
     disableBlur: Boolean = false,
-    onProgress: (Float) -> Unit = {}
+    onProgress: (Float) -> Unit = {},
+    simSlot: Int = 1,
+    isBusy: Boolean = false,
+    isEmulator: Boolean = false,
+    onConfirmedPurchase: ((String, Int, Int?) -> Unit)? = null,
+    initialPurchaseCode: String? = null
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
@@ -119,22 +125,39 @@ fun PlanesBottomSheet(
         )
     )
 
-    var expandedCategory by remember { mutableStateOf<String?>(null) }
+    fun subscriptionFor(slot: Int): Int? = com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, slot)
     var planToConfirm by remember { mutableStateOf<EtecsaPlan?>(null) }
+    var purchaseTarget by remember { mutableStateOf<Pair<Int, Int?>?>(null) }
+    fun selectPlan(plan: EtecsaPlan) {
+        if (isBusy || planToConfirm != null) return
+        purchaseTarget = simSlot to subscriptionFor(simSlot)
+        planToConfirm = plan
+    }
+    fun clearConfirmation() { planToConfirm = null; purchaseTarget = null }
+    LaunchedEffect(initialPurchaseCode) {
+        initialPurchaseCode?.let { code ->
+            categories.flatMap { it.plans }.firstOrNull { it.ussdCode == code }?.let { selectPlan(it) }
+        }
+    }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     if (planToConfirm != null) {
         val plan = planToConfirm!!
-        val priceStr = plan.price.replace(Regex("[^0-9.]"), "")
-        val priceVal = priceStr.toDoubleOrNull() ?: 0.0
-        val currentBalance = planStatus?.balanceCup ?: -1.0
-        
-        val canAfford = currentBalance == -1.0 || currentBalance >= priceVal
+        val priceVal = plan.price.trim().removeSuffix("CUP").trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
+        val currentBalance = planStatus?.balanceCup?.takeIf { it.isFinite() && it >= 0 } ?: -1.0
+        val target = purchaseTarget
+        val targetValid = target != null && target.first == simSlot && (isEmulator || (target.second != null && target.second == subscriptionFor(target.first)))
+        val canAfford = priceVal != null && (currentBalance < 0 || currentBalance >= priceVal)
         
         AlertDialog(
-            onDismissRequest = { planToConfirm = null },
+            onDismissRequest = { clearConfirmation() },
             modifier = Modifier.expressiveModalEntrance(),
-            title = { Text(if (canAfford) stringResource(R.string.confirm_purchase_title) else stringResource(R.string.insufficient_balance_title)) },
+            title = { Text(when {
+                !targetValid -> "SIM sin confirmar"
+                priceVal == null -> "Precio no válido"
+                !canAfford -> stringResource(R.string.insufficient_balance_title)
+                else -> stringResource(R.string.confirm_purchase_title)
+            }) },
             shape = RoundedCornerShape(28.dp),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,11 +170,14 @@ fun PlanesBottomSheet(
                             Text(plan.price, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Text(if (currentBalance < 0) "Saldo disponible: sin información"
+                    Text("SIM ${target?.first ?: simSlot}", style = MaterialTheme.typography.titleSmall)
+                    Text(if (currentBalance < 0) "Saldo sin consultar"
                         else "Saldo disponible: ${String.format(java.util.Locale.US, "%.2f", currentBalance)} CUP",
                         style = MaterialTheme.typography.bodyMedium)
                     val message = when {
-                        currentBalance < 0 -> "Comprueba tu saldo antes de continuar."
+                        !targetValid -> "La SIM no está disponible o cambió. Cancela y confirma de nuevo."
+                        priceVal == null -> "No se pudo verificar el precio."
+                        currentBalance < 0 -> "Saldo desconocido: la compra puede fallar. Comprueba tu saldo antes de continuar."
                         !canAfford -> "Saldo insuficiente para esta compra."
                         else -> "Saldo restante estimado: ${String.format(java.util.Locale.US, "%.2f", currentBalance - priceVal)} CUP"
                     }
@@ -163,11 +189,19 @@ fun PlanesBottomSheet(
                 }
             },
             confirmButton = {
-                if (canAfford) {
+                if (canAfford && targetValid && target != null) {
                     ExpressiveButton(
+                        enabled = !isBusy,
                         onClick = {
-                            onSelectPlan(plan.ussdCode)
-                            planToConfirm = null
+                            if (planToConfirm != plan || isBusy) return@ExpressiveButton
+                            if (!isEmulator && (target.second == null || subscriptionFor(target.first) != target.second)) {
+                                clearConfirmation()
+                                android.widget.Toast.makeText(context, "La SIM cambió. Confirma de nuevo.", android.widget.Toast.LENGTH_LONG).show()
+                                return@ExpressiveButton
+                            }
+                            clearConfirmation()
+                            if (onConfirmedPurchase != null) onConfirmedPurchase(plan.ussdCode, target.first, target.second)
+                            else onSelectPlan(plan.ussdCode)
                             onDismiss()
                         }
                     ) {
@@ -232,7 +266,7 @@ fun PlanesBottomSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             val listState = rememberLazyListState()
-            var selectedCategory by remember { mutableStateOf(categories.first().title) }
+            var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(categories.firstOrNull { category -> category.plans.any { it.ussdCode == initialPurchaseCode } }?.title ?: categories.first().title) }
             val density = LocalDensity.current
             val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 32.dp)
 
@@ -284,145 +318,58 @@ fun PlanesBottomSheet(
                                     SegmentOption(category.title, listOf("Datos", "Voz", "SMS")[index], category.icon)
                                 },
                                 selectedValue = selectedCategory,
-                                onItemSelected = { selectedCategory = it; expandedCategory = it },
+                                onItemSelected = { selectedCategory = it },
                                 showDotIndicator = false,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
 
-                    items(categories.filter { it.title == selectedCategory }) { category ->
-                    val isExpanded = expandedCategory == category.title
-                    val categoryInteraction = remember { MutableInteractionSource() }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = rememberExpressiveMorphShape(
-                            defaultRadius = 24.dp,
-                            pressedRadius = 12.dp,
-                            interactionSource = categoryInteraction
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isExpanded) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .expressivePressEffect(interactionSource = categoryInteraction)
-                                    .clickable(
-                                        interactionSource = categoryInteraction,
-                                        indication = null
+                    item(key = "selected_plan_catalog") {
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = selectedCategory,
+                            transitionSpec = {
+                                val direction = if (categories.indexOfFirst { it.title == targetState } > categories.indexOfFirst { it.title == initialState }) 1 else -1
+                                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ExpressiveMotion.Expand)) { it / 6 * direction } +
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ExpressiveMotion.Fade)))
+                                    .togetherWith(androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ExpressiveMotion.Expand)) { -it / 6 * direction } +
+                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ExpressiveMotion.Fade)))
+                            }, label = "planCategory"
+                        ) { categoryTitle ->
+                            val category = categories.first { it.title == categoryTitle }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(category.title, style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+                                if (category.description.isNotBlank()) {
+                                    Text(category.description, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+                                }
+                                category.plans.forEachIndexed { index, plan ->
+                                    val top = if (index == 0) 24.dp else 4.dp
+                                    val bottom = if (index == category.plans.lastIndex) 24.dp else 4.dp
+                                    val colors = MaterialTheme.colorScheme
+                                    Surface(
+                                        onClick = { if (plan.ussdCode.startsWith("*")) selectPlan(plan) },
+                                        enabled = !isBusy,
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        shape = RoundedCornerShape(top, top, bottom, bottom),
+                                        color = colors.surfaceContainerHigh,
+                                        contentColor = colors.onSurface
                                     ) {
-                                        expandedCategory = if (isExpanded) null else category.title
-                                    }
-                                    .padding(18.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (category.icon != null) {
-                                            Icon(
-                                                imageVector = category.icon,
-                                                contentDescription = category.title,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(26.dp)
-                                            )
-                                        } else if (category.iconText != null) {
-                                            Text(
-                                                text = category.iconText,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = category.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (category.description.isNotBlank()) {
-                                        Text(
-                                            text = category.description,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                            contentDescription = "Expandir",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                            AnimatedVisibility(visible = isExpanded) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), thickness = 1.dp, modifier = Modifier.padding(bottom = 6.dp))
-                                    category.plans.forEach { plan ->
-                                        Surface(
-                                            onClick = {
-                                                if (plan.ussdCode.startsWith("*")) {
-                                                    onSelectPlan(plan.ussdCode)
-                                                    onDismiss()
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = MaterialTheme.colorScheme.surface,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = plan.title,
-                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                    if (plan.description.isNotBlank()) {
-                                                        Text(
-                                                            text = plan.description,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Surface(
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = MaterialTheme.colorScheme.primaryContainer
-                                                ) {
-                                                    Text(
-                                                        text = plan.price,
-                                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                                    )
-                                                }
+                                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(plan.title, style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold)
+                                                if (plan.description.isNotBlank()) Text(plan.description,
+                                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                            }
+                                            Surface(shape = RoundedCornerShape(14.dp), color = colors.primaryContainer,
+                                                contentColor = colors.onPrimaryContainer) {
+                                                Text(plan.price, Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }

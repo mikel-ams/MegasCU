@@ -168,10 +168,11 @@ fun WidgetConfigScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -195,7 +196,7 @@ fun WidgetConfigScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Column(
                         Modifier.fillMaxWidth().padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -209,6 +210,8 @@ fun WidgetConfigScreen(
 
                 Text("Información del widget", style = MaterialTheme.typography.labelLarge)
                 ExpressiveOptionGrid(selectedId = selectedParam, onSelected = { selectedParam = it })
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),

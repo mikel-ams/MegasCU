@@ -1,5 +1,7 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -67,7 +69,7 @@ fun PinSetupDialog(
             tonalElevation = 6.dp
         ) {
             Column(
-                modifier = Modifier.padding(26.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
@@ -139,7 +141,7 @@ fun PinSetupDialog(
                         val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                         Surface(
-                            shape = CircleShape,
+                            shape = if (isFilled) ResultPinIndicatorShape else CircleShape,
                             color = indicatorColor,
                             modifier = Modifier.size(sizeDp)
                         ) {}
@@ -158,81 +160,22 @@ fun PinSetupDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // Expressive Spacious Numpad
-                val keys = listOf(
-                    listOf("1", "2", "3"),
-                    listOf("4", "5", "6"),
-                    listOf("7", "8", "9"),
-                    listOf("", "0", "DEL")
-                )
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    for (row in keys) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            for (key in row) {
-                                if (key.isEmpty()) {
-                                    Spacer(modifier = Modifier.size(68.dp, 52.dp))
-                                } else {
-                                    val keyInteraction = remember { MutableInteractionSource() }
-                                    val keyShape = rememberExpressiveMorphShape(
-                                        defaultRadius = 18.dp,
-                                        pressedRadius = 8.dp,
-                                        interactionSource = keyInteraction
-                                    )
-                                    Surface(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            if (key == "DEL") {
-                                                if (currentInput.isNotEmpty()) {
-                                                    val updated = currentInput.dropLast(1)
-                                                    if (step == 1) pin = updated else confirmPin = updated
-                                                    error = false
-                                                }
-                                            } else {
-                                                if (currentInput.length < 4) {
-                                                    val updated = currentInput + key
-                                                    if (step == 1) pin = updated else confirmPin = updated
-                                                    error = false
-                                                }
-                                            }
-                                        },
-                                        interactionSource = keyInteraction,
-                                        shape = keyShape,
-                                        color = if (key == "DEL") MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                                                else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.50f),
-                                        modifier = Modifier
-                                            .size(68.dp, 52.dp)
-                                            .expressivePressEffect(interactionSource = keyInteraction)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (key == "DEL") {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                                                    contentDescription = "Borrar",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = key,
-                                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                ExpressivePinKeypad(remaining = 4 - currentInput.length) { key ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (key == "DEL") {
+                        if (currentInput.isNotEmpty()) {
+                            val updated = currentInput.dropLast(1)
+                            if (step == 1) pin = updated else confirmPin = updated
+                            error = false
+                        }
+                    } else {
+                        if (currentInput.length < 4) {
+                            val updated = currentInput + key
+                            if (step == 1) pin = updated else confirmPin = updated
+                            error = false
                         }
                     }
                 }
-
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Row(

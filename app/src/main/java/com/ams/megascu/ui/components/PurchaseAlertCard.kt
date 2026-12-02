@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,7 +52,7 @@ fun PurchaseAlertCard(
 
     val context = LocalContext.current
     val cardInteraction = remember { MutableInteractionSource() }
-    val redColor = Color(0xFFE53935)
+    val redColor = MaterialTheme.colorScheme.error
 
     Card(
         modifier = modifier
@@ -156,11 +157,11 @@ fun PurchaseAlertCard(
             if (alertState.isUnifiedAlert) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     // Item 1: Recarga de Saldo (Tarjeta con tono rojo)
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                         color = redColor.copy(alpha = 0.10f),
                         border = BorderStroke(1.dp, redColor.copy(alpha = 0.30f)),
                         modifier = Modifier.fillMaxWidth()
@@ -215,7 +216,7 @@ fun PurchaseAlertCard(
                                 onClick = { PurchaseAlertHelper.launchTransfermovil(context) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(40.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("alert_open_transfermovil_unified"),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -240,7 +241,7 @@ fun PurchaseAlertCard(
 
                     // Item 2: Renovación de Paquetes
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
@@ -291,7 +292,7 @@ fun PurchaseAlertCard(
                                 onClick = { onScrollToCatalog?.invoke() },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(40.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("alert_scroll_catalog_unified"),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -330,7 +331,7 @@ fun PurchaseAlertCard(
                         onClick = { PurchaseAlertHelper.launchTransfermovil(context) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("alert_open_transfermovil_single"),
                         shape = CircleShape,
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -367,7 +368,7 @@ fun PurchaseAlertCard(
                         onClick = { onScrollToCatalog?.invoke() },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("alert_scroll_catalog_single"),
                         shape = CircleShape,
                         colors = ButtonDefaults.filledTonalButtonColors(

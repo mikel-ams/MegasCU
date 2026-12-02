@@ -161,7 +161,7 @@ fun WidgetPromptDialog(
                             Icon(
                                 imageVector = Icons.Rounded.Widgets,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier
                                     .padding(8.dp)
                                     .size(20.dp)
@@ -179,7 +179,7 @@ fun WidgetPromptDialog(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "¡Añade el Widget a tu Pantalla de Inicio!",
+                        text = "Tus recursos, siempre a mano",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 20.sp
@@ -211,26 +211,29 @@ fun WidgetPromptDialog(
                         if (appWidgetManager.isRequestPinAppWidgetSupported) {
                             ExpressiveButton(
                                 onClick = {
-                                    appWidgetManager.requestPinAppWidget(myProvider, null, null)
-                                    onDismiss()
+                                    val requested = appWidgetManager.requestPinAppWidget(myProvider, null, null)
+                                    android.widget.Toast.makeText(context,
+                                        if (requested) "Confirma el widget en el lanzador" else "El lanzador no aceptó la solicitud",
+                                        android.widget.Toast.LENGTH_LONG).show()
+                                    if (requested) onDismiss()
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp),
+                                    .heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Añadir Widget Automáticamente",
+                                    text = "Solicitar widget",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
+                                    color = MaterialTheme.colorScheme.onPrimary
                                 )
                             }
 
@@ -245,7 +248,7 @@ fun WidgetPromptDialog(
                             .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("Entendido, lo haré luego")
+                        Text("Ahora no")
                     }
                 }
             }

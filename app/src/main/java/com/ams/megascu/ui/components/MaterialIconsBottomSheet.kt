@@ -31,7 +31,10 @@ data class MaterialIconEntry(
     val imageVector: ImageVector,
     val category: String = "General",
     val uiLocations: String = ""
-)
+) {
+    val codeReference: String get() = if (name in setOf("ArrowBack", "ArrowForward", "ArrowForwardIos", "Backspace", "Chat", "HelpOutline", "KeyboardArrowRight", "MenuBook", "Message", "ShowChart"))
+        "Icons.AutoMirrored.Rounded.$name" else "Icons.Rounded.$name"
+}
 
 object MaterialIconsCatalog {
     val iconsList = listOf(
@@ -141,6 +144,8 @@ fun MaterialIconsBottomSheet(
     var selectedCategory by remember { mutableStateOf("Todos") }
     var selectedTintToken by remember { mutableStateOf("Primary") } // Primary, Secondary, Tertiary, Error
     var selectedIconForInfo by remember { mutableStateOf<MaterialIconEntry?>(null) }
+    var gridMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
 
     val categories = remember {
         listOf("Todos", "Acción", "Navegación", "Finanzas", "Datos", "Red", "Comunicación", "Alertas", "Seguridad", "Ajustes", "Gráficos", "Hardware", "Servicios", "General")
@@ -388,20 +393,51 @@ fun MaterialIconsBottomSheet(
                     }
                 }
             }
-
-            // List of Icons
-            items(filteredIcons, key = { it.name }) { iconEntry ->
-                IconCatalogItemRow(
-                    item = iconEntry,
-                    tintColor = activeTintColor,
-                    onShowInfo = { selectedIconForInfo = iconEntry },
-                    onCopyCode = {
-                        val clipManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        val clip = android.content.ClipData.newPlainText("Compose Icon", "Icons.Rounded.${iconEntry.name}")
-                        clipManager.setPrimaryClip(clip)
-                        android.widget.Toast.makeText(context, "Copiado: Icons.Rounded.${iconEntry.name}", android.widget.Toast.LENGTH_SHORT).show()
-                    }
+            item {
+                ConnectedSegmentedGroup(
+                    items = listOf(SegmentOption("list", "Lista", null), SegmentOption("grid", "Cuadrícula", null)),
+                    selectedValue = if (gridMode) "grid" else "list",
+                    onItemSelected = { gridMode = it == "grid" }, showDotIndicator = false,
+                    modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (filteredIcons.isEmpty()) {
+                item { Text("No se encontraron iconos.", style = MaterialTheme.typography.bodyMedium) }
+            } else if (gridMode) {
+                items(filteredIcons.chunked(columns), key = { row -> "grid_" + row.first().codeReference }) { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { entry ->
+                            Surface(onClick = { selectedIconForInfo = entry },
+                                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 80.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                                    Icon(entry.imageVector, contentDescription = null, tint = activeTintColor,
+                                        modifier = Modifier.size(28.dp))
+                                    Text(entry.name, style = MaterialTheme.typography.labelSmall,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            } else {
+                items(filteredIcons, key = { it.codeReference }) { iconEntry ->
+                    IconCatalogItemRow(
+                        item = iconEntry,
+                        tintColor = activeTintColor,
+                        onShowInfo = { selectedIconForInfo = iconEntry },
+                        onCopyCode = {
+                            val clipManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = android.content.ClipData.newPlainText("Compose Icon", iconEntry.codeReference)
+                            clipManager.setPrimaryClip(clip)
+                            android.widget.Toast.makeText(context, "Copiado: ${iconEntry.codeReference}", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
             }
         }
     }
@@ -505,14 +541,14 @@ fun MaterialIconsBottomSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Icons.Rounded.${iconEntry.name}",
+                                text = iconEntry.codeReference,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                 color = MaterialTheme.colorScheme.primary
                             )
                             ExpressiveOutlinedButton(
                                 onClick = {
                                     val clipManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    val clip = android.content.ClipData.newPlainText("Compose Icon", "Icons.Rounded.${iconEntry.name}")
+                                    val clip = android.content.ClipData.newPlainText("Compose Icon", iconEntry.codeReference)
                                     clipManager.setPrimaryClip(clip)
                                     android.widget.Toast.makeText(context, "Copiado al portapapeles", android.widget.Toast.LENGTH_SHORT).show()
                                 },

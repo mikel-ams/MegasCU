@@ -642,6 +642,10 @@ fun ConsumoYRegistrosCard(
 
     var selectedBarIndex by remember { mutableStateOf<Int?>(null) }
     var isRegistrosExpanded by remember { mutableStateOf(false) }
+    val recordsRotation by androidx.compose.animation.core.animateFloatAsState(
+        if (isRegistrosExpanded) 180f else 0f, tween(ExpressiveMotion.Fade), label = "recordsArrow")
+    val recordsRadius by androidx.compose.animation.core.animateDpAsState(
+        if (isRegistrosExpanded) 24.dp else 16.dp, tween(ExpressiveMotion.Expand), label = "recordsRadius")
     val haptic = LocalHapticFeedback.current
 
     val weeklyTotalGb = chartData.sumOf { it.second.toDouble() }.toFloat()
@@ -1153,7 +1157,9 @@ fun ConsumoYRegistrosCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(recordsRadius))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .expressiveClick { isRegistrosExpanded = !isRegistrosExpanded }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1188,10 +1194,10 @@ fun ConsumoYRegistrosCard(
                                 }
                             }
                             Icon(
-                                imageVector = if (isRegistrosExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = if (isRegistrosExpanded) "Contraer registros" else "Expandir registros",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier.size(20.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = recordsRotation }
                             )
                         }
 

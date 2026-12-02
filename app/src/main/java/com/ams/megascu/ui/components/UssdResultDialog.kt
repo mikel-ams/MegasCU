@@ -101,7 +101,19 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
                     ExpressiveTextButton(onClick = { showRaw = !showRaw }) {
                         Text(if (showRaw) "Ocultar respuesta original" else "Ver respuesta original de Cubacel")
                     }
-                    if (showRaw) Text(success.rawResponse, style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.animation.AnimatedVisibility(visible = showRaw,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ExpressiveMotion.Fade)) +
+                            androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(ExpressiveMotion.Expand)),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ExpressiveMotion.Fade)) +
+                            androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(ExpressiveMotion.Expand))) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface) {
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(success.rawResponse, Modifier.fillMaxWidth().padding(12.dp),
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
                 }
             }
         },

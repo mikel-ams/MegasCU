@@ -551,6 +551,8 @@ private fun ConfigSlider(
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Text(String.format(java.util.Locale.US, "%.2f", value),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         Slider(
             value = value,

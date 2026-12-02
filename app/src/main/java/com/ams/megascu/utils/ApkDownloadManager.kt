@@ -45,7 +45,7 @@ object ApkDownloadManager {
         context: Context,
         downloadUrl: String,
         versionName: String,
-        estimatedSizeBytes: Long = 0L,
+        @Suppress("UNUSED_PARAMETER") estimatedSizeBytes: Long = 0L,
         expectedSha256: String? = null,
         onProgress: (bytesDownloaded: Long, totalBytes: Long, progress: Float) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
@@ -114,7 +114,7 @@ object ApkDownloadManager {
                 )
             }
 
-            val totalBytes = if (remoteLength > 0) remoteLength else estimatedSizeBytes
+            val totalBytes = remoteLength
 
             val sanitizedVersion = versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
             val downloadDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir, "updates").apply {
@@ -155,6 +155,8 @@ object ApkDownloadManager {
             output.flush()
             output.close()
             input.close()
+
+            onProgress(totalDownloaded, totalBytes, -2f)
 
             // 2. Validación criptográfica rigurosa post-descarga (SHA-256 + Firma Digital + PackageName)
             val validation = ApkSecurityValidator.verifyApk(

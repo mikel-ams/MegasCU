@@ -248,20 +248,8 @@ private fun ExpirationCalendarSheet(
         Column(
             Modifier.fillMaxWidth()
                 .heightIn(max = (config.screenHeightDp - 40).coerceAtLeast(240).dp)
-                .drawWithContent {
-                    drawContent()
-                    val edge = 24.dp.toPx().coerceAtMost(size.height / 2f)
-                    if (edge > 0f && topFade > 0f) {
-                        drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = topFade), sheetColor.copy(alpha = 0f)), startY = 0f, endY = edge), size = Size(size.width, edge))
-                    }
-                    if (edge > 0f && bottomFade > 0f) {
-                        val start = size.height - edge
-                        drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = 0f), sheetColor.copy(alpha = bottomFade)), startY = start, endY = size.height), topLeft = Offset(0f, start), size = Size(size.width, edge))
-                    }
-                }
-                .verticalScroll(scrollState)
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -294,9 +282,6 @@ private fun ExpirationCalendarSheet(
                     }
                 }
             }
-            CalendarHero(today, nextDate, confirmed.filter { it.date == nextDate }, events.isNotEmpty())
-
-            val grid: @Composable () -> Unit = {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -316,6 +301,26 @@ private fun ExpirationCalendarSheet(
                         Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Mes siguiente")
                     }
                 }
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .drawWithContent {
+                        drawContent()
+                        val edge = 24.dp.toPx().coerceAtMost(size.height / 2f)
+                        if (edge > 0f && topFade > 0f) {
+                            drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = topFade), sheetColor.copy(alpha = 0f)), startY = 0f, endY = edge), size = Size(size.width, edge))
+                        }
+                        if (edge > 0f && bottomFade > 0f) {
+                            val start = size.height - edge
+                            drawRect(Brush.verticalGradient(listOf(sheetColor.copy(alpha = 0f), sheetColor.copy(alpha = bottomFade)), startY = start, endY = size.height), topLeft = Offset(0f, start), size = Size(size.width, edge))
+                        }
+                    }
+                    .verticalScroll(scrollState)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+            CalendarHero(today, nextDate, confirmed.filter { it.date == nextDate }, events.isNotEmpty())
+
+            val grid: @Composable () -> Unit = {
                 AnimatedContent(
                     targetState = month,
                     transitionSpec = {
@@ -411,6 +416,7 @@ private fun ExpirationCalendarSheet(
             } else {
                 grid()
                 details()
+            }
             }
         }
     }

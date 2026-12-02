@@ -53,7 +53,8 @@ fun ConsultasSection(
     onExecuteConsulta: (code: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
     disableBlur: Boolean = false,
-    isBusy: Boolean = false
+    isBusy: Boolean = false,
+    activeQuery: com.ams.megascu.ui.viewmodel.UssdUiState.Executing? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val items = remember {
@@ -194,16 +195,20 @@ fun ConsultasSection(
                 ) {
                     ConsultaCard(
                         item = mainItems[i],
+                        enabled = !isBusy,
+                        loading = activeQuery?.let { it.code == mainItems[i].ussdCode && it.title == mainItems[i].title } == true,
                         valueText = mainItems[i].getValueText(planStatus),
-                        onClick = { onExecuteConsulta(mainItems[i].ussdCode, mainItems[i].title) },
+                        onClick = { if (!isBusy) onExecuteConsulta(mainItems[i].ussdCode, mainItems[i].title) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                     )
                     ConsultaCard(
                         item = mainItems[i + 1],
+                        enabled = !isBusy,
+                        loading = activeQuery?.let { it.code == mainItems[i + 1].ussdCode && it.title == mainItems[i + 1].title } == true,
                         valueText = mainItems[i + 1].getValueText(planStatus),
-                        onClick = { onExecuteConsulta(mainItems[i + 1].ussdCode, mainItems[i + 1].title) },
+                        onClick = { if (!isBusy) onExecuteConsulta(mainItems[i + 1].ussdCode, mainItems[i + 1].title) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -218,8 +223,10 @@ fun ConsultasSection(
                 ) {
                     ConsultaCard(
                         item = mainItems[i],
+                        enabled = !isBusy,
+                        loading = activeQuery?.let { it.code == mainItems[i].ussdCode && it.title == mainItems[i].title } == true,
                         valueText = mainItems[i].getValueText(planStatus),
-                        onClick = { onExecuteConsulta(mainItems[i].ussdCode, mainItems[i].title) },
+                        onClick = { if (!isBusy) onExecuteConsulta(mainItems[i].ussdCode, mainItems[i].title) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -254,6 +261,8 @@ fun ConsultasSection(
                         ) {
                             ConsultaCard(
                                 item = extraItems[i],
+                                enabled = !isBusy,
+                                loading = activeQuery?.let { it.code == extraItems[i].ussdCode && it.title == extraItems[i].title } == true,
                                 valueText = extraItems[i].getValueText(planStatus),
                                 onClick = { if (!isBusy) onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
                                 modifier = Modifier
@@ -262,6 +271,8 @@ fun ConsultasSection(
                             )
                             ConsultaCard(
                                 item = extraItems[i + 1],
+                                enabled = !isBusy,
+                                loading = activeQuery?.let { it.code == extraItems[i + 1].ussdCode && it.title == extraItems[i + 1].title } == true,
                                 valueText = extraItems[i + 1].getValueText(planStatus),
                                 onClick = { if (!isBusy) onExecuteConsulta(extraItems[i + 1].ussdCode, extraItems[i + 1].title) },
                                 modifier = Modifier
@@ -282,6 +293,8 @@ fun ConsultasSection(
                         ) {
                             ConsultaCard(
                                 item = extraItems[i],
+                                enabled = !isBusy,
+                                loading = activeQuery?.let { it.code == extraItems[i].ussdCode && it.title == extraItems[i].title } == true,
                                 valueText = extraItems[i].getValueText(planStatus),
                                 onClick = { if (!isBusy) onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
                                 modifier = Modifier
@@ -332,7 +345,9 @@ fun ConsultaCard(
     item: ConsultaItem,
     valueText: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val cardInteraction = remember { MutableInteractionSource() }
@@ -343,6 +358,7 @@ fun ConsultaCard(
     )
 
     Card(
+        enabled = enabled,
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
@@ -405,7 +421,8 @@ fun ConsultaCard(
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
-            Icon(
+            if (loading) CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            else Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),

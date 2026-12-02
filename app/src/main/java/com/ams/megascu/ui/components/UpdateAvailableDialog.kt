@@ -71,7 +71,7 @@ fun UpdateAvailableDialog(
     val changelogScrollState = rememberScrollState()
 
     var downloadStatus by remember { mutableStateOf(DownloadStatus.IDLE) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var downloadProgress by remember { mutableFloatStateOf(-1f) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalSizeBytes by remember { mutableLongStateOf(0L) }
     var downloadedApkFile by remember { mutableStateOf<File?>(null) }
@@ -97,7 +97,7 @@ fun UpdateAvailableDialog(
         if (isSimulation) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             downloadStatus = DownloadStatus.DOWNLOADING
-            downloadProgress = 0f
+            downloadProgress = -1f
             downloadedBytes = 0L
             downloadErrorMessage = null
             val simulatedMb = if (updateResult.apkSizeMb > 0f) updateResult.apkSizeMb else 14.5f
@@ -130,30 +130,22 @@ fun UpdateAvailableDialog(
 
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         downloadStatus = DownloadStatus.DOWNLOADING
-        downloadProgress = 0f
+        downloadProgress = -1f
         downloadedBytes = 0L
         downloadErrorMessage = null
 
-        val estimatedBytes = if (updateResult.apkSizeMb > 0f) {
-            (updateResult.apkSizeMb * 1024 * 1024).toLong()
-        } else {
-            0L
-        }
-        totalSizeBytes = estimatedBytes
+        totalSizeBytes = 0L
 
         downloadJob = coroutineScope.launch {
             val result = ApkDownloadManager.downloadApk(
                 context = context,
                 downloadUrl = downloadUrl,
                 versionName = updateResult.latestVersionName,
-                estimatedSizeBytes = estimatedBytes,
                 expectedSha256 = updateResult.sha256Checksum
             ) { downloaded, total, progress ->
                 downloadedBytes = downloaded
-                if (total > 0) totalSizeBytes = total
-                if (progress >= 0f) {
-                    downloadProgress = progress
-                }
+                totalSizeBytes = total
+                downloadProgress = progress
             }
 
             result.fold(
@@ -545,8 +537,12 @@ fun UpdateAvailableDialog(
                                     )
                                     val percentInt = (downloadProgress * 100).toInt()
                                     Text(
-                                        text = if (percentInt > 0) "$percentInt%" else "Calculando...",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        text = when {
+                                            downloadProgress == -2f -> "Verificando…"
+                                            downloadProgress >= 0f -> "$percentInt%"
+                                            else -> "En curso…"
+                                        },
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -554,22 +550,28 @@ fun UpdateAvailableDialog(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 // Material M3 Expressive Wavy Progress Bar
-                                LinearWavyProgressIndicator(
-                                    progress = if (downloadProgress > 0f) downloadProgress else 0.05f,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(12.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                    strokeWidth = 4.dp,
-                                    amplitude = 0.6.dp,
-                                    waveLength = 20.dp
-                                )
+                                if (downloadProgress >= 0f) {
+                                    LinearWavyProgressIndicator(
+                                        progress = downloadProgress.coerceIn(0f, 1f),
+                                        modifier = Modifier.fillMaxWidth().height(12.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                        strokeWidth = 4.dp,
+                                        amplitude = 0.6.dp,
+                                        waveLength = 20.dp
+                                    )
+                                } else {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth().height(12.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                    )
+                                }
 
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 val downloadedMb = downloadedBytes / (1024f * 1024f)
-                                val totalMb = if (totalSizeBytes > 0) totalSizeBytes / (1024f * 1024f) else effectiveSizeMb
+                                val totalMb = if (totalSizeBytes > 0) totalSizeBytes / (1024f * 1024f) else 0f
                                 Text(
                                     text = if (totalMb > 0f) {
                                         "%.1f MB de %.1f MB".format(downloadedMb, totalMb)

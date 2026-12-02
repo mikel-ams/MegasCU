@@ -94,8 +94,13 @@ internal fun ExpressiveGuideCard(title: String, icon: ImageVector, disableBlur: 
     var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(ExpressiveMotion.Fade), label = "guideArrow")
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = if (expanded) colors.secondaryContainer else colors.surfaceContainerHigh,
+    val radius by androidx.compose.animation.core.animateDpAsState(if (expanded) 28.dp else 20.dp,
+        tween(ExpressiveMotion.Expand), label = "guideCorner")
+    val container by androidx.compose.animation.animateColorAsState(
+        if (expanded) colors.secondaryContainer else colors.surfaceContainerHigh,
+        tween(ExpressiveMotion.Fade), label = "guideColor")
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(radius),
+        color = container,
         contentColor = if (expanded) colors.onSecondaryContainer else colors.onSurface) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).expressiveClick { expanded = !expanded },
@@ -108,10 +113,23 @@ internal fun ExpressiveGuideCard(title: String, icon: ImageVector, disableBlur: 
                 enter = fadeIn(tween(ExpressiveMotion.Fade)) + expandVertically(tween(ExpressiveMotion.Expand)),
                 exit = fadeOut(tween(ExpressiveMotion.Fade)) + shrinkVertically(tween(ExpressiveMotion.Expand))) {
                 val blur by transition.animateDp(transitionSpec = { tween(ExpressiveMotion.Fade) }, label = "guideBlur") { state ->
-                    if (disableBlur || android.os.Build.VERSION.SDK_INT < 31 || state == EnterExitState.Visible) 0.dp else 6.dp
+                    if (disableBlur || android.os.Build.VERSION.SDK_INT < 31 || !android.animation.ValueAnimator.areAnimatorsEnabled() || state == EnterExitState.Visible) 0.dp else 6.dp
                 }
                 Column(Modifier.fillMaxWidth().blur(blur), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
             }
         }
     }
+}
+
+/** Visual only: shared masked PIN indicator. No PIN digits are rendered. */
+internal val ResultPinIndicatorShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val radius = minOf(size.width, size.height) / 2f
+    repeat(96) { i ->
+        val angle = i * 2.0 * Math.PI / 96.0
+        val r = radius * (0.92 + 0.08 * kotlin.math.cos(8.0 * angle))
+        val x = size.width / 2f + (r * kotlin.math.cos(angle)).toFloat()
+        val y = size.height / 2f + (r * kotlin.math.sin(angle)).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
 }

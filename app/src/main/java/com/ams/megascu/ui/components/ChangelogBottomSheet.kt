@@ -838,13 +838,16 @@ fun PreviousChangelogCard(item: ChangelogVersion) {
         label = "arrowRotation"
     )
 
+    val radius by androidx.compose.animation.core.animateDpAsState(if (isExpanded) 24.dp else 20.dp,
+        tween(ExpressiveMotion.Expand), label = "changelogRadius")
+    val colors = MaterialTheme.colorScheme
+    val container by androidx.compose.animation.animateColorAsState(
+        if (isExpanded) colors.secondaryContainer else colors.surfaceContainerHigh,
+        tween(ExpressiveMotion.Fade), label = "changelogContainer")
     Card(
-        modifier = Modifier
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(radius),
+        colors = CardDefaults.cardColors(containerColor = container),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
     ) {
         Column(

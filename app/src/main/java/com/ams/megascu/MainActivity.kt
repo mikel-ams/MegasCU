@@ -481,6 +481,13 @@ fun MegasMainApp(
         }
     }
     var pendingPurchaseCode by remember { mutableStateOf<String?>(null) }
+    var pendingPurchaseSim by remember { mutableStateOf<Pair<Int, Int?>?>(null) }
+    var quickPurchaseCode by remember { mutableStateOf<String?>(null) }
+    fun requestPurchaseAuth(code: String, slot: Int, subscription: Int?) {
+        if (pendingPurchaseCode != null) return
+        pendingPurchaseSim = slot to subscription
+        pendingPurchaseCode = code
+    }
     val isSimpleMode by viewModel.isSimpleMode.collectAsStateWithLifecycle()
     val useAlternativeUsageEstimator by viewModel.useAlternativeUsageEstimator.collectAsStateWithLifecycle()
     val smsAlertsEnabled by viewModel.smsAlertsEnabled.collectAsStateWithLifecycle()
@@ -1119,6 +1126,7 @@ fun MegasMainApp(
                                     planStatus = planStatus,
                                     disableBlur = disableBlurEffects,
                                     isBusy = isAnyUssdRunning,
+                                    activeQuery = ussdState as? UssdUiState.Executing,
                                     onExecuteConsulta = { code, title -> if (!isAnyUssdRunning) safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } }
                                 )
 
@@ -1132,8 +1140,12 @@ fun MegasMainApp(
                                     isPinProtected = isQuickActionProtected,
                                     onConfigureClick = { showQuickActionSelector = true },
                                     onExecuteClick = { code ->
-                                        if (securityEnabled && (protectionScope == "PURCHASES" || protectionScope == "BOTH") && code.contains("*133*")) {
-                                            pendingPurchaseCode = code
+                                        if (isAnyUssdRunning || viewModel.ussdExecutor.isBusy()) return@MainActionButton
+                                        if (code.startsWith("*133*") && code !in setOf("*133*1#", "*133*2#", "*133*3#")) {
+                                            quickPurchaseCode = code
+                                            showPlanesSheet = true
+                                        } else if (code.startsWith("*133*") && securityEnabled && (protectionScope == "PURCHASES" || protectionScope == "BOTH")) {
+                                            requestPurchaseAuth(code, selectedSimSlot, com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, selectedSimSlot))
                                         } else {
                                             val title = if (quickActionLabel.isNotBlank()) quickActionLabel else "Consulta Rápida"
                                             safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot, showLoading = false) }
@@ -1182,12 +1194,20 @@ fun MegasMainApp(
             if (showPlanesSheet) {
                 PlanesBottomSheet(
                     planStatus = planStatus,
-                    onDismiss = { showPlanesSheet = false },
-                    onSelectPlan = { code -> 
-                        if (securityEnabled && (protectionScope == "PURCHASES" || protectionScope == "BOTH")) {
-                            pendingPurchaseCode = code
+                    onDismiss = { showPlanesSheet = false; quickPurchaseCode = null },
+                    simSlot = selectedSimSlot,
+                    isBusy = isAnyUssdRunning || viewModel.ussdExecutor.isBusy(),
+                    isEmulator = viewModel.ussdExecutor.isEmulator(),
+                    initialPurchaseCode = quickPurchaseCode,
+                    onSelectPlan = { /* compatibility: production uses onConfirmedPurchase */ },
+                    onConfirmedPurchase = { code, slot, subscription ->
+                        if (slot != selectedSimSlot || (!viewModel.ussdExecutor.isEmulator() &&
+                                (subscription == null || subscription != com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, slot)))) {
+                            android.widget.Toast.makeText(context, "La SIM cambió. Confirma de nuevo.", android.widget.Toast.LENGTH_LONG).show()
+                        } else if (securityEnabled && (protectionScope == "PURCHASES" || protectionScope == "BOTH")) {
+                            requestPurchaseAuth(code, slot, subscription)
                         } else {
-                            safeRunUssd { viewModel.executePurchaseUssd(code, selectedSimSlot) }
+                            safeRunUssd { viewModel.executePurchaseUssd(code, slot) }
                         }
                         showPlanesSheet = false 
                     },
@@ -1229,10 +1249,22 @@ fun MegasMainApp(
                     correctPin = securityPin,
                     biometricsEnabled = biometricsEnabled,
                     onAuthSuccess = {
-                        viewModel.executePurchaseUssd(pendingPurchaseCode!!, selectedSimSlot)
+                        val code = pendingPurchaseCode
+                        val target = pendingPurchaseSim
                         pendingPurchaseCode = null
+                        pendingPurchaseSim = null
+                        if (code != null && target != null) {
+                            val (slot, subscription) = target
+                            val current = com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, slot)
+                            if (slot == selectedSimSlot && ((subscription != null && subscription == current) ||
+                                    viewModel.ussdExecutor.isEmulator())) {
+                                safeRunUssd { viewModel.executePurchaseUssd(code, slot) }
+                            } else {
+                                android.widget.Toast.makeText(context, "La SIM cambió o no está disponible. Confirma la compra de nuevo.", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
                     },
-                    onDismiss = { pendingPurchaseCode = null }
+                    onDismiss = { pendingPurchaseCode = null; pendingPurchaseSim = null }
                 )
             }
 

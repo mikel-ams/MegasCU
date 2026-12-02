@@ -46,9 +46,9 @@ fun generateSingleItemReport(item: ContrastCheckItem, themeMode: String): String
     val fgHex = formatColorHex(item.foregroundColor)
     val bgHex = formatColorHex(item.backgroundColor)
     val action = if (item.isDarkTheme) {
-        "Aclarar color de texto (FG) o aumentar luminancia para superar 4.5:1."
+        "Aumentar contraste del primer plano para alcanzar ${item.use.minimum}:1."
     } else {
-        "Oscurecer color de texto (FG) o aumentar contraste con el fondo para superar 4.5:1."
+        "Aumentar contraste del primer plano para alcanzar ${item.use.minimum}:1."
     }
     return buildString {
         appendLine("--- INFORME DE COLOR PARA REVISIÓN ---")
@@ -58,13 +58,14 @@ fun generateSingleItemReport(item: ContrastCheckItem, themeMode: String): String
         appendLine("Color de Texto (FG): $fgHex")
         appendLine("Color de Fondo (BG): $bgHex")
         appendLine("Ratio de Contraste Actual: ${String.format(Locale.US, "%.2f", item.ratio)}:1 (${item.rating})")
-        appendLine("Estado WCAG: ${if (item.ratio >= 4.5) "CUMPLE (>= 4.5:1)" else "REQUIERE REVISIÓN (< 4.5:1)"}")
+        appendLine("Uso: ${item.use.label} · Umbral: ${item.use.minimum}:1")
+        appendLine("Estado del par: ${if (item.isPass) "CUMPLE" else "REQUIERE REVISIÓN"}")
         appendLine("Recomendación: $action")
     }
 }
 
 fun generateFullAuditReport(items: List<ContrastCheckItem>, themeMode: String): String {
-    val needReview = items.filter { it.ratio < 4.5 }
+    val needReview = items.filter { !it.isPass }
     return buildString {
         appendLine("==================================================")
         appendLine("INFORME DE AUDITORÍA DE ACCESIBILIDAD Y COLOR WCAG")
@@ -75,9 +76,9 @@ fun generateFullAuditReport(items: List<ContrastCheckItem>, themeMode: String): 
         appendLine("==================================================")
         appendLine()
         if (needReview.isEmpty()) {
-            appendLine("¡Excelente! Todos los elementos evaluados cumplen con el estándar WCAG AA (>= 4.5:1).")
+            appendLine("Todos los pares evaluados alcanzan su umbral. No certifica conformidad de toda la app.")
         } else {
-            appendLine("ELEMENTOS CON CONTRASTE INSUFICIENTE (< 4.5:1):")
+            appendLine("PARES QUE NO ALCANZAN SU UMBRAL:")
             appendLine()
             needReview.forEachIndexed { index, item ->
                 val fgHex = formatColorHex(item.foregroundColor)
@@ -85,7 +86,7 @@ fun generateFullAuditReport(items: List<ContrastCheckItem>, themeMode: String): 
                 appendLine("[${index + 1}] ${item.pairName} (${item.description})")
                 appendLine("     • Color Texto (FG): $fgHex | Color Fondo (BG): $bgHex")
                 appendLine("     • Ratio Actual: ${String.format(Locale.US, "%.2f", item.ratio)}:1 (${item.rating})")
-                appendLine("     • Sugerencia: ${if (item.isDarkTheme) "Aclarar texto (FG)" else "Oscurecer texto (FG)"} para alcanzar al menos 4.5:1.")
+                appendLine("     • Sugerencia: ${if (item.isDarkTheme) "Aclarar texto (FG)" else "Oscurecer texto (FG)"} para alcanzar al menos ${item.use.minimum}:1.")
                 appendLine()
             }
         }
@@ -93,11 +94,15 @@ fun generateFullAuditReport(items: List<ContrastCheckItem>, themeMode: String): 
         items.forEach { item ->
             val fgHex = formatColorHex(item.foregroundColor)
             val bgHex = formatColorHex(item.backgroundColor)
-            val status = if (item.ratio >= 7.0) "[AAA]" else if (item.ratio >= 4.5) "[AA]" else "[REVISAR]"
-            appendLine("$status ${item.pairName}: ${String.format(Locale.US, "%.2f", item.ratio)}:1 (FG: $fgHex, BG: $bgHex)")
+            val status = if (item.isPass) "[OK]" else "[REVISAR]"
+            appendLine("$status ${item.pairName}: ${String.format(Locale.US, "%.2f", item.ratio)}:1 (${item.use.label}; mínimo ${item.use.minimum}:1; FG: $fgHex, BG: $bgHex)")
         }
         appendLine("==================================================")
     }
+}
+
+enum class ContrastUse(val label: String, val minimum: Double) {
+    TEXT("Texto normal", 4.5), LARGE_TEXT("Texto grande", 3.0), CONTROL("Componente no textual", 3.0)
 }
 
 data class ContrastCheckItem(
@@ -105,21 +110,21 @@ data class ContrastCheckItem(
     val description: String,
     val foregroundColor: Color,
     val backgroundColor: Color,
-    val isDarkTheme: Boolean
+    val isDarkTheme: Boolean,
+    val use: ContrastUse = ContrastUse.TEXT
 ) {
     val ratio: Double
         get() = calculateContrastRatio(foregroundColor, backgroundColor)
 
     val rating: String
         get() = when {
-            ratio >= 7.0 -> "AAA"
-            ratio >= 4.5 -> "AA"
-            ratio >= 3.0 -> "AA Gran Texto"
-            else -> "Ajuste"
+            !isPass -> "Revisar"
+            use == ContrastUse.TEXT && ratio >= 7.0 -> "AAA"
+            else -> "AA (${use.label})"
         }
 
     val isPass: Boolean
-        get() = ratio >= 3.0
+        get() = ratio >= use.minimum
 }
 
 fun calculateLuminance(color: Color): Double {
@@ -168,6 +173,7 @@ fun WcagContrastInspectorBottomSheet(
     var selectedThemeMode by remember { mutableStateOf("DARK") }
     var selectedTab by remember { mutableStateOf(0) } // 0: Contraste WCAG, 1: Tokens M3, 2: Vista Previa UI
 
+    var reviewOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val currentTheme = MaterialTheme.colorScheme
 
     // Generar pares de contraste según tema seleccionado
@@ -184,12 +190,12 @@ fun WcagContrastInspectorBottomSheet(
                 val cardBg = Color(0xFF141414)
 
                 listOf(
-                    ContrastCheckItem("Texto Primario en Negro Puro", "Títulos clave en fondo AMOLED", onSurface, bg, true),
+                    ContrastCheckItem("Texto Primario en Negro Puro", "Títulos clave en fondo AMOLED (criterio conservador de texto normal)", onSurface, bg, true),
                     ContrastCheckItem("Texto Secundario en Negro", "Subtítulos y metadatos", onSurfaceVariant, bg, true),
                     ContrastCheckItem("Texto Primario en Tarjeta AMOLED", "Contenido en superficie #141414", onSurface, cardBg, true),
                     ContrastCheckItem("Texto Secundario en Tarjeta", "Detalles secundarios en tarjetas", onSurfaceVariant, cardBg, true),
-                    ContrastCheckItem("Botón Primario (Acento)", "Botones interactivos en fondo negro", primary, bg, true),
-                    ContrastCheckItem("Acento Secundario", "Switches e indicadores activos", secondary, bg, true),
+                    ContrastCheckItem("Botón Primario (Acento)", "Botones interactivos en fondo negro", primary, bg, true, ContrastUse.CONTROL),
+                    ContrastCheckItem("Acento Secundario", "Switches e indicadores activos", secondary, bg, true, ContrastUse.CONTROL),
                     ContrastCheckItem("Acento Terciario / Enlaces", "Iconos y badges de énfasis", tertiary, surface, true),
                     ContrastCheckItem("Alerta de Error en AMOLED", "Mensajes y botones de advertencia", AlertRed, bg, true)
                 )
@@ -209,8 +215,8 @@ fun WcagContrastInspectorBottomSheet(
                     ContrastCheckItem("Texto Primario en Superficie", "Tarjetas y diálogos blancos", onSurface, surface, false),
                     ContrastCheckItem("Texto Secundario en Tarjeta", "Detalles en tarjetas de contenido", onSurfaceVariant, cardBg, false),
                     ContrastCheckItem("Botón Primario", "Acción principal sobre fondo violeta", VioletTone100, primary, false),
-                    ContrastCheckItem("Acento Secundario", "Switches y controles en modo claro", secondary, bg, false),
-                    ContrastCheckItem("Borde / Contorno", "Divisores y líneas delimitadoras", VioletTone060, surface, false),
+                    ContrastCheckItem("Acento Secundario", "Switches y controles en modo claro", secondary, bg, false, ContrastUse.CONTROL),
+                    ContrastCheckItem("Borde / Contorno", "Divisores y líneas delimitadoras", VioletTone060, surface, false, ContrastUse.CONTROL),
                     ContrastCheckItem("Alerta de Error", "Mensajes críticos de error", Color(0xFFDC2626), surface, false)
                 )
             }
@@ -230,7 +236,7 @@ fun WcagContrastInspectorBottomSheet(
                     ContrastCheckItem("Texto Primario en Tarjeta", "Contenido en tarjetas elevadas", onSurface, cardBg, true),
                     ContrastCheckItem("Texto Secundario en Tarjeta", "Detalles secundarios en tarjetas", onSurfaceVariant, cardBg, true),
                     ContrastCheckItem("Botón Primario (Acento/Texto)", "Botones interactivos principales", VioletTone010, primary, true),
-                    ContrastCheckItem("Acento Secundario", "Switches e indicadores activos", secondary, bg, true),
+                    ContrastCheckItem("Acento Secundario", "Switches e indicadores activos", secondary, bg, true, ContrastUse.CONTROL),
                     ContrastCheckItem("Acento Terciario / Enlaces", "Iconos y enlaces de énfasis", tertiary, surface, true),
                     ContrastCheckItem("Alerta de Error", "Mensajes y botones de peligro", AlertRed, bg, true)
                 )
@@ -349,14 +355,14 @@ fun WcagContrastInspectorBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (overallPassing) "Cumple Estándares WCAG" else "Requiere Optimización",
+                                    text = if (overallPassing) "Pares evaluados sin fallos" else "Requiere Optimización",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = if (overallPassing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Contraste Promedio: ${String.format(Locale.US, "%.1f", avgRatio)}:1 ($selectedThemeMode)",
+                                text = "Paleta simulada: $selectedThemeMode · Promedio informativo: ${String.format(Locale.US, "%.1f", avgRatio)}:1",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -477,7 +483,7 @@ fun WcagContrastInspectorBottomSheet(
             when (selectedTab) {
                 0 -> {
                     // Contraste Individual
-                    val itemsNeedingReview = contrastItems.filter { it.ratio < 4.5 }
+                    val itemsNeedingReview = contrastItems.filter { !it.isPass }
 
                     item {
                         Row(
@@ -492,7 +498,7 @@ fun WcagContrastInspectorBottomSheet(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = if (itemsNeedingReview.isEmpty()) "Todos cumplen WCAG AA (>= 4.5:1)" else "${itemsNeedingReview.size} de ${contrastItems.size} requieren revisión",
+                                    text = if (itemsNeedingReview.isEmpty()) "Pares evaluados: todos alcanzan su umbral" else "${itemsNeedingReview.size} de ${contrastItems.size} requieren revisión",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (itemsNeedingReview.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                                     fontWeight = FontWeight.SemiBold
@@ -520,8 +526,20 @@ fun WcagContrastInspectorBottomSheet(
                             }
                         }
                     }
-
-                    items(contrastItems, key = { it.pairName }) { item ->
+                    item {
+                        ConnectedSegmentedGroup(
+                            items = listOf(SegmentOption("all", "Todos", null), SegmentOption("review", "Revisar", null)),
+                            selectedValue = if (reviewOnly) "review" else "all",
+                            onItemSelected = { reviewOnly = it == "review" }, showDotIndicator = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    val visiblePairs = contrastItems.filter { !reviewOnly || !it.isPass }
+                        .sortedWith(compareBy({ it.isPass }, { it.ratio }))
+                    if (visiblePairs.isEmpty()) item {
+                        Text("No hay pares que requieran revisión en esta evaluación.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    items(visiblePairs, key = { it.pairName }) { item ->
                         ContrastCheckCardItem(item, selectedThemeMode)
                     }
                 }
@@ -679,7 +697,7 @@ fun WcagContrastInspectorBottomSheet(
 @Composable
 fun ContrastCheckCardItem(item: ContrastCheckItem, themeMode: String = "DARK") {
     val context = LocalContext.current
-    val needsReview = item.ratio < 4.5
+    val needsReview = !item.isPass
 
     val itemInteraction = remember { MutableInteractionSource() }
     Surface(
@@ -808,15 +826,15 @@ fun ContrastCheckCardItem(item: ContrastCheckItem, themeMode: String = "DARK") {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = if (item.ratio >= 7.0) MaterialTheme.colorScheme.primaryContainer
-                        else if (item.ratio >= 4.5) MaterialTheme.colorScheme.secondaryContainer
+                        else if (item.isPass) MaterialTheme.colorScheme.secondaryContainer
                         else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = item.rating,
+                            text = "${item.rating} · ${item.use.minimum}:1",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = if (item.ratio >= 7.0) MaterialTheme.colorScheme.onPrimaryContainer
-                            else if (item.ratio >= 4.5) MaterialTheme.colorScheme.onSecondaryContainer
+                            else if (item.isPass) MaterialTheme.colorScheme.onSecondaryContainer
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

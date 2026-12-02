@@ -104,7 +104,7 @@ fun GuideBottomSheet(
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
                         .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Spacer(modifier = Modifier.height(4.dp))
 
@@ -149,30 +149,8 @@ fun GuideBottomSheet(
                         }
                     }
                     
-                    // 1. Códigos USSD Principales
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Call,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Códigos USSD Principales Cubacel",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
+                    ExpressiveGuideCard(title = "Códigos USSD Principales Cubacel", icon = Icons.Rounded.Call, disableBlur = disableBlur) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val codes = listOf(
                         Triple("*222#", "Saldo Principal", "Consulta el saldo en CUP y la fecha límite activa"),
                         Triple("*222*328#", "Paquete de Datos / LTE", "Consulta megas internacionales y LTE disponibles"),
@@ -187,6 +165,7 @@ fun GuideBottomSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .expressiveClick { onExecuteConsulta(code, title) }
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -225,8 +204,6 @@ fun GuideBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
             // 2. Bonos Nacionales vs Internacionales
             ExpressiveGuideCard(title = "Diferencia de Datos (.CU vs LTE)", icon = Icons.Rounded.SignalCellularAlt, disableBlur = disableBlur) {
                     Text(
@@ -238,8 +215,6 @@ fun GuideBottomSheet(
                     )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
             // 3. Protección de Saldo y Tarifa por Consumo
             ExpressiveGuideCard(title = "Protección de Saldo ETECSA", icon = Icons.Rounded.Info, disableBlur = disableBlur) {
                     Text(
@@ -249,8 +224,6 @@ fun GuideBottomSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             // 4. Consejos de Ahorro y Funcionamiento Offline
             ExpressiveGuideCard(title = "Ahorro de Datos y Operación Offline", icon = Icons.Rounded.Lightbulb, disableBlur = disableBlur) {
@@ -262,8 +235,6 @@ fun GuideBottomSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             // 5. Transferencias y Servicios de Red
             ExpressiveGuideCard(title = "Transferencia de Saldo y Adelanto", icon = Icons.Rounded.Call, disableBlur = disableBlur) {

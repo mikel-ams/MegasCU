@@ -1,5 +1,7 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.ams.megascu.security.PinVault
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.core.Animatable
@@ -179,7 +181,7 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 480.dp)
-                    .padding(24.dp),
+                    .verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -289,7 +291,7 @@ fun AuthScreen(
                             val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                             Surface(
-                                shape = CircleShape,
+                                shape = if (isFilled) ResultPinIndicatorShape else CircleShape,
                                 color = indicatorColor,
                                 modifier = Modifier.size(sizeDp)
                             ) {}
@@ -313,77 +315,15 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(36.dp))
 
-                    // Numpad Expressivo
-                    val keys = listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf(if (biometricsEnabled) "BIO" else "", "0", "DEL")
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        for (row in keys) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                for (key in row) {
-                                    if (key.isEmpty()) {
-                                        Spacer(modifier = Modifier.size(72.dp))
-                                    } else {
-                                        val interactionSource = remember { MutableInteractionSource() }
-                                        val keyShape = rememberExpressiveMorphShape(
-                                            defaultRadius = 28.dp,
-                                            pressedRadius = 12.dp,
-                                            interactionSource = interactionSource
-                                        )
-                                        Surface(
-                                            onClick = {
-                                                if (lockoutTimeLeft > 0) return@Surface
-                                                if (key == "DEL") {
-                                                    if (enteredPin.isNotEmpty()) enteredPin = enteredPin.dropLast(1)
-                                                } else if (key == "BIO") {
-                                                    showPinMode = false
-                                                    showBiometricPrompt.value = true
-                                                } else {
-                                                    if (enteredPin.length < 4) enteredPin += key
-                                                }
-                                            },
-                                            interactionSource = interactionSource,
-                                            shape = keyShape,
-                                            color = if (key == "BIO" || key == "DEL") MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                                                    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                                            modifier = Modifier
-                                                .size(72.dp)
-                                                .expressivePressEffect(interactionSource = interactionSource)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (key == "DEL") {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                                                        contentDescription = "Borrar",
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(28.dp)
-                                                    )
-                                                } else if (key == "BIO") {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Fingerprint,
-                                                        contentDescription = "Biometria",
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(34.dp)
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        text = key,
-                                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                    ExpressivePinKeypad(remaining = 4 - enteredPin.length, biometric = biometricsEnabled, enabled = lockoutTimeLeft <= 0) { key ->
+                        if (lockoutTimeLeft > 0) return@ExpressivePinKeypad
+                        if (key == "DEL") {
+                            if (enteredPin.isNotEmpty()) enteredPin = enteredPin.dropLast(1)
+                        } else if (key == "BIO") {
+                            showPinMode = false
+                            showBiometricPrompt.value = true
+                        } else {
+                            if (enteredPin.length < 4) enteredPin += key
                         }
                     }
                 }

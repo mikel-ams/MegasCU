@@ -518,7 +518,7 @@ fun PinVerifyDialog(
             tonalElevation = 6.dp
         ) {
             Column(
-                modifier = Modifier.padding(26.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
@@ -569,7 +569,7 @@ fun PinVerifyDialog(
                         val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                         Surface(
-                            shape = CircleShape,
+                            shape = if (isFilled) ResultPinIndicatorShape else CircleShape,
                             color = indicatorColor,
                             modifier = Modifier.size(sizeDp)
                         ) {}

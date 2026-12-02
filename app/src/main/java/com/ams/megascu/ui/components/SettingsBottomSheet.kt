@@ -153,6 +153,7 @@ fun SettingsBottomSheet(
     var lastSavedSecondDays by remember { mutableStateOf(secondExpirationAlertDays) }
 
     val coroutineScope = rememberCoroutineScope()
+    var preparingApk by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var autoUpdateCheck by remember { mutableStateOf(prefs.getBoolean(GitHubUpdateChecker.PREF_AUTO_UPDATE_CHECK, true)) }
     var checkUpdatesOnLaunch by remember { mutableStateOf(prefs.getBoolean(GitHubUpdateChecker.PREF_CHECK_UPDATES_ON_LAUNCH, true)) }
@@ -279,8 +280,14 @@ fun SettingsBottomSheet(
         AlertDialog(
             onDismissRequest = { showClearDataConfirm = false },
             modifier = Modifier.expressiveModalEntrance(),
-            title = { Text("Borrar Datos") },
-            text = { Text("¿Estás seguro de que deseas borrar todos los datos de la aplicación? Esta acción no se puede deshacer.") },
+            title = { Text("Borrar datos locales") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Se eliminarán el historial de consumo, los registros de SMS y la información de recursos almacenada, incluida la caché de widgets.")
+                    Text("No modifica tus paquetes ni tu saldo real de Cubacel. Esta acción no se puede deshacer.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
             confirmButton = {
                 ExpressiveButton(
                     onClick = {
@@ -460,6 +467,10 @@ fun SettingsBottomSheet(
 
     fun openCategory(destination: SettingsCategory, row: String? = null) {
         focusManager.clearFocus()
+        if (destination == SettingsCategory.Security) {
+            onOpenSecurity()
+            return
+        }
         highlightedRow = null
         requestedRow = row
         categoryName = destination.name
@@ -630,10 +641,8 @@ fun SettingsBottomSheet(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    if (category == SettingsCategory.Appearance) {
-
-
-                    // 0. Modo Simple (Contenedor Separado en la parte Superior)
+                    val appearanceSimple: @Composable () -> Unit = {
+                    // Modo Simple: accesibilidad
                     Card(
                         modifier = Modifier.fillMaxWidth().searchAnchor("Modo Simple", RoundedCornerShape(24.dp)),
                         shape = RoundedCornerShape(24.dp),
@@ -686,8 +695,8 @@ fun SettingsBottomSheet(
 
 
                     }
-                    if (category == SettingsCategory.Appearance) {
-            // 1. Tarjeta Seguridad (Saldo vs Datos) - Tarjeta independiente al inicio
+                    val appearanceHome: @Composable () -> Unit = {
+            // Pantalla principal: preferencias existentes
             var primaryCardFirstField by remember {
                 mutableStateOf(prefs.getString("pref_primary_card_first_field", "SALDO") ?: "SALDO")
             }
@@ -757,29 +766,33 @@ fun SettingsBottomSheet(
                         )
                     }
                     if (category == null && !searching) {
-                        Text("Más ajustes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            val remainingCategories = SettingsCategory.entries.filterNot { it == SettingsCategory.Appearance || it == SettingsCategory.Alerts }
-                            remainingCategories.forEachIndexed { index, item ->
-                                val top = if (index == 0) 24.dp else 4.dp
-                                val bottom = if (index == remainingCategories.lastIndex) 24.dp else 4.dp
-                                Surface(
-                                    onClick = { if (item == SettingsCategory.Security) onOpenSecurity() else openCategory(item) },
-                                    shape = RoundedCornerShape(top, top, bottom, bottom),
-                                    color = settingsCardColor,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        val groups = listOf(
+                            "Sistema y protección" to listOf(SettingsCategory.Connectivity, SettingsCategory.Security, SettingsCategory.Permissions),
+                            "Aplicación" to listOf(SettingsCategory.Updates, SettingsCategory.Data)
+                        )
+                        groups.forEach { (label, categories) ->
+                            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                categories.forEachIndexed { index, item ->
+                                    val top = if (index == 0) 24.dp else 4.dp
+                                    val bottom = if (index == categories.lastIndex) 24.dp else 4.dp
+                                    Surface(
+                                        onClick = { openCategory(item) },
+                                        shape = RoundedCornerShape(top, top, bottom, bottom),
+                                        color = settingsCardColor,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
                                     ) {
-                                        Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(item.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                            Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(item.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                         }
-                                        Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -1559,12 +1572,19 @@ fun SettingsBottomSheet(
                                         Text("SIM ${sim.simSlot}", fontWeight = FontWeight.Bold)
                                         Text(sim.operatorName, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text(when {
-                                        sim.isAbsent -> "Ausente"
-                                        sim.isPendingInfo -> "Pendiente"
-                                        sim.isCubacel -> "Cubacel"
-                                        else -> "Revisar"
-                                    }, style = MaterialTheme.typography.labelMedium)
+                                    val colors = MaterialTheme.colorScheme
+                                    val needsReview = !sim.isAbsent && !sim.isPendingInfo && !sim.isCubacel
+                                    Surface(shape = RoundedCornerShape(12.dp),
+                                        color = if (needsReview) colors.errorContainer else colors.secondaryContainer,
+                                        contentColor = if (needsReview) colors.onErrorContainer else colors.onSecondaryContainer) {
+                                        Text(when {
+                                            sim.isAbsent -> "No detectada"
+                                            sim.isPendingInfo -> "Detectando…"
+                                            sim.isCubacel -> "Cubacel"
+                                            else -> "Operador sin confirmar"
+                                        }, Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
                                 }
                             }
                         }
@@ -1628,6 +1648,7 @@ fun SettingsBottomSheet(
 
                     }
                     if (category == SettingsCategory.Appearance) {
+            Text("Tema y colores", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1687,7 +1708,8 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // 3. Fuente personalizada
+                val appearanceFont: @Composable () -> Unit = {
+                // Fuente personalizada
                 Card(
                     modifier = Modifier.fillMaxWidth().searchAnchor("Fuente personalizada", RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
@@ -1734,7 +1756,8 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // 4. Colores Dinámicos
+                }
+                // Colores dinámicos
                 Card(
                     modifier = Modifier.fillMaxWidth().searchAnchor("Colores Dinámicos", RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
@@ -1787,7 +1810,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // 5. Desactivar Efectos Blur
+                Text("Pantalla principal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                appearanceHome()
+                Text("Accesibilidad y experiencia", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                appearanceSimple()
+                appearanceFont()
+                // Desactivar Efectos Blur
                 Card(
                     modifier = Modifier.fillMaxWidth().searchAnchor("Desactivar Efectos Blur", RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)),
                     shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
@@ -3292,39 +3320,60 @@ fun SettingsBottomSheet(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Envía el APK directamente a otro dispositivo sin usar datos ni la red móvil.",
+                    Text("Comparte el instalador mediante las opciones disponibles en Android.",
                         style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(12.dp))
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.Share, null, modifier = Modifier.size(22.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("MegasCU_${BuildConfig.VERSION_NAME}.apk", style = MaterialTheme.typography.titleSmall)
+                                Text("Paquete de instalación", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                     ExpressiveButton(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            coroutineScope.launch {
-                                try {
-                                    val apk = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                                        val source = File(context.applicationInfo.sourceDir)
-                                        val directory = File(context.cacheDir, "shared-apk").apply { mkdirs() }
-                                        val target = File(directory, "MegasCU_${BuildConfig.VERSION_NAME}.apk")
-                                        source.copyTo(target, overwrite = true)
-                                        target
+                            if (!preparingApk) {
+                                preparingApk = true
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                coroutineScope.launch {
+                                    try {
+                                        val apk = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                            val source = File(context.applicationInfo.sourceDir)
+                                            val directory = File(context.cacheDir, "shared-apk").apply { mkdirs() }
+                                            val target = File(directory, "MegasCU_${BuildConfig.VERSION_NAME}.apk")
+                                            source.copyTo(target, overwrite = true)
+                                            target
+                                        }
+                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/vnd.android.package-archive"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = android.content.ClipData.newUri(context.contentResolver, "MegasCU APK", uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Compartir MegasCU"))
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        Toast.makeText(context, "No se pudo preparar el APK. Comprueba el espacio disponible e inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+                                    } finally {
+                                        preparingApk = false
                                     }
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/vnd.android.package-archive"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        clipData = android.content.ClipData.newUri(context.contentResolver, "MegasCU APK", uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Compartir MegasCU"))
-                                } catch (error: Exception) {
-                                    Toast.makeText(context, "No se pudo compartir el APK.", Toast.LENGTH_LONG).show()
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        enabled = !preparingApk,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        if (preparingApk) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Compartir APK")
+                        Text(if (preparingApk) "Preparando APK…" else "Compartir APK")
                     }
                 }
             }
@@ -3366,7 +3415,7 @@ fun SettingsBottomSheet(
                                     color = MaterialTheme.colorScheme.error
                                 )
                                 Text(
-                                    text = "Limpiar todos los registros y dejar valores en 0",
+                                    text = "Elimina registros locales; no modifica tus recursos de Cubacel.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
@@ -3555,10 +3604,12 @@ private fun SettingsQuickAccessCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 102.dp),
-        shape = RoundedCornerShape(24.dp),
+        interactionSource = interaction,
+        modifier = modifier.heightIn(min = 102.dp).expressivePressEffect(interactionSource = interaction),
+        shape = rememberExpressiveMorphShape(defaultRadius = 24.dp, pressedRadius = 12.dp, interactionSource = interaction),
         color = containerColor,
         contentColor = contentColor
     ) {
