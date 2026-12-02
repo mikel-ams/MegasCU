@@ -39,13 +39,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -109,7 +111,6 @@ fun OnboardingScreen(
     BackHandler(enabled = pagerState.currentPage > 0 || navigating) {
         navigate(pagerState.settledPage - 1)
     }
-    var actionHeightPx by remember { mutableIntStateOf(0) }
     var rootPosition by remember { mutableStateOf(Offset.Zero) }
     var footerSlotPos by remember { mutableStateOf<Offset?>(null) }
     var footerSlotSize by remember { mutableStateOf<IntSize?>(null) }
@@ -120,7 +121,29 @@ fun OnboardingScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootPosition = it.positionInRoot() }) {
         val density = LocalDensity.current
-        val actionSlotHeight = with(density) { actionHeightPx.toDp() }.coerceAtLeast(56.dp)
+        val textMeasurer = rememberTextMeasurer()
+        val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+        val rootWidthPx = with(density) { maxWidth.toPx() }
+        // Reserve one height for both anchors before moving the CTA. No measurement feedback
+        // from the moving button: the pager viewport must not change when the label wraps.
+        val availableWidthPx = with(density) { (maxWidth - 48.dp).roundToPx() }.coerceAtLeast(1)
+        val backTextWidth = textMeasurer.measure(AnnotatedString("Atrás"), style = labelStyle).size.width
+        val fullBackWidth = with(density) { maxOf(58.dp.roundToPx(), backTextWidth + 72.dp.roundToPx()) + 8.dp.roundToPx() }
+        val compactBack = availableWidthPx - fullBackWidth < with(density) { 112.dp.roundToPx() }
+        val backWidth = if (compactBack) with(density) { 66.dp.roundToPx() } else fullBackWidth
+        val actionSlotHeight = with(density) {
+            val footerWidth = (availableWidthPx - backWidth).coerceAtLeast(1)
+            fun labelHeight(label: String, horizontalPadding: Dp): Dp {
+                val width = (footerWidth - horizontalPadding.roundToPx()).coerceAtLeast(1)
+                return textMeasurer.measure(AnnotatedString(label), style = labelStyle,
+                    constraints = Constraints(maxWidth = width)).size.height.toDp()
+            }
+            val nextHeight = labelHeight(R134_NEXT_LABEL, 52.dp)
+            val finishHeight = labelHeight(R134_FINISH_LABEL, 24.dp)
+            val backHeight = textMeasurer.measure(AnnotatedString("Atrás"), style = labelStyle).size.height.toDp()
+            maxOf(56.dp, maxOf(nextHeight, finishHeight, 20.dp) + 24.dp,
+                maxOf(backHeight, 20.dp) + 28.dp)
+        }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
@@ -136,6 +159,7 @@ fun OnboardingScreen(
                     totalPages = totalPages,
                     onPrev = { navigate(pagerState.settledPage - 1) },
                     actionSlotHeight = actionSlotHeight,
+                    compactBack = compactBack,
                     onFooterSlotPositioned = { pos, size ->
                         footerSlotPos = pos
                         footerSlotSize = size
@@ -219,26 +243,38 @@ fun OnboardingScreen(
             }
         }
 
-        // Restore the original shared action: interpolate measured anchors with pager progress.
-        // One actual CTA only; the slots are layout anchors, never clickable duplicates.
+        // R13.4: the same CTA follows the original vertical anchor interpolation.
+        // Its visual label follows continuous pager progress; only its action uses settledPage.
         val start = footerSlotPos
         val startSize = footerSlotSize
         val end = finishSlotPos
         val endSize = finishSlotSize
+        val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        val pageProgress = (position - (lastPage - 1)).coerceIn(0f, 1f)
+        val slotHeightPx = with(density) { actionSlotHeight.toPx() }
+        val endFits = end != null && endSize != null &&
+            r134JourneyAnchorFits(viewportTop, viewportBottom, end.y, slotHeightPx)
+        // A short/scrolling Finish page may need the footer fallback. Blend instead of
+        // switching to zero when isScrollInProgress changes at the end of the gesture.
+        val anchorAvailability by animateFloatAsState(if (endFits) 1f else 0f,
+            animationSpec = tween(200, easing = FastOutSlowInEasing), label = "finishAnchorAvailability")
         if (start != null && startSize != null) {
-            val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
-            val endFits = end != null && endSize != null && end.y >= viewportTop &&
-                end.y + maxOf(actionHeightPx, endSize.height) <= viewportBottom + 1f
-            val progress = if (pagerState.isScrollInProgress && end != null && endSize != null || endFits) (position - (lastPage - 1)).coerceIn(0f, 1f) else 0f
-            val target = end ?: start
-            val targetSize = endSize ?: startSize
-            val x = lerp(start.x, target.x, progress) - rootPosition.x
-            val y = lerp(start.y, target.y, progress) - rootPosition.y
-            val width = lerp(startSize.width.toFloat(), targetSize.width.toFloat(), progress)
+            val progress = pageProgress * anchorAvailability
+            val targetWidth = endSize?.width?.toFloat() ?: startSize.width.toFloat()
+            // Finish is centered in the pager. Normalize X to the stationary root rather
+            // than following the horizontally translated offscreen page's coordinates.
+            val targetX = rootPosition.x + (rootWidthPx - targetWidth) / 2f
+            val targetY = if (end != null && viewportBottom - viewportTop >= slotHeightPx) {
+                end.y.coerceIn(viewportTop, viewportBottom - slotHeightPx)
+            } else start.y
+            val x = lerp(start.x, targetX, progress) - rootPosition.x
+            val y = lerp(start.y, targetY, progress) - rootPosition.y
+            val width = lerp(startSize.width.toFloat(), targetWidth, progress)
             val finalPage = pagerState.settledPage == lastPage
             if (width > 0f) {
                 R132JourneyButton(
                     finalPage = finalPage,
+                    labelProgress = r134JourneyLabelBlend(pageProgress),
                     enabled = !navigating && !finished && !pagerState.isScrollInProgress,
                     onClick = {
                         if (!navigating && !finished && !pagerState.isScrollInProgress) {
@@ -251,7 +287,7 @@ fun OnboardingScreen(
                     modifier = Modifier
                         .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
                         .width(with(density) { width.toDp() })
-                        .onSizeChanged { actionHeightPx = it.height }
+                        .height(actionSlotHeight)
                 )
             }
         }
@@ -412,6 +448,9 @@ private fun TopOnboardingHeader(
     totalPages: Int,
     onSkip: () -> Unit
 ) {
+    val showSkip = currentPage < totalPages - 1
+    val skipAlpha by animateFloatAsState(if (showSkip) 1f else 0f,
+        animationSpec = tween(200), label = "journeySkipAlpha")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -438,25 +477,23 @@ private fun TopOnboardingHeader(
             )
         }
 
-        // Skip Button con desvanecimiento fluido y sin alterar la altura del contenedor
-        AnimatedVisibility(
-            visible = currentPage < totalPages - 1,
-            enter = fadeIn(animationSpec = tween(200)),
-            exit = fadeOut(animationSpec = tween(200))
+        // Keep the measured Skip slot even when invisible. Removing the child changes
+        // the Scaffold topBar height (including its padding) and shifts the whole pager.
+        ExpressiveTextButton(
+            onClick = onSkip,
+            enabled = showSkip,
+            modifier = Modifier.heightIn(min = 48.dp)
+                .graphicsLayer { alpha = skipAlpha }
+                .then(if (showSkip) Modifier else Modifier.clearAndSetSemantics {}),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
         ) {
-            ExpressiveTextButton(
-                onClick = onSkip,
-                modifier = Modifier.heightIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) {
-                Text(
-                    text = "Omitir",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+            Text(
+                text = "Omitir",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
-            }
+            )
         }
     }
 }
@@ -472,6 +509,7 @@ private fun BottomNavigationFooter(
     totalPages: Int,
     onPrev: () -> Unit,
     actionSlotHeight: Dp,
+    compactBack: Boolean,
     onFooterSlotPositioned: (Offset, IntSize) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -525,16 +563,18 @@ private fun BottomNavigationFooter(
                 ExpressiveOutlinedButton(
                     onClick = onPrev,
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
-                    modifier = Modifier.padding(end = 8.dp).heightIn(min = 50.dp)
+                    contentPadding = PaddingValues(horizontal = if (compactBack) 14.dp else 22.dp, vertical = 14.dp),
+                    modifier = Modifier.padding(end = 8.dp).height(actionSlotHeight)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null,
+                        contentDescription = if (compactBack) "Atrás" else null,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Atrás", fontWeight = FontWeight.Bold)
+                    if (!compactBack) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Atrás", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 

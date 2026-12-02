@@ -5,13 +5,14 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -20,10 +21,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,21 +73,27 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
         return
     }
     BackHandler(enabled = !showDonations, onBack = onDismiss)
-    Scaffold(modifier = Modifier.fillMaxSize().zIndex(10f), containerColor = colors.background,
+    val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
+    Scaffold(modifier = Modifier.fillMaxSize().zIndex(10f), containerColor = colors.r133Page,
+        contentColor = pageForeground,
         topBar = { TopAppBar(title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.r133Page,
+                scrolledContainerColor = colors.r133Page, titleContentColor = pageForeground,
+                navigationIconContentColor = pageForeground),
             navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") } }) }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                R132AboutCard {
+                R132AboutCard(highlighted = true) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.pointerInput(superSaiyan) { detectTapGestures(onPress = {
                             if (!superSaiyan) { pressed = true; try { tryAwaitRelease() } finally { pressed = false } }
                         }) }) { AnimatedAboutLogo(playAnimation = playLogo, isSuperSaiyan = superSaiyan) }
                         if (superSaiyan) Text("SÚPER SAYAYIN 8-BIT", color = colors.primary, style = MaterialTheme.typography.labelMedium)
                         Text("MegasCU", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                        Text(stringResource(R.string.app_subtitle), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
-                        OutlinedButton(onClick = {
+                        Text(stringResource(R.string.app_subtitle), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                            color = r133ReadableForeground(colors.r133Raised, colors.onSurfaceVariant))
+                        FilledTonalButton(onClick = {
                             if (!devMode) {
                                 val now = System.currentTimeMillis(); if (now - lastTap > 2000L) taps = 0
                                 lastTap = now; taps++
@@ -91,7 +101,11 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                                     Toast.makeText(context, "Modo de Pruebas Activado. Revisa la Configuración.", Toast.LENGTH_LONG).show()
                                 } else if (taps >= 3) Toast.makeText(context, "Faltan ${7 - taps} toques", Toast.LENGTH_SHORT).show()
                             }
-                        }) { Text("Versión ${BuildConfig.VERSION_NAME}", textAlign = TextAlign.Center); if (devMode) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.BugReport, "Modo desarrollador") } }
+                        }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.r133Card,
+                            contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface))) {
+                            Text("Versión ${BuildConfig.VERSION_NAME}", textAlign = TextAlign.Center)
+                            if (devMode) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.BugReport, "Modo desarrollador") }
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             R132SocialButton("Telegram", FontAwesomeIcons.Brands.Telegram, Modifier.weight(1f)) { openR132Link(context, "https://t.me/megascu_app") }
                             R132SocialButton("GitHub", FontAwesomeIcons.Brands.Github, Modifier.weight(1f)) { openR132Link(context, repo) }
@@ -100,26 +114,34 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 }
                 R132AboutCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(shape = CircleShape, color = colors.secondaryContainer, modifier = Modifier.size(64.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Code, null, tint = colors.onSecondaryContainer, modifier = Modifier.size(32.dp)) }
-                        }
-                        Text("DESARROLLADO Y DISEÑADO POR", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        Image(
+                            painter = painterResource(R.drawable.app_movil_shop),
+                            contentDescription = "App Móvil Shop",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp).clip(CircleShape)
+                        )
+                        Text("DESARROLLADO Y DISEÑADO POR", style = MaterialTheme.typography.labelMedium,
+                            color = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
                         Text("App Móvil Shop", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             R132SocialIcon("WhatsApp", FontAwesomeIcons.Brands.Whatsapp) { openR132Link(context, "https://wa.me/5353226526") }
                             R132SocialIcon("Facebook", FontAwesomeIcons.Brands.Facebook) { openR132Link(context, "https://www.facebook.com/appmovilshop.cu") }
                             R132SocialIcon("Instagram", FontAwesomeIcons.Brands.Instagram) { openR132Link(context, "https://www.instagram.com/appmovilshop") }
                         }
-                        Text(stringResource(R.string.copyright_text), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
+                        Text(stringResource(R.string.copyright_text), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                            color = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
                     }
                 }
-                R132AboutCard {
-                    Text("SOPORTE", style = MaterialTheme.typography.labelLarge, color = colors.primary, fontWeight = FontWeight.Bold)
-                    R132SupportRow(Icons.Rounded.History, "Historial de cambios", onOpenChangelog)
-                    R132SupportRow(Icons.Rounded.FavoriteBorder, "Donar") { showDonations = true }
-                    R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios") { openR132Link(context, "https://t.me/megascu_app") }
-                    R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub") { openR132Link(context, repo) }
-                    R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto") { showLicenses = true }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("SOPORTE", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge,
+                        color = r133ReadableForeground(colors.r133Page, colors.primary), fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        R132SupportRow(Icons.Rounded.History, "Historial de cambios", 0, onOpenChangelog)
+                        R132SupportRow(Icons.Rounded.FavoriteBorder, "Donar", 1) { showDonations = true }
+                        R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios", 2) { openR132Link(context, "https://t.me/megascu_app") }
+                        R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub", 3) { openR132Link(context, repo) }
+                        R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 4) { showLicenses = true }
+                    }
                 }
             }
         }
@@ -128,30 +150,49 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
 }
 
 @Composable
-private fun R132AboutCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+private fun R132AboutCard(highlighted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (highlighted) colors.r133Raised else colors.r133Card
+    Surface(shape = RoundedCornerShape(28.dp), color = container,
+        contentColor = r133ReadableForeground(container, colors.onSurface), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 
 @Composable
 private fun R132SocialButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
+    val colors = MaterialTheme.colorScheme
+    FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.primaryContainer,
+            contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
         Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun R132SocialIcon(label: String, icon: ImageVector, onClick: () -> Unit) {
-    OutlinedIconButton(onClick, modifier = Modifier.size(48.dp)) { Icon(icon, label, Modifier.size(23.dp)) }
+    val colors = MaterialTheme.colorScheme
+    FilledTonalIconButton(onClick, modifier = Modifier.size(48.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.r133Raised,
+            contentColor = r133ReadableForeground(colors.r133Raised, colors.primary))) {
+        Icon(icon, label, Modifier.size(23.dp))
+    }
 }
 
 @Composable
-private fun R132SupportRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary); Text(label, modifier = Modifier.weight(1f)); Icon(Icons.Rounded.KeyboardArrowRight, null)
+private fun R132SupportRow(icon: ImageVector, label: String, index: Int, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val top = if (index == 0) 24.dp else 5.dp
+    val bottom = if (index == 4) 24.dp else 5.dp
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
+        color = colors.r133Card, contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
+        Row(Modifier.padding(vertical = 12.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, tint = r133ReadableForeground(colors.r133Card, colors.primary))
+            Text(label, modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.KeyboardArrowRight, null, tint = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
         }
     }
 }
@@ -233,41 +274,143 @@ private val openSourceLicenses = listOf(
     OpenSourceLicense("Caveat", "SIL Open Font License 1.1", "caveat-ofl.txt", "https://github.com/googlefonts/caveat")
 )
 
+/** R14: connected tonal license catalog and full, selectable legal text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OpenSourceLicensesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     val entry = openSourceLicenses.find { it.name == selectedName }
     val back = { if (entry == null) onBack() else selectedName = null }
+    val listScroll = rememberScrollState()
     BackHandler(onBack = back)
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(entry?.name ?: "Licencias de código abierto") },
-            navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") } })
-    }) { insets ->
-        key(entry) {
-            Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (entry == null) {
-                    Text("MegasCU utiliza bibliotecas, iconos y fuentes de código abierto. Consulta sus licencias, avisos de autoría y proyectos originales.")
-                    openSourceLicenses.forEach { license ->
-                        OutlinedButton(onClick = { selectedName = license.name }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(license.name)
-                                Text(license.license, style = MaterialTheme.typography.bodySmall)
+    Scaffold(
+        containerColor = colors.r133Page,
+        contentColor = pageForeground,
+        topBar = {
+            TopAppBar(
+                title = { Text(entry?.name ?: "Licencias de código abierto") },
+                navigationIcon = {
+                    IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.r133Page,
+                    scrolledContainerColor = colors.r133Page,
+                    titleContentColor = pageForeground,
+                    navigationIconContentColor = pageForeground
+                )
+            )
+        }
+    ) { insets ->
+        Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
+            key(entry?.name) {
+                val detailScroll = rememberScrollState()
+                Column(
+                    Modifier.widthIn(max = 680.dp).fillMaxWidth()
+                        .verticalScroll(if (entry == null) listScroll else detailScroll).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    if (entry == null) {
+                        R132AboutCard(highlighted = true) {
+                            R14LicenseIcon(Icons.Rounded.Info, 56)
+                            Text("Construido con código abierto", style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold)
+                            Text("MegasCU utiliza bibliotecas, iconos y fuentes de código abierto. Consulta sus licencias, avisos de autoría y proyectos originales.",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("${openSourceLicenses.size} proyectos y recursos", style = MaterialTheme.typography.labelLarge,
+                                color = r133ReadableForeground(colors.r133Raised, colors.primary))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            openSourceLicenses.forEachIndexed { index, license ->
+                                val top = if (index == 0) 24.dp else 5.dp
+                                val bottom = if (index == openSourceLicenses.lastIndex) 24.dp else 5.dp
+                                Surface(
+                                    onClick = { selectedName = license.name },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                                    shape = RoundedCornerShape(topStart = top, topEnd = top,
+                                        bottomStart = bottom, bottomEnd = bottom),
+                                    color = colors.r133Card,
+                                    contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)
+                                ) {
+                                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        R14LicenseIcon(r14LicenseIcon(license), 42)
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(license.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(license.license, style = MaterialTheme.typography.bodySmall,
+                                                color = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
+                                        }
+                                        Icon(Icons.Rounded.KeyboardArrowRight, null,
+                                            tint = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
+                                    }
+                                }
                             }
                         }
+                    } else {
+                        val licenseText = remember(entry, context) {
+                            runCatching { context.assets.open("licenses/${entry.asset}").bufferedReader().use { it.readText() } }
+                                .getOrDefault("El texto de la licencia no está disponible.")
+                        }
+                        R132AboutCard(highlighted = true) {
+                            R14LicenseIcon(r14LicenseIcon(entry), 52)
+                            Text(entry.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Surface(shape = CircleShape, color = colors.r133Card,
+                                contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
+                                Text(entry.license, Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                            }
+                            FilledTonalButton(onClick = { openR132Link(context, entry.url) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.primaryContainer,
+                                    contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer))) {
+                                Icon(Icons.Rounded.OpenInNew, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Ver proyecto original")
+                            }
+                        }
+                        R132AboutCard {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.Description, null,
+                                    tint = r133ReadableForeground(colors.r133Card, colors.primary))
+                                Text("Texto de la licencia", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            HorizontalDivider(color = colors.r133Raised)
+                            SelectionContainer {
+                                Text(licenseText, style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                        FilledTonalButton(onClick = back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.r133Raised,
+                                contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface))) {
+                            Text("Volver a las licencias")
+                        }
                     }
-                } else {
-                    val licenseText = remember(entry, context) {
-                        runCatching { context.assets.open("licenses/${entry.asset}").bufferedReader().use { it.readText() } }
-                            .getOrDefault("El texto de la licencia no está disponible.")
-                    }
-                    Text(entry.license, style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { openR132Link(context, entry.url) }) { Text("Ver proyecto original") }
-                    Text(licenseText, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
+    }
+}
+
+private fun r14LicenseIcon(license: OpenSourceLicense): ImageVector = when (license.name) {
+    "MegasCU" -> Icons.Rounded.Code
+    "AndroidX y Jetpack Compose" -> Icons.Rounded.Layers
+    "Kotlin", "Kotlin Coroutines" -> Icons.Rounded.Code
+    "Vico" -> Icons.Rounded.AutoGraph
+    "Google Material Icons", "Compose Icons", "Font Awesome Free" -> Icons.Rounded.StarBorder
+    "Space Mono", "Caveat" -> Icons.Rounded.TextFields
+    else -> Icons.Rounded.Description
+}
+
+@Composable
+private fun R14LicenseIcon(icon: ImageVector, size: Int) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(14.dp), color = colors.r133Raised,
+        contentColor = r133ReadableForeground(colors.r133Raised, colors.primary), modifier = Modifier.size(size.dp)) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(24.dp)) }
     }
 }

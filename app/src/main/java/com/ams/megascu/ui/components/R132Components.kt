@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -24,25 +25,52 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Constant-position action. Disabled during pager movement without changing its color. */
+internal const val R134_NEXT_LABEL = "Siguiente"
+internal const val R134_FINISH_LABEL = "Comenzar experiencia MegasCU"
+
+/** Variant B: crossfade and 8 dp vertical slide driven by pager position, not elapsed time. */
+internal fun r134JourneyLabelBlend(pageProgress: Float): Float =
+    ((pageProgress - .35f) / .30f).coerceIn(0f, 1f)
+
+internal fun r134JourneyAnchorFits(top: Float, bottom: Float, y: Float, height: Float): Boolean =
+    height > 0f && bottom - top >= height && y >= top && y + height <= bottom + 1f
+
+/** One shared action. Stable enabled/disabled colors and a single accessible label. */
 @Composable
-internal fun R132JourneyButton(finalPage: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun R132JourneyButton(finalPage: Boolean, enabled: Boolean, onClick: () -> Unit,
+    modifier: Modifier = Modifier, labelProgress: Float = if (finalPage) 1f else 0f) {
     val colors = MaterialTheme.colorScheme
+    val blend = labelProgress.coerceIn(0f, 1f)
     Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 50.dp),
         shape = CircleShape, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary,
             disabledContainerColor = colors.primary, disabledContentColor = colors.onPrimary)) {
-        Text(if (finalPage) "Comenzar experiencia MegasCU" else "Siguiente", fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-        if (!finalPage) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+        // Both labels occupy the same measured region. Only their visual layers move.
+        Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics {
+            contentDescription = if (finalPage) R134_FINISH_LABEL else R134_NEXT_LABEL
+        }, contentAlignment = Alignment.Center) {
+            Row(Modifier.fillMaxWidth().graphicsLayer {
+                alpha = 1f - blend
+                translationY = -8.dp.toPx() * blend
+            }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(R134_NEXT_LABEL, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            Text(R134_FINISH_LABEL, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer {
+                    alpha = blend
+                    translationY = 8.dp.toPx() * (1f - blend)
+                })
         }
     }
 }
