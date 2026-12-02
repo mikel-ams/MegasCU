@@ -108,18 +108,7 @@ fun OnboardingScreen(
     BackHandler(enabled = pagerState.currentPage > 0 || navigating) {
         navigate(pagerState.settledPage - 1)
     }
-    var rootPosition by remember { mutableStateOf(Offset.Zero) }
-
-    var footerSlotPos by remember { mutableStateOf<Offset?>(null) }
-    var footerSlotSize by remember { mutableStateOf<IntSize?>(null) }
-    var finishSlotPos by remember { mutableStateOf<Offset?>(null) }
-    var viewportTop by remember { mutableStateOf(0f) }
-    var viewportBottom by remember { mutableStateOf(0f) }
-    var finishSlotSize by remember { mutableStateOf<IntSize?>(null) }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootPosition = it.positionInRoot() }) {
-        val density = LocalDensity.current
-
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
@@ -131,12 +120,17 @@ fun OnboardingScreen(
             },
             bottomBar = {
                 BottomNavigationFooter(
-                    currentPage = pagerState.currentPage,
+                    currentPage = pagerState.settledPage,
                     totalPages = totalPages,
                     onPrev = { navigate(pagerState.settledPage - 1) },
-                    onFooterSlotPositioned = { pos, size ->
-                        footerSlotPos = pos
-                        footerSlotSize = size
+                    canAdvance = !navigating && !finished && !pagerState.isScrollInProgress,
+                    onNext = {
+                        if (!navigating && !finished && !pagerState.isScrollInProgress) {
+                            if (pagerState.settledPage == lastPage) {
+                                finished = true
+                                onFinish()
+                            } else navigate(pagerState.settledPage + 1)
+                        }
                     }
                 )
             }
@@ -201,60 +195,14 @@ fun OnboardingScreen(
                                     else -> "Sistema"
                                 } +
                                 " · Alertas de consumo " + (if (dataThresholdAlertEnabled || dailyLimitAlertsEnabled) "activas" else "desactivadas"),
-                            hasAllPermissions = hasPhonePermission && (hasNotificationPermission || android.os.Build.VERSION.SDK_INT < 33) && hasUsageStatsPermission,
-                            onViewport = { top, bottom ->
-                                viewportTop = top
-                                viewportBottom = bottom
-                            },
-                            onFinishSlotPositioned = { pos, size ->
-                                finishSlotPos = pos
-                                finishSlotSize = size
-                            }
+                            hasAllPermissions = hasPhonePermission && (hasNotificationPermission || android.os.Build.VERSION.SDK_INT < 33) && hasUsageStatsPermission
                         )
                     }
                 }
             }
         }
 
-        val start = footerSlotPos
-        val startSize = footerSlotSize
-        val end = finishSlotPos
-        val endSize = finishSlotSize
-        if (start != null && startSize != null) {
-            val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
-            val progress = if (end != null) (position - (lastPage - 1)).coerceIn(0f, 1f) else 0f
-            val target = end ?: start
-            val targetSize = endSize ?: startSize
-            val x = lerp(start.x, target.x, progress) - rootPosition.x
-            val y = lerp(start.y, target.y, progress) - rootPosition.y
-            val width = lerp(startSize.width.toFloat(), targetSize.width.toFloat(), progress)
-            val height = lerp(startSize.height.toFloat(), targetSize.height.toFloat(), progress)
-            val finalPage = pagerState.currentPage == lastPage
-            val visible = !finalPage || pagerState.isScrollInProgress ||
-                (end != null && y >= viewportTop - rootPosition.y && y + height <= viewportBottom - rootPosition.y + 1f)
-            if (visible) {
-                ExpressiveButton(
-                    onClick = {
-                        if (!navigating && !finished && !pagerState.isScrollInProgress) {
-                            if (pagerState.settledPage == lastPage) {
-                                finished = true
-                                onFinish()
-                            } else {
-                                navigate(pagerState.settledPage + 1)
-                            }
-                        }
-                    },
-                    enabled = !navigating && !finished && !pagerState.isScrollInProgress,
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier
-                        .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                        .size(with(density) { width.toDp() }, with(density) { height.toDp() })
-                ) {
-                    JourneyActionLabel(finalPage)
-                }
-            }
-        }
+        // The real navigation action is hosted by Scaffold.bottomBar.
     }
 }
 
@@ -467,24 +415,12 @@ private fun notificationPermissionStatus(granted: Boolean) =
     if (android.os.Build.VERSION.SDK_INT < 33) "no requiere permiso" else permissionStatus(granted)
 
 @Composable
-private fun JourneyActionLabel(finalPage: Boolean) {
-    Text(
-        if (finalPage) "Comenzar experiencia MegasCU" else "Siguiente",
-        fontWeight = FontWeight.ExtraBold,
-        textAlign = TextAlign.Center
-    )
-    if (!finalPage) {
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(20.dp))
-    }
-}
-
-@Composable
 private fun BottomNavigationFooter(
     currentPage: Int,
     totalPages: Int,
     onPrev: () -> Unit,
-    onFooterSlotPositioned: (Offset, IntSize) -> Unit = { _, _ -> }
+    canAdvance: Boolean,
+    onNext: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     Column(
@@ -553,17 +489,8 @@ private fun BottomNavigationFooter(
                 }
             }
 
-            Spacer(Modifier.weight(1f))
-            Row(
-                modifier = Modifier.heightIn(min = 50.dp)
-                    .onGloballyPositioned { onFooterSlotPositioned(it.positionInRoot(), it.size) }
-                    .clearAndSetSemantics {}
-                    .graphicsLayer { alpha = 0f }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                JourneyActionLabel(false)
-            }
+            Spacer(Modifier.width(8.dp))
+            R132JourneyButton(currentPage == totalPages - 1, canAdvance, onNext, Modifier.weight(1f))
         }
     }
 }
@@ -705,9 +632,6 @@ private fun WelcomePage() {
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
-        WelcomeBalancePreview()
-
         Spacer(modifier = Modifier.height(24.dp))
 
         // Segmented Highlights Card Group
@@ -774,7 +698,9 @@ private fun WelcomePage() {
 @Composable
 private fun WelcomeBalancePreview() {
     val colors = MaterialTheme.colorScheme
-    var style by remember { mutableStateOf(HomeCardStyle.Bento) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
+    var style by remember { mutableStateOf(HomeCardStyle.read(prefs)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = colors.primaryContainer,
             contentColor = colors.onPrimaryContainer) {
@@ -804,7 +730,7 @@ private fun WelcomeBalancePreview() {
             }
         }
         ConnectedSegmentedGroup(items = HomeCardStyle.entries.map { SegmentOption(it, it.name) },
-            selectedValue = style, onItemSelected = { style = it }, modifier = Modifier.fillMaxWidth())
+            selectedValue = style, onItemSelected = { style = it; prefs.edit().putString(HomeCardStyle.Preference, it.name).apply() }, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -890,7 +816,7 @@ private fun FeaturesShowcasePage() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                JourneyPreview("Consulta rápida · Ejemplo", "Datos disponibles: 8,50 GB", Icons.Rounded.Bolt)
+                JourneyPreview("Tus recursos de un vistazo", "Ejemplo · 8,50 GB disponibles, 120 CUP de saldo y 35 minutos", Icons.Rounded.Bolt)
                 Text(
                     text = "Todo Cubacel, en un lugar.",
                     style = MaterialTheme.typography.headlineMedium.copy(
@@ -1024,7 +950,7 @@ private fun PermissionsPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-        JourneyPreview("Permisos", "Activa solo lo que necesites", Icons.Rounded.Shield)
+        JourneyPreview("Privacidad local", "Tú decides qué funciones habilitar. Sin algunos permisos, ciertas operaciones estarán limitadas.", Icons.Rounded.Shield)
         Text(
             text = "Tú tienes el control.",
             style = MaterialTheme.typography.headlineMedium.copy(
@@ -1239,9 +1165,16 @@ private fun CustomizationPage(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        WelcomeBalancePreview()
+        Spacer(Modifier.height(20.dp))
         modeChoices()
         Spacer(Modifier.height(20.dp))
-
+        Text("Tema de color", style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
         // Same theme selector as Settings; retain the onboarding AMOLED choice.
         ExpressiveThemeSelector(themeMode, onSelectThemeMode, includeAmoled = true)
         Spacer(modifier = Modifier.height(20.dp))
@@ -1500,17 +1433,12 @@ private fun FinishPage(
     hasAllPermissions: Boolean,
     permissionSummary: String,
     experienceSummary: String,
-    notificationsBlocked: Boolean,
-    onViewport: (Float, Float) -> Unit,
-    onFinishSlotPositioned: (Offset, IntSize) -> Unit = { _, _ -> }
+    notificationsBlocked: Boolean
 ) {
     val scrollState = rememberScrollState()
     ProgressiveFadedBox(
         scrollState = scrollState,
-        modifier = Modifier.fillMaxSize().onGloballyPositioned {
-            val top = it.positionInRoot().y
-            onViewport(top, top + it.size.height)
-        }
+        modifier = Modifier.fillMaxSize()
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val minHeight = maxHeight
@@ -1523,23 +1451,7 @@ private fun FinishPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Success Cookie Badge de tamaño armónico (Cookie de 9 lados)
-                Surface(
-                    shape = Cookie9LadosShape(),
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(76.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier
-                                .size(46.dp)
-                        )
-                    }
-                }
+                R132FinishCookie()
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -1645,20 +1557,7 @@ private fun FinishPage(
                         textAlign = TextAlign.Center
                     )
                 }
-                Spacer(Modifier.height(24.dp))
-                Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)
-                        .onGloballyPositioned { onFinishSlotPositioned(it.positionInRoot(), it.size) }
-                        .clearAndSetSemantics {}
-                        .graphicsLayer { alpha = 0f }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    JourneyActionLabel(true)
-                }
-
-                // Margen inferior aumentado para el botón
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -1911,7 +1810,7 @@ private fun AlertsAndSyncPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                JourneyPreview("Aviso de ejemplo", "Te quedan 2 días para renovar tus datos.", Icons.Rounded.NotificationsActive)
+                JourneyPreview("Así verás un aviso", "Ejemplo · Tu paquete vence en 2 días. Revisa tus recursos antes de renovar.", Icons.Rounded.NotificationsActive)
                 Text(
                     text = "Que nada te tome por sorpresa.",
                     style = MaterialTheme.typography.headlineMedium.copy(

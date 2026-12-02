@@ -28,8 +28,9 @@ internal enum class HomeCardStyle(val description: String) {
 }
 
 internal val HomeOuterRadius = 28.dp
-internal val HomeHighlightedInset = 14.dp
+internal val HomeHighlightedInset = 8.dp
 internal val HomeHeroRadius = (HomeOuterRadius - HomeHighlightedInset).coerceAtLeast(0.dp)
+internal val HomeCellRadius = HomeHeroRadius
 
 internal data class HomeMetricColors(val surface: Color, val foreground: Color)
 
@@ -73,7 +74,7 @@ internal fun Modifier.homeMetricSurface(style: HomeCardStyle, featured: Boolean,
         else -> style == HomeCardStyle.Bento
     }
     return if (highlighted) {
-        background(tint, RoundedCornerShape(if (featured) HomeHeroRadius else 14.dp))
+        background(tint, RoundedCornerShape(if (featured) HomeHeroRadius else HomeCellRadius))
             .padding(horizontal = 8.dp, vertical = if (style == HomeCardStyle.Focus && featured) 2.dp else 5.dp)
     } else this
 }

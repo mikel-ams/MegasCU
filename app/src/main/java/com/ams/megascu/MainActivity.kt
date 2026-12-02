@@ -718,6 +718,17 @@ fun MegasMainApp(
         }
     }
 
+    if (showAbout) {
+        R132AboutScreen(
+            onDismiss = { showAbout = false },
+            onOpenChangelog = { showChangelogSheet = true }
+        )
+        if (showChangelogSheet) {
+            ChangelogBottomSheet(onDismiss = { showChangelogSheet = false })
+        }
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -1370,16 +1381,6 @@ fun MegasMainApp(
                     onDismiss = { showSecuritySettings = false },
                     onSecurityUnlocked = onSecurityUnlocked,
                     onProgress = { securitySheetProgress = it }
-                )
-            }
-            if (showAbout) {
-                AboutBottomSheet(
-                    onDismiss = { showAbout = false },
-                    onOpenChangelog = {
-                        showAbout = false
-                        showChangelogSheet = true
-                    },
-                    onProgress = { primarySheetProgress = it }
                 )
             }
             if (showChangelogSheet) {

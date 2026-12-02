@@ -605,7 +605,6 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
                                 Text(
@@ -633,7 +632,6 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
@@ -714,7 +712,6 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
                                 Text(
@@ -760,7 +757,6 @@ fun PriorityStatusCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                    .clip(RoundedCornerShape(14.dp))
                                     .padding(vertical = 2.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
@@ -817,7 +813,6 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                .clip(RoundedCornerShape(14.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Text(
@@ -869,7 +864,6 @@ fun PriorityStatusCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .homeMetricSurface(homeStyle, featured = false, tint = cellTint)
-                                .clip(RoundedCornerShape(14.dp))
                                 .padding(vertical = 2.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.End
                         ) {

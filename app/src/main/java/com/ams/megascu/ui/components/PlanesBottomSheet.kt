@@ -330,10 +330,7 @@ fun PlanesBottomSheet(
                             targetState = selectedCategory,
                             transitionSpec = {
                                 val direction = if (categories.indexOfFirst { it.title == targetState } > categories.indexOfFirst { it.title == initialState }) 1 else -1
-                                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ExpressiveMotion.Expand)) { it / 6 * direction } +
-                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ExpressiveMotion.Fade)))
-                                    .togetherWith(androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ExpressiveMotion.Expand)) { -it / 6 * direction } +
-                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ExpressiveMotion.Fade)))
+                                r132CategoryTransition(direction)
                             }, label = "planCategory"
                         ) { categoryTitle ->
                             val category = categories.first { it.title == categoryTitle }

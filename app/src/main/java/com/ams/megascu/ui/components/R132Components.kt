@@ -1,0 +1,131 @@
+package com.ams.megascu.ui.components
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Constant-position action. Disabled during pager movement without changing its color. */
+@Composable
+internal fun R132JourneyButton(finalPage: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 50.dp),
+        shape = CircleShape, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary,
+            disabledContainerColor = colors.primary, disabledContentColor = colors.onPrimary)) {
+        Text(if (finalPage) "Comenzar experiencia MegasCU" else "Siguiente", fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+        if (!finalPage) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Visual geometry only: interpolates the radial silhouette from a circle. */
+private fun expressiveCookie(lobes: Int, progress: Float, depth: Float = .13f): Shape = GenericShape { size, _ ->
+    val radius = minOf(size.width, size.height) / 2f
+    val amount = progress.coerceIn(0f, 1f) * depth
+    for (i in 0 until 120) {
+        val angle = i * 2.0 * Math.PI / 120.0
+        val r = radius * (1f - amount + amount * cos(lobes * angle).toFloat())
+        val x = size.width / 2f + r * cos(angle).toFloat()
+        val y = size.height / 2f + r * sin(angle).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+/** Different silhouette per position, never determined by the PIN value. */
+@Composable
+internal fun r132PinShape(index: Int, filled: Boolean): Shape {
+    val progress by animateFloatAsState(if (filled) 1f else 0f,
+        animationSpec = tween(240, easing = FastOutSlowInEasing), label = "pinMorph_$index")
+    return remember(index, progress) { expressiveCookie(listOf(4, 6, 7, 9)[index.coerceIn(0, 3)], progress) }
+}
+
+@Composable
+internal fun R132FinishCookie() {
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { rotation.animateTo(360f, tween(950, easing = FastOutSlowInEasing)) }
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+        Surface(modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = rotation.value },
+            shape = remember { expressiveCookie(6, 1f) }, color = colors.primary, shadowElevation = 4.dp) {}
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(44.dp))
+    }
+}
+
+/** Do not draw a fade on an edge unless more content exists in that direction. */
+@Composable
+internal fun Modifier.r132RecordEdges(state: LazyListState): Modifier {
+    val (top, bottom) = expressiveScrollEdges(state, 18.dp)
+    val surface = MaterialTheme.colorScheme.surface
+    return drawWithContent {
+        drawContent()
+        val edge = 18.dp.toPx().coerceAtMost(size.height / 2f)
+        if (edge > 0f && top > 0f) drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = top), surface.copy(alpha = 0f)), 0f, edge), size = Size(size.width, edge))
+        if (edge > 0f && bottom > 0f) drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface.copy(alpha = bottom)), size.height - edge, size.height), topLeft = Offset(0f, size.height - edge), size = Size(size.width, edge))
+    }
+}
+
+/** Shared-axis X with matching timing and a restrained offset. */
+internal fun r132CategoryTransition(direction: Int): ContentTransform {
+    val enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 10 * direction } + fadeIn(tween(240, delayMillis = 40))
+    val exit = slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 * direction } + fadeOut(tween(160))
+    return (enter togetherWith exit).using(SizeTransform(clip = true) { _, _ -> tween(320, easing = FastOutSlowInEasing) })
+}
+
+internal data class R132GuideTopic(val id: String, val label: String, val title: String, val icon: ImageVector, val content: @Composable () -> Unit)
+
+@Composable
+internal fun R132GuideTopics(topics: List<R132GuideTopic>) {
+    if (topics.isEmpty()) return
+    var selected by rememberSaveable { mutableStateOf(topics.first().id) }
+    val current = topics.firstOrNull { it.id == selected } ?: topics.first()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Consejos útiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        ConnectedSegmentedGroup(items = topics.map { SegmentOption(it.id, it.label, null) }, selectedValue = current.id,
+            onItemSelected = { selected = it }, showDotIndicator = false, modifier = Modifier.fillMaxWidth())
+        AnimatedContent(targetState = current.id, transitionSpec = {
+            r132CategoryTransition(if (topics.indexOfFirst { it.id == targetState } > topics.indexOfFirst { it.id == initialState }) 1 else -1)
+        }, label = "guideTopic") { id ->
+            val topic = topics.first { it.id == id }
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(topic.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(topic.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    }
+                    topic.content()
+                }
+            }
+        }
+    }
+}

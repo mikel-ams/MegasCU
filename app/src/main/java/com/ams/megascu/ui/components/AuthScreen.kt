@@ -291,7 +291,7 @@ fun AuthScreen(
                             val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                             Surface(
-                                shape = if (isFilled) ResultPinIndicatorShape else CircleShape,
+                                shape = r132PinShape(i, isFilled),
                                 color = indicatorColor,
                                 modifier = Modifier.size(sizeDp)
                             ) {}

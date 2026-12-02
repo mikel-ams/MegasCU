@@ -204,8 +204,8 @@ fun GuideBottomSheet(
                 }
             }
 
-            // 2. Bonos Nacionales vs Internacionales
-            ExpressiveGuideCard(title = "Diferencia de Datos (.CU vs LTE)", icon = Icons.Rounded.SignalCellularAlt, disableBlur = disableBlur) {
+            R132GuideTopics(listOf(
+                R132GuideTopic("datos", "Datos", "Diferencia de Datos (.CU vs LTE)", Icons.Rounded.SignalCellularAlt) {
                     Text(
                         text = "• Datos .CU (Bono Nacional *222*266#): Se descuentan únicamente al navegar en dominios cubanos finalizados en .cu (Portal ETECSA, Picta, Apklis, etc.).\n\n" +
                                 "• Datos Internacionales / LTE (*222*328#): Se consumen al acceder a internet global, redes sociales, streaming y aplicaciones internacionales.\n\n" +
@@ -213,20 +213,16 @@ fun GuideBottomSheet(
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-            }
-
-            // 3. Protección de Saldo y Tarifa por Consumo
-            ExpressiveGuideCard(title = "Protección de Saldo ETECSA", icon = Icons.Rounded.Info, disableBlur = disableBlur) {
+                },
+                R132GuideTopic("saldo", "Saldo", "Protección de Saldo ETECSA", Icons.Rounded.Info) {
                     Text(
                         text = "• Desactivar Tarifa por Consumo (*133*1*1#): Evita que se consuma automáticamente tu saldo principal en CUP cuando se acaben los megas de tus paquetes activos.\n\n" +
                                 "• Acumulación (Vigencia 35 días): Comprar cualquier paquete de datos antes de que venza el plazo actual (35 días) suma tus megas restantes al nuevo paquete y extiende la vigencia completa.",
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-            }
-
-            // 4. Consejos de Ahorro y Funcionamiento Offline
-            ExpressiveGuideCard(title = "Ahorro de Datos y Operación Offline", icon = Icons.Rounded.Lightbulb, disableBlur = disableBlur) {
+                },
+                R132GuideTopic("ahorro", "Ahorro", "Ahorro de Datos y Operación Offline", Icons.Rounded.Lightbulb) {
                     Text(
                         text = "• Operación 100% Offline: MegasCU procesa las consultas directamente con la red telefónica USSD e intercepta las notificaciones SMS de ETECSA para actualizar tus contadores sin gastar un solo mega.\n\n" +
                                 "• Sincronización Automática con SMS: Al otorgar permisos de lectura de SMS, cada recarga o compra de datos recibida actualiza el widget y el panel central automáticamente.\n\n" +
@@ -234,17 +230,16 @@ fun GuideBottomSheet(
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-            }
-
-            // 5. Transferencias y Servicios de Red
-            ExpressiveGuideCard(title = "Transferencia de Saldo y Adelanto", icon = Icons.Rounded.Call, disableBlur = disableBlur) {
+                },
+                R132GuideTopic("transferencia", "Transferir", "Transferencia de Saldo y Adelanto", Icons.Rounded.Call) {
                     Text(
                         text = "• Transferir Saldo (*234#): Permite enviar saldo principal a otro número de teléfono utilizando tu clave de transferencia registrada.\n\n" +
                                 "• Adelanta Saldo (*234#): Servicio que te presta saldo cuando tu cuenta no tiene dinero para realizar llamadas de emergencia.",
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
                     )
-            }
+                }
+            ))
 
                     Spacer(modifier = Modifier.height(32.dp))
                 }

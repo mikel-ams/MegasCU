@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -682,7 +682,7 @@ fun ConsumoYRegistrosCard(
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.BarChart,
+                        imageVector = Icons.AutoMirrored.Rounded.ShowChart,
                         contentDescription = "Gráfico",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
@@ -1208,9 +1208,11 @@ fun ConsumoYRegistrosCard(
                                     .fillMaxWidth()
                                     .heightIn(max = 240.dp)
                             ) {
+                                val recordsListState = androidx.compose.foundation.lazy.rememberLazyListState()
                                 LazyColumn(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentPadding = PaddingValues(vertical = 2.dp),
+                                    state = recordsListState,
+                                    modifier = Modifier.fillMaxWidth().r132RecordEdges(recordsListState),
+                                    contentPadding = PaddingValues(vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     items(sortedHistory) { item ->
