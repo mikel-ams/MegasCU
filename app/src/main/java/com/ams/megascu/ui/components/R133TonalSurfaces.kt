@@ -29,6 +29,16 @@ internal val ColorScheme.r133Card: Color
 internal val ColorScheme.r133Raised: Color
     get() = lerp(r133Page, primaryContainer, 0.27f + 0.45f * r15DarkWeight)
 
+// R16: local accent roles derived from the animated scheme (no fixed violet RGB).
+internal val ColorScheme.r16AboutApp: Color
+    get() = lerp(r133Raised, primary, 0.18f)
+internal val ColorScheme.r16AboutDeveloper: Color
+    get() = lerp(r133Card, primary, 0.10f)
+internal val ColorScheme.r16AboutAction: Color
+    get() = lerp(primaryContainer, primary, 0.20f)
+internal val ColorScheme.r16RecordsHeader: Color
+    get() = lerp(r133Raised, primary, 0.09f)
+
 /** Use the preferred theme foreground when it is readable; otherwise choose the stronger contrast. */
 internal fun r133ReadableForeground(background: Color, preferred: Color): Color {
     fun contrast(a: Color, b: Color): Float {

@@ -6,6 +6,13 @@ import androidx.compose.runtime.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.dismiss
 
 
 import androidx.compose.foundation.background
@@ -459,6 +466,9 @@ fun SettingsBottomSheet(
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchFocusPending by remember { mutableStateOf(false) }
+    var searchAnchorBounds by remember { mutableStateOf<Rect?>(null) }
+    var settingsOrigin by remember { mutableStateOf(Offset.Zero) }
     var recentSearches by remember { mutableStateOf(R15SearchHistory.read(prefs)) }
     fun rememberSearch(value: String) {
         recentSearches = R15SearchHistory.add(recentSearches, value)
@@ -472,11 +482,14 @@ fun SettingsBottomSheet(
     var highlightedRow by remember { mutableStateOf<String?>(null) }
     val category = SettingsCategory.entries.firstOrNull { it.name == categoryName }
     val focusManager = LocalFocusManager.current
-    val searching = category == null && (searchActive || query.isNotBlank())
+    val searching = category == null && searchActive
+    val searchProgress by animateFloatAsState(if (searching) 1f else 0f,
+        animationSpec = tween(350, easing = FastOutSlowInEasing), label = "r16SearchContainer")
     var homeStyle by remember { mutableStateOf(HomeCardStyle.read(prefs)) }
 
     fun openCategory(destination: SettingsCategory, row: String? = null) {
-        focusManager.clearFocus()
+        searchFocusPending = false
+        focusManager.clearFocus(force = true)
         if (destination == SettingsCategory.Security) {
             onOpenSecurity()
             return
@@ -487,19 +500,19 @@ fun SettingsBottomSheet(
     }
 
     fun navigateBack() {
+        searchFocusPending = false
         if (categoryName != null) {
             categoryName = null
             requestedRow = null
             highlightedRow = null
         } else {
-            focusManager.clearFocus()
-            query = ""
             searchActive = false
+            query = ""
         }
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { searchFocusPending = false; searchActive = false; onDismiss() },
         sheetState = sheetState,
         modifier = Modifier
             .fillMaxHeight()
@@ -510,24 +523,37 @@ fun SettingsBottomSheet(
                     Modifier
                 }
             ),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = (28f * (1f - searchProgress)).dp, topEnd = (28f * (1f - searchProgress)).dp),
         containerColor = settingsPageColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
-        dragHandle = { ExpressiveDragHandle(modifier = Modifier.statusBarsPadding()) },
+        dragHandle = null,
         scrimColor = Color.Black.copy(alpha = 0.35f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
+        val sheetFocus = LocalFocusManager.current
+        val sheetKeyboard = LocalSoftwareKeyboardController.current
+        val searchScroll = rememberScrollState()
+        val backFromSheet = {
+            sheetFocus.clearFocus(force = true)
+            sheetKeyboard?.hide()
+            navigateBack()
+        }
+        BackHandler(enabled = category != null || searching, onBack = backFromSheet)
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()
+            .onGloballyPositioned { settingsOrigin = it.positionInRoot() }) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
                 .widthIn(max = 680.dp)
-                .align(Alignment.CenterHorizontally)
+                .fillMaxSize()
+                .align(Alignment.TopCenter)
+                .settingsPageInput(!searching && searchProgress == 0f)
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            BackHandler(enabled = category != null || searching, onBack = ::navigateBack)
+            // Keep the native handle in the underlying layout; the transforming surface covers it.
+            ExpressiveDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally).statusBarsPadding()
+                .semantics { dismiss { coroutineScope.launch { sheetState.hide(); onDismiss() }; true } })
             val navigationTransition = updateTransition(categoryName, label = "settingsNavigation")
             navigationTransition.AnimatedContent(
                 modifier = Modifier.fillMaxWidth().clipToBounds(),
@@ -542,12 +568,11 @@ fun SettingsBottomSheet(
                     title = headerCategory?.label ?: "Configuración",
                     icon = Icons.Rounded.Settings,
                     modifier = Modifier.padding(horizontal = 20.dp).settingsPageInput(page == categoryName),
-                    onBack = if (headerCategory != null || searching) ::navigateBack else null
+                    onBack = if (headerCategory != null) backFromSheet else null
                 )
             }
 
             val rootScroll = rememberScrollState()
-            val searchScroll = rememberScrollState()
             val categoryScroll = SettingsCategory.entries.map { destination ->
                 androidx.compose.runtime.key(destination) { rememberScrollState() }
             }
@@ -563,11 +588,10 @@ fun SettingsBottomSheet(
                     contentAlignment = Alignment.TopStart
                 ) { page ->
                     val category = SettingsCategory.entries.firstOrNull { it.name == page }
-                    val searching = category == null && (searchActive || query.isNotBlank())
                     val activePage = page == categoryName
                     val settled = activePage && navigationTransition.currentState == page && !navigationTransition.isRunning
                     val scrollState = category?.let { categoryScroll[it.ordinal] }
-                        ?: if (searching) searchScroll else rootScroll
+                        ?: rootScroll
                     fun Modifier.searchAnchor(title: String, shape: Shape, alternateTitle: String? = null): Modifier =
                         settingsSearchAnchor(
                             title = title,
@@ -589,53 +613,19 @@ fun SettingsBottomSheet(
                     Spacer(modifier = Modifier.height(2.dp))
                     
                     if (category == null) {
-                        val searchColors = MaterialTheme.colorScheme
-                        val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                        val searchInteraction = remember { MutableInteractionSource() }
-                        val searchFocused by searchInteraction.collectIsFocusedAsState()
-                        LaunchedEffect(searchFocused, activePage) { if (searchFocused && activePage) searchActive = true }
-                        val searchTone by androidx.compose.animation.animateColorAsState(
-                            if (searchFocused) androidx.compose.ui.graphics.lerp(searchColors.r133Raised, searchColors.primaryContainer, 0.18f)
-                            else searchColors.r133Raised,
-                            animationSpec = tween(180), label = "settingsSearchTone"
-                        )
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                            shape = CircleShape,
-                            color = searchTone,
-                            contentColor = searchColors.onSurface
-                        ) {
-                            Row(Modifier.padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { searchActive = true; searchFocus.requestFocus() }) {
-                                    Icon(Icons.Rounded.Search, "Buscar ajustes", tint = searchColors.primary, modifier = Modifier.size(24.dp))
+                        R16CollapsedSearchBar(
+                            enabled = activePage && !searching && searchProgress == 0f,
+                            onClick = { searchFocusPending = true; searchActive = true },
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                if (activePage && !searching && searchProgress == 0f) {
+                                    val position = coordinates.positionInRoot() - settingsOrigin
+                                    searchAnchorBounds = Rect(position.x, position.y,
+                                        position.x + coordinates.size.width, position.y + coordinates.size.height)
                                 }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = { query = it; searchActive = true },
-                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { rememberSearch(query); focusManager.clearFocus() }),
-                                    modifier = Modifier.weight(1f).focusRequester(searchFocus)
-                                        .semantics { contentDescription = "Buscar ajustes" },
-                                    interactionSource = searchInteraction,
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = searchColors.onSurface),
-                                    cursorBrush = SolidColor(searchColors.primary),
-                                    decorationBox = { inner ->
-                                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                                            if (query.isEmpty()) Text("Buscar ajustes", color = searchColors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                                            inner()
-                                        }
-                                    }
-                                )
-                                if (query.isNotEmpty()) {
-                                    IconButton(onClick = { query = "" }) {
-                                        Icon(Icons.Rounded.Close, "Limpiar búsqueda", tint = searchColors.primary)
-                                    }
-                                } else Spacer(Modifier.width(12.dp))
                             }
-                        }
+                        )
                     }
-                    if (category == null && !searching) {
+                    if (category == null) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SettingsQuickAccessCard(
                                 title = "Apariencia",
@@ -657,7 +647,7 @@ fun SettingsBottomSheet(
                             )
                         }
                     }
-                    if (category == null && !searching) {
+                    if (category == null) {
                         SettingsThemeCard(
                             themeMode = themeMode,
                             onSelect = onSelectThemeMode,
@@ -789,7 +779,7 @@ fun SettingsBottomSheet(
                                 .searchAnchor("Estilo de tarjeta principal", RoundedCornerShape(24.dp))
                         )
                     }
-                    if (category == null && !searching) {
+                    if (category == null) {
                         val groups = listOf(
                             "Sistema y protección" to listOf(SettingsCategory.Connectivity, SettingsCategory.Security, SettingsCategory.Permissions),
                             "Aplicación" to listOf(SettingsCategory.Updates, SettingsCategory.Data)
@@ -833,38 +823,6 @@ fun SettingsBottomSheet(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text("MegasCU · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                        }
-                    }
-                    AnimatedVisibility(visible = searching && query.isBlank(), enter = fadeIn(tween(250)), exit = fadeOut(tween(150))) {
-                        R15SettingsSuggestions(
-                            recent = recentSearches,
-                            onChoose = { query = it; searchActive = true; rememberSearch(it) },
-                            onRemove = { deleteRecent(it) },
-                            onClear = { deleteRecent() }
-                        )
-                    }
-                    if (searching && query.isNotBlank()) {
-                        val matches = SettingsSearchEntries.filter { entry ->
-                            (entry.title != "Permiso de Notificaciones Desactivado" || !hasNotificationPermission) &&
-                                entry.matches(query)
-                        }
-                        if (matches.isEmpty()) Text("No se encontraron ajustes.")
-                        matches.forEach { entry ->
-                            Surface(
-                                onClick = { rememberSearch(query); openCategory(entry.category, entry.title) },
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                            ) {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Icon(entry.category.icon, null, modifier = Modifier.size(22.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text(entry.category.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f))
-                                    }
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, modifier = Modifier.size(18.dp))
-                                }
-                            }
                         }
                     }
                     if (category == SettingsCategory.Alerts) {
@@ -3438,7 +3396,7 @@ fun SettingsBottomSheet(
 
             // 🧪 Opciones de Prueba (Modo Desarrollador) - Tarjeta al pie de la ventana, debajo de Gestión de Datos
                     }
-            if (isDeveloperMode && category == null && !searching) {
+            if (isDeveloperMode && category == null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 val devInteraction = remember { MutableInteractionSource() }
                 Card(
@@ -3503,6 +3461,54 @@ fun SettingsBottomSheet(
 
     }
 }
+            if (searching || searchProgress > 0f) {
+                R16SearchTransform(
+                    progress = searchProgress,
+                    active = searching,
+                    anchor = searchAnchorBounds,
+                    focusPending = searchFocusPending,
+                    onFocusConsumed = { searchFocusPending = false },
+                    query = query,
+                    onQuery = { query = it },
+                    onSubmit = { rememberSearch(query) },
+                    onBack = backFromSheet,
+                    scrollState = searchScroll
+                ) { clearInput ->
+                    if (query.isBlank()) {
+                        R15SettingsSuggestions(
+                            recent = recentSearches,
+                            onChoose = { query = it; rememberSearch(it) },
+                            onRemove = { deleteRecent(it) },
+                            onClear = { deleteRecent() }
+                        )
+                    }
+                    if (query.isNotBlank()) {
+                        val matches = SettingsSearchEntries.filter { entry ->
+                            (entry.title != "Permiso de Notificaciones Desactivado" || !hasNotificationPermission) &&
+                                entry.matches(query)
+                        }
+                        if (matches.isEmpty()) Text("No se encontraron ajustes.")
+                        matches.forEach { entry ->
+                            Surface(
+                                onClick = { clearInput(); rememberSearch(query); openCategory(entry.category, entry.title) },
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            ) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(entry.category.icon, null, modifier = Modifier.size(22.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(entry.category.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f))
+                                    }
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 }
     // Compose after Settings so the existing history sheet opens on top and Back restores the category.
     if (showSettingsChangelog) {
@@ -3611,27 +3617,31 @@ private fun SettingsHomeStylePicker(
     modifier: Modifier = Modifier
 ) {
     Surface(modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.r133Card) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 4.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val stacked = maxWidth < 280.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                val stacked = maxWidth < 300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
                 if (stacked) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         HomeCardStyle.entries.forEach { style ->
                             SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.fillMaxWidth())
                         }
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         HomeCardStyle.entries.forEach { style ->
                             SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.weight(1f))
                         }
                     }
                 }
             }
-            Text(selectedStyle.description, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+            val descriptionTone = MaterialTheme.colorScheme.r133Raised
+            Surface(shape = RoundedCornerShape(16.dp), color = descriptionTone,
+                contentColor = r133ReadableForeground(descriptionTone, MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.fillMaxWidth()) {
+                Text(selectedStyle.description, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+            }
         }
     }
 }
@@ -3651,11 +3661,11 @@ private fun SettingsHomeStyleOption(
             .expressivePressEffect(interactionSource = interaction),
         interactionSource = interaction,
         shape = rememberExpressiveMorphShape(defaultRadius = 14.dp, pressedRadius = 8.dp, interactionSource = interaction),
-        color = colors.r133Card,
-        contentColor = colors.onSurface
+        color = colors.r133Raised,
+        contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)
     ) {
-        Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeCardStylePreview(style)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 RadioButton(selected = isSelected, onClick = null, modifier = Modifier.size(18.dp))

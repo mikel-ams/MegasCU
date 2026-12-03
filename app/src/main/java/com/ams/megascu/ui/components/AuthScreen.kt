@@ -170,9 +170,12 @@ fun AuthScreen(
         }
     }
 
+    val authColors = MaterialTheme.colorScheme
+    val authForeground = r133ReadableForeground(authColors.r133Page, authColors.onSurface)
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = if (compact) MaterialTheme.colorScheme.r133Page else MaterialTheme.colorScheme.background
+        color = authColors.r133Page,
+        contentColor = authForeground
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -180,28 +183,16 @@ fun AuthScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
                     .widthIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()).padding(24.dp),
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 48.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
             if (biometricsEnabled && !showPinMode) {
                 // Biometric First Unlock Screen
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(100.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Fingerprint,
-                            contentDescription = "Huella",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(56.dp)
-                        )
-                    }
-                }
+                R16AuthEmblem(Icons.Rounded.Fingerprint, "Huella", compact)
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -209,7 +200,7 @@ fun AuthScreen(
                     "Desbloqueo Biométrico",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = authForeground,
                     textAlign = TextAlign.Center
                 )
 
@@ -218,7 +209,7 @@ fun AuthScreen(
                 Text(
                     "Usa tu huella dactilar o rostro para acceder a MegasCU",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = r133ReadableForeground(authColors.r133Page, authColors.onSurfaceVariant),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
@@ -238,7 +229,8 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                ExpressiveOutlinedButton(
+                FilledTonalButton(
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = authColors.r133Raised, contentColor = r133ReadableForeground(authColors.r133Raised, authColors.onSurface)),
                     onClick = { showPinMode = true },
                     modifier = Modifier
                         .fillMaxWidth(0.85f)
@@ -253,19 +245,18 @@ fun AuthScreen(
 
             } else {
                 // PIN Entry Screen
-                Icon(
-                    imageVector = Icons.Rounded.Security,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(64.dp)
-                )
+                R16AuthEmblem(Icons.Rounded.Security, null, compact)
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     "Ingresa tu PIN",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = authForeground,
+                    textAlign = TextAlign.Center
                 )
+                Spacer(Modifier.height(6.dp))
+                Text("Desbloquea MegasCU para continuar.", style = MaterialTheme.typography.bodyMedium,
+                    color = r133ReadableForeground(authColors.r133Page, authColors.onSurfaceVariant), textAlign = TextAlign.Center)
 
                 if (lockoutTimeLeft > 0) {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -275,8 +266,13 @@ fun AuthScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 16.dp else 24.dp))
                     val pinShapes = rememberR133PinShapes(enteredPin.length)
+                    Surface(shape = RoundedCornerShape(28.dp), color = authColors.r133Card,
+                        contentColor = r133ReadableForeground(authColors.r133Card, authColors.onSurface),
+                        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -289,7 +285,7 @@ fun AuthScreen(
                                 label = "pinIndicatorSize_$i"
                             )
 
-                            val baseColor = if (isFilled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+                            val baseColor = if (isFilled) MaterialTheme.colorScheme.primary else authColors.r133Raised
                             val indicatorColor = lerp(baseColor, MaterialTheme.colorScheme.error, flashErrorColor.value)
 
                             Surface(
@@ -298,6 +294,10 @@ fun AuthScreen(
                                 modifier = Modifier.size(sizeDp)
                             ) {}
                         }
+                    }
+
+                    Text("Dígitos restantes: ${4 - enteredPin.length}", style = MaterialTheme.typography.labelMedium)
+                    }
                     }
 
                     if (error) {
@@ -315,9 +315,9 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(36.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 16.dp else 24.dp))
 
-                    ExpressivePinKeypad(remaining = 4 - enteredPin.length, biometric = biometricsEnabled, enabled = lockoutTimeLeft <= 0) { key ->
+                    ExpressivePinKeypad(remaining = 4 - enteredPin.length, biometric = biometricsEnabled, enabled = lockoutTimeLeft <= 0, fullExpressive = true, compact = compact) { key ->
                         if (lockoutTimeLeft > 0) return@ExpressivePinKeypad
                         if (key == "DEL") {
                             if (enteredPin.isNotEmpty()) {

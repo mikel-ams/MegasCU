@@ -28,7 +28,7 @@ fun AuthDialog(
             modifier = if (compact) Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).fillMaxHeight(0.88f)
                 else Modifier.fillMaxSize(),
             shape = if (compact) RoundedCornerShape(28.dp) else androidx.compose.ui.graphics.RectangleShape,
-            color = if (compact) MaterialTheme.colorScheme.r133Page else MaterialTheme.colorScheme.background
+            color = MaterialTheme.colorScheme.r133Page
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AuthScreen(

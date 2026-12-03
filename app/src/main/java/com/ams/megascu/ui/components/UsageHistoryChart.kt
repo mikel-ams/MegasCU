@@ -1154,14 +1154,17 @@ fun ConsumoYRegistrosCard(
                     if (sortedHistory.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        val recordColors = MaterialTheme.colorScheme
+                        val headerTone = recordColors.r16RecordsHeader
+                        val rowTone = recordColors.r133Card
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(recordsRadius))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .background(headerTone)
                                 .expressiveClick { isRegistrosExpanded = !isRegistrosExpanded }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = 8.dp, horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1175,7 +1178,7 @@ fun ConsumoYRegistrosCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = r133ReadableForeground(headerTone, recordColors.onSurface)
                                 )
                                 Surface(
                                     shape = CircleShape,
@@ -1196,7 +1199,7 @@ fun ConsumoYRegistrosCard(
                             Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = if (isRegistrosExpanded) "Contraer registros" else "Expandir registros",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = r133ReadableForeground(headerTone, recordColors.onSurfaceVariant),
                                 modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = recordsRotation }
                             )
                         }
@@ -1228,16 +1231,16 @@ fun ConsumoYRegistrosCard(
                                                 Text(
                                                     text = "Saldo: $saldoStr • Datos: $dataStr • Minutos: $minutosStr • SMS: $smsStr",
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                                    color = r133ReadableForeground(rowTone, recordColors.onSurfaceVariant)
                                                 )
                                             },
                                             modifier = Modifier.clip(RoundedCornerShape(16.dp)),
-                                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            colors = ListItemDefaults.colors(containerColor = rowTone)
                                         ) {
                                             Text(
                                                 text = dateString,
                                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = r133ReadableForeground(rowTone, recordColors.onSurface)
                                             )
                                         }
                                     }

@@ -1,5 +1,7 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.graphics.Color
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -68,13 +70,20 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     LaunchedEffect(Unit) { onProgress(0f); delay(200); playLogo = true }
     LaunchedEffect(pressed) { if (pressed && !superSaiyan) { delay(3000); superSaiyan = true } }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
-    if (showLicenses) {
-        OpenSourceLicensesScreen(onBack = { showLicenses = false }, active = active)
-        return
-    }
-    BackHandler(enabled = active && !showDonations, onBack = onDismiss)
+    val aboutScroll = rememberScrollState()
+    BackHandler(enabled = active && !showLicenses && !showDonations, onBack = onDismiss)
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
-    Scaffold(modifier = Modifier.fillMaxSize().zIndex(10f).r15DestinationInput(active), containerColor = colors.r133Page,
+    AnimatedContent(
+        targetState = showLicenses,
+        modifier = Modifier.fillMaxSize().zIndex(10f),
+        transitionSpec = { r16SharedAxisX(forward = targetState) },
+        label = "r16AboutLicenses"
+    ) { licenses ->
+    val destinationActive = active && licenses == showLicenses
+    if (licenses) {
+        OpenSourceLicensesScreen(onBack = { showLicenses = false }, active = destinationActive)
+    } else {
+    Scaffold(modifier = Modifier.fillMaxSize().r15DestinationInput(destinationActive), containerColor = colors.r133Page,
         contentColor = pageForeground,
         topBar = { TopAppBar(title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.r133Page,
@@ -82,18 +91,17 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 navigationIconContentColor = pageForeground),
             navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") } }) }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
-            val aboutScroll = rememberScrollState()
             Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(aboutScroll).verticalScroll(aboutScroll).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                R132AboutCard(highlighted = true) {
+                R132AboutCard(containerOverride = colors.r16AboutApp) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.pointerInput(superSaiyan) { detectTapGestures(onPress = {
                             if (!superSaiyan) { pressed = true; try { tryAwaitRelease() } finally { pressed = false } }
                         }) }) { AnimatedAboutLogo(playAnimation = playLogo, isSuperSaiyan = superSaiyan) }
-                        if (superSaiyan) Text("SÚPER SAYAYIN 8-BIT", color = colors.primary, style = MaterialTheme.typography.labelMedium)
+                        if (superSaiyan) Text("SÚPER SAYAYIN 8-BIT", color = r133ReadableForeground(colors.r16AboutApp, colors.primary), style = MaterialTheme.typography.labelMedium)
                         Text("MegasCU", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                         Text(stringResource(R.string.app_subtitle), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                            color = r133ReadableForeground(colors.r133Raised, colors.onSurfaceVariant))
+                            color = r133ReadableForeground(colors.r16AboutApp, colors.onSurfaceVariant))
                         FilledTonalButton(onClick = {
                             if (!devMode) {
                                 val now = System.currentTimeMillis(); if (now - lastTap > 2000L) taps = 0
@@ -102,8 +110,8 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                                     Toast.makeText(context, "Modo de Pruebas Activado. Revisa la Configuración.", Toast.LENGTH_LONG).show()
                                 } else if (taps >= 3) Toast.makeText(context, "Faltan ${7 - taps} toques", Toast.LENGTH_SHORT).show()
                             }
-                        }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.r133Card,
-                            contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface))) {
+                        }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.r16AboutDeveloper,
+                            contentColor = r133ReadableForeground(colors.r16AboutDeveloper, colors.onSurface))) {
                             Text("Versión ${BuildConfig.VERSION_NAME}", textAlign = TextAlign.Center)
                             if (devMode) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.BugReport, "Modo desarrollador") }
                         }
@@ -113,7 +121,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                         }
                     }
                 }
-                R132AboutCard {
+                R132AboutCard(containerOverride = colors.r16AboutDeveloper) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Image(
                             painter = painterResource(R.drawable.app_movil_shop),
@@ -122,7 +130,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             modifier = Modifier.size(112.dp).clip(CircleShape)
                         )
                         Text("DESARROLLADO Y DISEÑADO POR", style = MaterialTheme.typography.labelMedium,
-                            color = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
+                            color = r133ReadableForeground(colors.r16AboutDeveloper, colors.onSurfaceVariant))
                         Text("App Móvil Shop", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             R132SocialIcon("WhatsApp", FontAwesomeIcons.Brands.Whatsapp) { openR132Link(context, "https://wa.me/5353226526") }
@@ -130,7 +138,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             R132SocialIcon("Instagram", FontAwesomeIcons.Brands.Instagram) { openR132Link(context, "https://www.instagram.com/appmovilshop") }
                         }
                         Text(stringResource(R.string.copyright_text), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
-                            color = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
+                            color = r133ReadableForeground(colors.r16AboutDeveloper, colors.onSurfaceVariant))
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,13 +155,15 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
             }
         }
     }
-    if (active && showDonations) R132DonationSheet(repo = repo, onDismiss = { showDonations = false })
+    }
+    }
+    if (active && !showLicenses && showDonations) R132DonationSheet(repo = repo, onDismiss = { showDonations = false })
 }
 
 @Composable
-private fun R132AboutCard(highlighted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun R132AboutCard(highlighted: Boolean = false, containerOverride: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val container = if (highlighted) colors.r133Raised else colors.r133Card
+    val container = containerOverride ?: if (highlighted) colors.r133Raised else colors.r133Card
     Surface(shape = RoundedCornerShape(28.dp), color = container,
         contentColor = r133ReadableForeground(container, colors.onSurface), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
@@ -164,8 +174,8 @@ private fun R132AboutCard(highlighted: Boolean = false, content: @Composable Col
 private fun R132SocialButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.primaryContainer,
-            contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.r16AboutAction,
+            contentColor = r133ReadableForeground(colors.r16AboutAction, colors.onPrimaryContainer)),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
         Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label, textAlign = TextAlign.Center)
     }
@@ -175,8 +185,8 @@ private fun R132SocialButton(label: String, icon: ImageVector, modifier: Modifie
 private fun R132SocialIcon(label: String, icon: ImageVector, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     FilledTonalIconButton(onClick, modifier = Modifier.size(48.dp),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.r133Raised,
-            contentColor = r133ReadableForeground(colors.r133Raised, colors.primary))) {
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.r16AboutApp,
+            contentColor = r133ReadableForeground(colors.r16AboutApp, colors.primary))) {
         Icon(icon, label, Modifier.size(23.dp))
     }
 }
@@ -284,12 +294,18 @@ private fun OpenSourceLicensesScreen(onBack: () -> Unit, active: Boolean = true)
     val colors = MaterialTheme.colorScheme
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
-    val entry = openSourceLicenses.find { it.name == selectedName }
-    val back = { if (entry == null) onBack() else selectedName = null }
+    val back = { if (selectedName == null) onBack() else selectedName = null }
     val listScroll = rememberScrollState()
     BackHandler(enabled = active, onBack = back)
+    AnimatedContent(
+        targetState = selectedName,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { r16SharedAxisX(forward = targetState != null) },
+        label = "r16LicenseDetail"
+    ) { destination ->
+    val entry = openSourceLicenses.find { it.name == destination }
     Scaffold(
-        modifier = Modifier.fillMaxSize().r15DestinationInput(active),
+        modifier = Modifier.fillMaxSize().r15DestinationInput(active && destination == selectedName),
         containerColor = colors.r133Page,
         contentColor = pageForeground,
         topBar = {
@@ -397,6 +413,7 @@ private fun OpenSourceLicensesScreen(onBack: () -> Unit, active: Boolean = true)
                 }
             }
         }
+    }
     }
 }
 
