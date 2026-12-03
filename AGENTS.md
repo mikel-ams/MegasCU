@@ -14,20 +14,16 @@ Lee [Next-IA.md](Next-IA.md) junto con estas instrucciones antes de trabajar. De
      ```bash
      rm -f MegasCU_*.apk app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk
      ```
-   - **Compilación Oficial:** Ejecuta siempre `gradle :app:assembleRelease` para compilar la versión con la keystore de producción oficial (`keystore/release-key.jks`).
-   - **Copia y Renombrado:** Toma el binario generado en `app/build/outputs/apk/release/app-release.apk` y cópialo con el formato exacto de versión:
-     ```bash
-     cp app/build/outputs/apk/release/app-release.apk MegasCU_<versionName>.apk
-     ```
-     *(Ejemplo: `MegasCU_0.9.3-beta_(260).apk`, teniendo cuidado de escapar paréntesis en comandos bash `\(` y `\)`).*
-   - **Subida Dual Obligatoria:**
+   - **Compilación Oficial:** Solo cuando se autorice, ejecuta `./gradlew :app:assembleRelease` con la keystore oficial de producción (`keystore/release-key.jks`).
+   - **Copia y Renombrado:** Verifica los metadatos efectivos del APK y usa `MegasCU_<versionName>_<versionCode>.apk` (ejemplo: `MegasCU_0.11.0_267.apk`). El workflow manual verifica y prepara el nombre, SHA-256 y commit.
+   - **Subida Dual:** Solo cuando se autorice compartir el APK, utiliza el archivo nuevo con el nombre oficial:
      - **Litterbox (Catbox):**
        ```bash
-       LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@MegasCU_<versionName>.apk" https://litterbox.catbox.moe/resources/internals/api.php)
+       LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@${APK_FILE}" https://litterbox.catbox.moe/resources/internals/api.php)
        ```
      - **Tempfiles (tmpfiles.org):**
        ```bash
-       TMP_RESP=$(curl -s -F "file=@MegasCU_<versionName>.apk" -F "expire=28800" https://tmpfiles.org/api/v1/upload)
+       TMP_RESP=$(curl -s -F "file=@${APK_FILE}" -F "expire=28800" https://tmpfiles.org/api/v1/upload)
        ```
        - La respuesta JSON contiene la URL en `.data.url` (ej: `https://tmpfiles.org/3973950/megascu_0.9.3-beta_(260).apk`).
        - **Página de Vista:** URL directa devuelta por la API (`https://tmpfiles.org/<id>/<archivo>`).
@@ -41,8 +37,9 @@ Lee [Next-IA.md](Next-IA.md) junto con estas instrucciones antes de trabajar. De
 2. **Resumen Estructurado de Cambios:** Al finalizar cada turno de modificaciones, entrega siempre un resumen claro, estructurado y profesional de los cambios realizados.
 
 3. **Sistema Estricto de Versionado:**
-   - Cada nueva versión incrementa `versionCode` (entero secuencial) y `versionName` en `app/build.gradle.kts`.
-   - El formato estricto de `versionName` es `X.Y.Z-beta_(W)`, donde `W` DEBE coincidir exactamente con el valor numérico de `versionCode` (ejemplo: `versionCode = 260` -> `versionName = "0.9.3-beta_(260)"`).
+   - `app/build.gradle.kts` es fuente de verdad: `versionName` SemVer 2.0.0 limpio (X.Y.Z o X.Y.Z-alpha.1/beta.1/rc.1); `versionCode` entero positivo y creciente para cada compilación distribuida. No confundir el ordinal con el build.
+   - Tag `v<versionName>`; título `MegasCU <versionName> — Build <versionCode>`; APK `MegasCU_<versionName>_<versionCode>.apk`. Mantener el título con Build para clientes antiguos.
+   - Respetar [docs/VERSIONING.md](docs/VERSIONING.md), probar la actualización desde 0.10.0 y conservar tags/APK publicados. No publicar, firmar, sustituir assets o hacer push sin autorización. SHA-256 calculado pero no comparado hasta autorización expresa.
 
 4. **Manejo Estricto Byte a Byte de Recursos Binarios (Fuentes e Imágenes):**
    - Todos los binarios (.ttf y .webp) provienen de los archivos comprimidos fuente de referencia (`res_font.zip` / `res_fonts.zip` para las fuentes TrueType Space Mono y `res_images.zip` para las imágenes del menú).
@@ -52,7 +49,7 @@ Lee [Next-IA.md](Next-IA.md) junto con estas instrucciones antes de trabajar. De
 5. **Gestión Detallada del Registro de Cambios (CHANGELOG y App):**
    - **En `CHANGELOG.md`:** Cada vez que se publique una nueva versión o se consoliden cambios, se documenta bajo los estándares *Keep a Changelog 1.1.0* y *Semantic Versioning 2.0.0*:
      ```markdown
-     ## [X.Y.Z-beta_(W)] - YYYY-MM-DD
+     ## [X.Y.Z] - YYYY-MM-DD — Build W
 
      ### Añadido
      - **Título en Negrita:** Descripción clara de la nueva funcionalidad o componente.
@@ -78,7 +75,7 @@ Lee [Next-IA.md](Next-IA.md) junto con estas instrucciones antes de trabajar. De
 8. **Actualización de Insignias y Recursos en README.md:**
    - Cada vez que se actualice la versión de la aplicación, se DEBE actualizar la insignia de versión en `README.md`:
      ```markdown
-     [![Version: X.Y.Z-beta_(W)](https://img.shields.io/badge/Version-X.Y.Z--beta__(W)-007ACC?style=flat&logo=android&logoColor=white)](CHANGELOG.md)
+     [![Version: X.Y.Z](https://img.shields.io/badge/Version-X.Y.Z-007ACC?style=flat&logo=android&logoColor=white)](CHANGELOG.md)
      ```
      garantizando que refleje fielmente el estado actual del repositorio junto con la cabecera visual de la aplicación.
 

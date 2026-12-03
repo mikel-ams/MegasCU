@@ -10,13 +10,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import org.json.JSONArray
 
 internal object R15SearchHistory {
@@ -44,7 +46,6 @@ internal fun R15SettingsSuggestions(
     onRemove: (String) -> Unit,
     onClear: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     // Use the exact searchable titles already registered by SettingsSearchEntries.
     val suggestions = listOf(
         "Estilo de tarjeta principal" to Icons.Rounded.DashboardCustomize,
@@ -55,53 +56,67 @@ internal fun R15SettingsSuggestions(
         "Gestor de Actualizaciones" to Icons.Rounded.Download,
         "Soporte Doble SIM" to Icons.Rounded.SimCard
     )
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Búsquedas recientes", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            if (recent.isNotEmpty()) TextButton(onClick = onClear) { Text("Borrar todo") }
-        }
-        if (recent.isEmpty()) Text("No hay búsquedas recientes.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        recent.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                pair.forEach { query ->
-                    R17SearchChip(query, Icons.Rounded.History, Modifier.weight(1f),
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (recent.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Búsquedas recientes", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onClear, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.DeleteOutline, "Borrar todas las búsquedas", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                recent.forEach { query ->
+                    R18SearchChip(query, Icons.Rounded.History,
                         onClick = { onChoose(query) }, onRemove = { onRemove(query) })
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
+            Spacer(Modifier.height(8.dp))
         }
-        Text("Sugerencias", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        suggestions.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                pair.forEach { (title, icon) ->
-                    R17SearchChip(title, icon, Modifier.weight(1f), onClick = { onChoose(title) })
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+        Text("Sugerencias", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            suggestions.forEach { (title, icon) ->
+                R18SearchChip(title, icon, onClick = { onChoose(title) })
             }
         }
     }
 }
 
 @Composable
-private fun R17SearchChip(label: String, icon: ImageVector, modifier: Modifier,
+private fun R18SearchChip(label: String, icon: ImageVector,
     onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
-    val tone = if (onRemove == null) colors.r133Raised else colors.r133Card
-    // A 32dp tonal pill with independent 48dp touch areas for navigation and removal.
-    Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxWidth().height(32.dp).background(tone, CircleShape))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).clickable(onClick = onClick)
-                .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                val foreground = r133ReadableForeground(tone, colors.onSurface)
-                Icon(icon, null, Modifier.size(14.dp), tint = foreground)
-                Text(label, modifier = Modifier.weight(1f), color = foreground,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+    val history = onRemove != null
+    val tone = if (history) colors.r133Card else colors.r133Page
+    val foreground = r133ReadableForeground(tone, colors.onSurface)
+    val maxChipWidth = if (LocalDensity.current.fontScale > 1.3f) 280.dp else 220.dp
+    // Intrinsic width, capped by available space. The 40dp visual pill sits in a real
+    // 48dp hit target; recent-query removal has a separate non-overlapping target.
+    Box(Modifier.widthIn(min = 48.dp, max = maxChipWidth).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().padding(vertical = 4.dp).then(
+            if (history) Modifier.background(tone, CircleShape)
+            else Modifier.border(1.dp, colors.outlineVariant, CircleShape)
+        ))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f, fill = false).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(icon, null, Modifier.size(16.dp), tint = foreground)
+                Text(label, modifier = Modifier.weight(1f, fill = false), color = foreground,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (onRemove != null) IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.Close, "Eliminar búsqueda $label", Modifier.size(14.dp), tint = r133ReadableForeground(tone, colors.onSurface))
+                Icon(Icons.Rounded.Close, "Eliminar búsqueda $label", Modifier.size(16.dp), tint = foreground)
             }
         }
     }

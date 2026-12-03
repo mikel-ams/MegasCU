@@ -56,7 +56,7 @@ object UpdateNotificationHelper {
         versionName: String,
         changelog: String,
         apkUrl: String? = null
-    ) {
+    ): Boolean {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -68,7 +68,14 @@ object UpdateNotificationHelper {
                 description = "Avisos de nuevas versiones y mejoras disponibles en GitHub"
             }
             notificationManager.createNotificationChannel(channel)
+            val registered = notificationManager.getNotificationChannel(MegasApplication.CHANNEL_UPDATES_ID) ?: return false
+            if (registered.importance == NotificationManager.IMPORTANCE_NONE) return false
+            if (Build.VERSION.SDK_INT >= 28 && registered.group != null &&
+                notificationManager.getNotificationChannelGroup(registered.group)?.isBlocked == true) return false
         }
+        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context,
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
 
         val openSettingsIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -107,6 +114,7 @@ object UpdateNotificationHelper {
             )
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
             .addAction(
                 R.drawable.ic_launcher_foreground,
@@ -115,5 +123,6 @@ object UpdateNotificationHelper {
             )
 
         notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build())
+        return true
     }
 }

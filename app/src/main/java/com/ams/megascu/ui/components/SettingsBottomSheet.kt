@@ -187,16 +187,19 @@ fun SettingsBottomSheet(
         coroutineScope.launch {
             val result = GitHubUpdateChecker.checkForUpdates(context)
             isCheckingUpdate = false
-            lastCheckedResult = result
+            val effectiveResult = if (result.isUpdateAvailable && !GitHubUpdateChecker.isCurrentResult(context, result))
+                GitHubUpdateChecker.cachedResult(context) ?: UpdateCheckResult(isSuccess = false, errorMessage = "La comprobación cambió. Verifica de nuevo.")
+            else result
+            lastCheckedResult = effectiveResult
             lastCheckTimeStr = GitHubUpdateChecker.getFormattedLastCheck(context)
-            if (result.isSuccess) {
-                if (result.isUpdateAvailable) {
-                    updateResultToShow = result
+            if (effectiveResult.isSuccess) {
+                if (effectiveResult.isUpdateAvailable) {
+                    updateResultToShow = effectiveResult
                 } else {
                     showUpToDateDialog = true
                 }
             } else {
-                updateErrorMessage = result.errorMessage
+                updateErrorMessage = effectiveResult.errorMessage
             }
         }
     }
@@ -3232,36 +3235,8 @@ fun SettingsBottomSheet(
                     ExpressiveButton(
                         onClick = { 
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (isUpdateAvailable) {
-                                if (lastCheckedResult != null && lastCheckedResult!!.isUpdateAvailable) {
-                                    updateResultToShow = lastCheckedResult
-                                } else {
-                                    val cachedVersionName = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: ""
-                                    val cachedVersionCode = prefs.getInt(GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE, 0)
-                                    val cachedTitle = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_TITLE, "") ?: ""
-                                    val cachedChangelog = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_CHANGELOG, "") ?: ""
-                                    val cachedApkUrl = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_APK_URL, "") ?: ""
-                                    val cachedReleaseUrl = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_RELEASE_URL, "") ?: ""
-                                    val cachedSha256 = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_SHA256, null)
-                                    if (cachedApkUrl.isNotBlank() && cachedVersionName.isNotBlank()) {
-                                        updateResultToShow = UpdateCheckResult(
-                                            isSuccess = true,
-                                            isUpdateAvailable = true,
-                                            latestVersionName = cachedVersionName,
-                                            latestVersionCode = cachedVersionCode,
-                                            releaseTitle = cachedTitle,
-                                            changelog = cachedChangelog,
-                                            apkDownloadUrl = cachedApkUrl,
-                                            releaseHtmlUrl = cachedReleaseUrl,
-                                            sha256Checksum = cachedSha256
-                                        )
-                                    } else {
-                                        performUpdateCheck()
-                                    }
-                                }
-                            } else {
-                                performUpdateCheck()
-                            }
+                            val cached = GitHubUpdateChecker.cachedResult(context)
+                            if (cached != null) updateResultToShow = cached else performUpdateCheck()
                         },
                         enabled = !isCheckingUpdate,
                         modifier = Modifier.fillMaxWidth(),
@@ -3314,7 +3289,7 @@ fun SettingsBottomSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.Share, null, modifier = Modifier.size(22.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("MegasCU_${BuildConfig.VERSION_NAME}.apk", style = MaterialTheme.typography.titleSmall)
+                                Text("MegasCU_${BuildConfig.VERSION_NAME}_${BuildConfig.VERSION_CODE}.apk", style = MaterialTheme.typography.titleSmall)
                                 Text("Paquete de instalación", style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -3330,7 +3305,7 @@ fun SettingsBottomSheet(
                                         val apk = kotlinx.coroutines.withContext(Dispatchers.IO) {
                                             val source = File(context.applicationInfo.sourceDir)
                                             val directory = File(context.cacheDir, "shared-apk").apply { mkdirs() }
-                                            val target = File(directory, "MegasCU_${BuildConfig.VERSION_NAME}.apk")
+                                            val target = File(directory, "MegasCU_${BuildConfig.VERSION_NAME}_${BuildConfig.VERSION_CODE}.apk")
                                             source.copyTo(target, overwrite = true)
                                             target
                                         }

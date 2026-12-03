@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -76,7 +77,7 @@ internal fun R16SearchTransform(
         val statusTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
         val maxContent = minOf(maxWidth, 680.dp)
         val margin = if (maxContent < 340.dp) 8.dp else 12.dp
-        val cancelWidth = minOf(112.dp, maxContent * 0.34f)
+        val cancelWidth = minOf(88.dp * density.fontScale.coerceAtLeast(1f), maxContent * 0.40f)
         val gap = 6.dp
         val targetWidth = (maxContent - margin * 2 - cancelWidth - gap).coerceAtLeast(1.dp)
         val targetLeft = (maxWidth - maxContent) / 2 + margin
@@ -150,10 +151,12 @@ internal fun R16SearchTransform(
                 interactionSource = interaction,
                 modifier = Modifier.absoluteOffset(x = targetLeft + targetWidth + gap + cancelWidth * (1f - p),
                     y = targetTop + 4.dp).size(cancelWidth, 48.dp).alpha(p),
-                shape = RoundedCornerShape(radius), color = barTone,
-                contentColor = r133ReadableForeground(barTone, colors.primary)) {
+                shape = RoundedCornerShape(radius), color = Color.Transparent,
+                contentColor = r133ReadableForeground(colors.r133Page, colors.primary)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("Cancelar", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Cancelar", style = MaterialTheme.typography.labelLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

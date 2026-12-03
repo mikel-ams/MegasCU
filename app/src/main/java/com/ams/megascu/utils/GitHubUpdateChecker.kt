@@ -6,8 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
@@ -33,7 +31,8 @@ data class UpdateCheckResult(
     val publishedAt: String = "",
     val apkSizeMb: Float = 0f,
     val sha256Checksum: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val assetRevision: String? = null
 )
 
 object GitHubUpdateChecker {
@@ -53,8 +52,12 @@ object GitHubUpdateChecker {
     const val PREF_UPDATE_RELEASE_URL = "pref_update_release_url"
     const val PREF_UPDATE_SHA256 = "pref_update_sha256"
     const val PREF_UPDATE_DISMISSED_VERSION = "pref_update_dismissed_version"
+    private const val PREF_UPDATE_ASSET_REVISION = "pref_update_asset_revision"
 
-    private const val MAX_RELEASES = 10
+    private const val MAX_RELEASES = 100
+    private const val MAX_PAGES = 10
+    private val checkGate = ReleaseCheckGate()
+    private val authorization = ReleaseAuthorization()
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 12_000
 
@@ -62,192 +65,105 @@ object GitHubUpdateChecker {
         context: Context,
         repoOwnerAndName: String? = null
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val targetRepo = when {
-            BuildConfig.DEBUG && !repoOwnerAndName.isNullOrBlank() && ApkSecurityValidator.isValidRepoIdentifier(repoOwnerAndName) -> {
-                repoOwnerAndName.trim()
+        checkGate.run locked@{
+            val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            val targetRepo = when {
+                BuildConfig.DEBUG && !repoOwnerAndName.isNullOrBlank() && ApkSecurityValidator.isValidRepoIdentifier(repoOwnerAndName) -> {
+                    repoOwnerAndName.trim()
+                }
+                else -> DEFAULT_REPO
             }
-            else -> DEFAULT_REPO
-        }
 
-        prefs.edit().remove(PREF_GITHUB_REPO).apply()
+            prefs.edit().remove(PREF_GITHUB_REPO).apply()
 
-        val apiUrl = "https://api.github.com/repos/$targetRepo/releases?per_page=$MAX_RELEASES"
-        if (!ApkSecurityValidator.isValidReleaseUrl(apiUrl)) {
-            return@withContext UpdateCheckResult(
-                isSuccess = false,
-                errorMessage = "La URL de la API de GitHub no cumple con los requisitos de seguridad HTTPS."
-            )
-        }
-
-        try {
-            val response = readText(apiUrl, "application/vnd.github+json")
-            val releaseObjects = parseReleaseObjects(response)
-            if (releaseObjects.isEmpty()) {
-                return@withContext UpdateCheckResult(
-                    isSuccess = true,
-                    isUpdateAvailable = false,
-                    hasReleasesFound = false,
-                    errorMessage = "No se encontraron releases públicos en '$targetRepo'."
+            val apiUrl = "https://api.github.com/repos/$targetRepo/releases?per_page=$MAX_RELEASES"
+            if (!ApkSecurityValidator.isValidReleaseUrl(apiUrl)) {
+                return@locked UpdateCheckResult(
+                    isSuccess = false,
+                    errorMessage = "La URL de la API de GitHub no cumple con los requisitos de seguridad HTTPS."
                 )
             }
 
-            data class ReleaseCandidate(
-                val tagName: String,
-                val releaseName: String,
-                val body: String,
-                val htmlUrl: String,
-                val publishedAtRaw: String,
-                val isPrerelease: Boolean,
-                val isDraft: Boolean,
-                val apkDownloadUrl: String?,
-                val apkSizeBytes: Long,
-                val sha256Url: String?,
-                val remoteVersionCode: Int,
-                val remoteVersionName: String,
-                val isNewer: Boolean
-            )
-
-            val candidates = releaseObjects.mapNotNull { json ->
-                if (json.optBoolean("draft", false)) return@mapNotNull null
-
-                val tagName = json.optString("tag_name", "").trim()
-                val releaseName = json.optString("name", "").trim()
-                val body = json.optString("body", "").trim()
-                val htmlUrl = json.optString("html_url", "").trim()
-                val publishedAtRaw = json.optString("published_at", "")
-                val isPrerelease = json.optBoolean("prerelease", false)
-
-                var apkDownloadUrl: String? = null
-                var apkSizeBytes = 0L
-                var sha256Url: String? = null
-
-                json.optJSONArray("assets")?.let { assets ->
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(i) ?: continue
-                        val assetName = asset.optString("name", "").trim()
-                        val lower = assetName.lowercase(Locale.ROOT)
-                        val downloadUrl = asset.optString("browser_download_url", "").trim()
-                        if (!ApkSecurityValidator.isValidReleaseUrl(downloadUrl)) continue
-
-                        when {
-                            lower.endsWith(".apk") && apkDownloadUrl == null -> {
-                                apkDownloadUrl = downloadUrl
-                                apkSizeBytes = asset.optLong("size", 0L)
-                            }
-                            (lower.endsWith(".sha256") || lower.endsWith(".sha256sum")) && sha256Url == null -> {
-                                sha256Url = downloadUrl
-                            }
-                        }
+            migrateUpdatePreferences(prefs)
+            try {
+                val inputs = collectReleasePages(MAX_RELEASES, MAX_PAGES) { page ->
+                    parseReleaseInputs(readText("$apiUrl&page=$page", "application/vnd.github+json"))
+                }
+                val installed = MegasReleaseContract.version(BuildConfig.VERSION_NAME) ?: error("Versión instalada inválida")
+                val selection = ReleaseSelector.select(inputs, targetRepo,
+                    MegasReleaseContract.Identity(installed.version, BuildConfig.VERSION_CODE))
+                if (selection.invalid > 0) android.util.Log.w("GitHubUpdateChecker", "Releases inválidas: ${selection.invalid}")
+                val chosen = selection.chosen
+                if (chosen == null) {
+                    if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw kotlinx.coroutines.CancellationException()
+                    authorization.publish(emptySet())
+                    prefs.edit().putBoolean(PREF_UPDATE_AVAILABLE, false)
+                        .putLong(PREF_LAST_UPDATE_CHECK_TIME, System.currentTimeMillis()).apply()
+                    val message = when (selection.outcome) {
+                        ReleaseOutcome.INVALID -> "Releases con metadatos inválidos o builds ambiguos."
+                        ReleaseOutcome.INCOMPATIBLE -> "No hay releases compatibles con el canal instalado."
+                        else -> null
                     }
+                    return@locked UpdateCheckResult(isSuccess = message == null,
+                        hasReleasesFound = selection.outcome != ReleaseOutcome.EMPTY, errorMessage = message)
                 }
-
-                val remoteVersionCode = extractBuildCode(tagName, releaseName, apkDownloadUrl)
-                val remoteVersionName = releaseName.ifBlank { tagName }
-                val isNewer = isVersionNewer(
-                    remoteTag = tagName,
-                    remoteReleaseName = releaseName,
-                    remoteCode = remoteVersionCode,
-                    currentCode = BuildConfig.VERSION_CODE,
-                    currentName = BuildConfig.VERSION_NAME
-                )
-
-                if (apkDownloadUrl == null || remoteVersionCode <= 0) return@mapNotNull null
-
-                ReleaseCandidate(
-                    tagName = tagName,
-                    releaseName = releaseName,
-                    body = body,
-                    htmlUrl = htmlUrl,
-                    publishedAtRaw = publishedAtRaw,
-                    isPrerelease = isPrerelease,
-                    isDraft = false,
-                    apkDownloadUrl = apkDownloadUrl,
-                    apkSizeBytes = apkSizeBytes,
-                    sha256Url = sha256Url,
-                    remoteVersionCode = remoteVersionCode,
-                    remoteVersionName = remoteVersionName,
-                    isNewer = isNewer
-                )
-            }
-
-            if (candidates.isEmpty()) {
-                return@withContext UpdateCheckResult(
-                    isSuccess = true,
-                    isUpdateAvailable = false,
-                    hasReleasesFound = true,
-                    errorMessage = "Se encontraron releases, pero ninguno contiene una APK válida con versionCode identificable."
-                )
-            }
-
-            val newerCandidates = candidates.filter { it.isNewer }
-            val chosen = (newerCandidates.ifEmpty { candidates }).maxByOrNull { it.remoteVersionCode }!!
-
-            var checksum = chosen.sha256Url?.let { checksumUrl ->
-                try {
-                    val checksumText = readText(checksumUrl, "text/plain")
-                    ApkSecurityValidator.extractExpectedSha256(checksumText)
-                } catch (e: Exception) {
-                    null
+                val apk = chosen.selected.apk
+                val identity = chosen.identity
+                val checksum = chosen.selected.checksum?.let { asset ->
+                    try { MegasReleaseContract.checksum(readText(asset.url, "text/plain"), apk.name) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { null }
                 }
-            }
-
-            if (checksum.isNullOrBlank()) {
-                checksum = ApkSecurityValidator.extractExpectedSha256(chosen.body)
-            }
-
-            val formattedDate = formatPublishedDate(chosen.publishedAtRaw)
-            val apkSizeMb = if (chosen.apkSizeBytes > 0L) chosen.apkSizeBytes / (1024f * 1024f) else 0f
-            val now = System.currentTimeMillis()
-
-            prefs.edit().apply {
-                putLong(PREF_LAST_UPDATE_CHECK_TIME, now)
-                putBoolean(PREF_UPDATE_AVAILABLE, chosen.isNewer)
-                if (chosen.isNewer) {
-                    putString(PREF_UPDATE_VERSION_NAME, chosen.remoteVersionName)
-                    putInt(PREF_UPDATE_VERSION_CODE, chosen.remoteVersionCode)
-                    putString(PREF_UPDATE_TITLE, chosen.releaseName.ifBlank { chosen.tagName })
-                    putString(PREF_UPDATE_CHANGELOG, chosen.body)
-                    putString(PREF_UPDATE_APK_URL, chosen.apkDownloadUrl ?: "")
-                    putString(PREF_UPDATE_RELEASE_URL, chosen.htmlUrl)
+                if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw kotlinx.coroutines.CancellationException()
+                authorization.publish(selection.eligible)
+                val r = chosen.release
+                prefs.edit().apply {
+                    putLong(PREF_LAST_UPDATE_CHECK_TIME, System.currentTimeMillis())
+                    putBoolean(PREF_UPDATE_AVAILABLE, true)
+                    putString(PREF_UPDATE_VERSION_NAME, identity.name)
+                    putInt(PREF_UPDATE_VERSION_CODE, identity.code)
+                    putString(PREF_UPDATE_TITLE, r.title.ifBlank { r.tag })
+                    putString(PREF_UPDATE_CHANGELOG, r.body)
+                    putString(PREF_UPDATE_APK_URL, identity.url)
+                    putString(PREF_UPDATE_RELEASE_URL, r.htmlUrl)
                     putString(PREF_UPDATE_SHA256, checksum)
-                }
-            }.apply()
-
-            UpdateCheckResult(
-                isSuccess = true,
-                isUpdateAvailable = chosen.isNewer,
-                isPrerelease = chosen.isPrerelease,
-                latestVersionName = chosen.remoteVersionName,
-                latestVersionCode = chosen.remoteVersionCode,
-                releaseTitle = chosen.releaseName.ifBlank { chosen.tagName },
-                changelog = chosen.body,
-                apkDownloadUrl = chosen.apkDownloadUrl,
-                releaseHtmlUrl = chosen.htmlUrl,
-                publishedAt = formattedDate,
-                apkSizeMb = apkSizeMb,
-                sha256Checksum = checksum
-            )
-        } catch (e: Exception) {
-            android.util.Log.w("GitHubUpdateChecker", "No se pudo comprobar GitHub", e)
-            UpdateCheckResult(
-                isSuccess = false,
-                errorMessage = "No se pudo conectar con GitHub. Verifica tu conexión a internet (${e.localizedMessage ?: "error de red"})."
-            )
+                    putString(PREF_UPDATE_ASSET_REVISION, identity.assetRevision)
+                }.apply()
+                UpdateCheckResult(isSuccess = true, isUpdateAvailable = true, isPrerelease = r.prerelease == true,
+                    latestVersionName = identity.name, latestVersionCode = identity.code,
+                    releaseTitle = r.title.ifBlank { r.tag }, changelog = r.body, apkDownloadUrl = identity.url,
+                    releaseHtmlUrl = r.htmlUrl, publishedAt = formatPublishedDate(r.publishedAt),
+                    apkSizeMb = apk.size / (1024f * 1024f), sha256Checksum = checksum, assetRevision = identity.assetRevision)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                android.util.Log.w("GitHubUpdateChecker", "No se pudo comprobar GitHub", e)
+                UpdateCheckResult(
+                    isSuccess = false,
+                    errorMessage = "No se pudo conectar con GitHub. Verifica tu conexión a internet (${e.localizedMessage ?: "error de red"})."
+                )
+            }
         }
     }
 
-    private fun parseReleaseObjects(response: String): List<JSONObject> {
-        val trimmed = response.trim()
-        if (trimmed.startsWith("[")) {
-            val array = JSONArray(trimmed)
-            return buildList {
-                for (i in 0 until array.length()) {
-                    array.optJSONObject(i)?.let(::add)
-                }
+    private fun releaseInput(json: JSONObject): ReleaseInput {
+        val assets = json.optJSONArray("assets")?.let { a -> (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { asset ->
+                // API asset ID/digest identifies a replacement without comparing the local APK hash.
+                val revision = listOfNotNull(asset.optLong("id", 0L).takeIf { it > 0L }?.toString(),
+                    asset.optString("digest").takeIf { it.matches(Regex("sha256:[a-fA-F0-9]{64}")) })
+                    .joinToString(":").ifEmpty { null }
+                MegasReleaseContract.Asset(asset.optString("name"), asset.optString("browser_download_url"),
+                    asset.optLong("size", 0L), revision)
             }
-        }
-        return if (trimmed.startsWith("{")) listOf(JSONObject(trimmed)) else emptyList()
+        } }.orEmpty()
+        return ReleaseInput(json.optString("tag_name").trim(), json.optString("name").trim(),
+            json.optString("body"), json.optString("html_url"), json.optString("published_at"),
+            json.opt("draft") as? Boolean, json.opt("prerelease") as? Boolean, assets)
+    }
+
+    internal fun parseReleaseInputs(response: String): List<ReleaseInput> {
+        val array = JSONArray(response)
+        return (0 until array.length()).map { releaseInput(array.getJSONObject(it)) }
     }
 
     private fun readText(urlString: String, accept: String): String {
@@ -277,13 +193,9 @@ object GitHubUpdateChecker {
                         if (hop == 3) throw IllegalStateException("Demasiadas redirecciones")
                     }
                     in 200..299 -> {
-                        val contentLength = connection.contentLengthLong
-                        if (contentLength > 2 * 1024 * 1024L && accept == "text/plain") {
-                            throw IllegalStateException("Checksum excesivamente grande")
-                        }
-                        return BufferedReader(
-                            InputStreamReader(connection.inputStream, Charsets.UTF_8)
-                        ).use { it.readText() }
+                        val maxBytes = if (accept == "text/plain") 2 * 1024 * 1024 else 8 * 1024 * 1024
+                        require(connection.contentLengthLong <= maxBytes) { "Respuesta demasiado grande" }
+                        return connection.inputStream.use { readBoundedUtf8(it, maxBytes) }
                     }
                     else -> throw IllegalStateException("HTTP $responseCode")
                 }
@@ -294,73 +206,110 @@ object GitHubUpdateChecker {
         error("No se pudo resolver la URL")
     }
 
-    /** Reads the build from stable or prerelease tags, then falls back to the title or APK name. */
-    fun extractBuildCode(tagName: String, releaseName: String, apkUrl: String? = null): Int {
-        val taggedBuild = Regex(
-            """^v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc))?[._]\(?([0-9]{1,6})\)?$""",
-            RegexOption.IGNORE_CASE
-        )
+    /** Build codes are explicit; prerelease ordinals are never interpreted as Android builds. */
+    fun extractBuildCode(tagName: String, releaseName: String, apkUrl: String? = null): Int =
+        MegasReleaseContract.build(tagName, releaseName, apkUrl) ?: 0
 
-        for (value in listOf(tagName.trim(), releaseName.trim())) {
-            taggedBuild.matchEntire(value)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
-        }
-
-        // Legacy releases occasionally kept the build only in the human-readable release title.
-        Regex("""\b(?:build|version\s*code|vc)\s*[#:=-]?\s*([0-9]{2,6})\b""", RegexOption.IGNORE_CASE)
-            .find(releaseName)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
-
-        Regex("""(?:build[_ .-]*|[_ .-])([0-9]{2,6})\.apk$""", RegexOption.IGNORE_CASE)
-            .find(apkUrl.orEmpty())?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
-
-        return 0
+    fun isVersionNewer(remoteTag: String, remoteReleaseName: String, remoteCode: Int,
+        currentCode: Int, currentName: String): Boolean {
+        val tag = MegasReleaseContract.fromTitle(remoteTag)
+        val title = MegasReleaseContract.fromTitle(remoteReleaseName)
+        if (tag != null && title != null && (tag.version.compareTo(title.version) != 0 ||
+                (title.build != null && title.build != remoteCode))) return false
+        val remote = tag ?: title ?: return false
+        val current = MegasReleaseContract.version(currentName) ?: return false
+        if (remote.build != null && remote.build != remoteCode) return false
+        return MegasReleaseContract.eligible(MegasReleaseContract.Identity(remote.version, remoteCode),
+            MegasReleaseContract.Identity(current.version, currentCode))
     }
 
-    fun isVersionNewer(
-        remoteTag: String,
-        remoteReleaseName: String,
-        remoteCode: Int,
-        currentCode: Int,
-        currentName: String
-    ): Boolean {
-        if (remoteCode > 0 && currentCode > 0) {
-            return remoteCode > currentCode
-        }
+    private const val DISMISSED_BUILD = "pref_update_dismissed_build"
+    private const val NOTIFIED_BUILD = "pref_update_notified_build"
+    private const val VERIFIED_CACHE = "pref_update_contract_v2"
 
-        val remote = parseSemver(remoteTag) ?: parseSemver(remoteReleaseName) ?: return false
-        val current = parseSemver(currentName) ?: return false
-        return compareVersion(remote, current) > 0
+    /** Preserve unrelated preferences and legacy dismissal. Old candidate metadata must be checked again. */
+    @Synchronized fun migrateUpdatePreferences(prefs: android.content.SharedPreferences) {
+        if (prefs.getBoolean(VERIFIED_CACHE, false)) return
+        val name = prefs.getString(PREF_UPDATE_VERSION_NAME, "").orEmpty()
+        val build = prefs.getInt(PREF_UPDATE_VERSION_CODE, 0)
+        val dismissed = prefs.getString(PREF_UPDATE_DISMISSED_VERSION, "").orEmpty()
+        val identity = MegasReleaseContract.fromTitle(name)
+        val oldDismissed = MegasReleaseContract.fromTitle(dismissed)
+        val oldBuild = oldDismissed?.build ?: oldDismissed?.let { MegasReleaseContract.build(it.version.name, dismissed) }
+        prefs.edit().apply {
+            if (oldBuild != null) putInt(DISMISSED_BUILD, maxOf(prefs.getInt(DISMISSED_BUILD, 0), oldBuild))
+            else if (build > 0 && dismissed.isNotBlank() && (dismissed == name ||
+                (identity != null && oldDismissed != null && identity.version.compareTo(oldDismissed.version) == 0))) {
+                putInt(DISMISSED_BUILD, maxOf(prefs.getInt(DISMISSED_BUILD, 0), build))
+            }
+            // An old cache was selected without strict asset/channel checks. Keep metadata for diagnosis,
+            // but do not authorize an installation from it before a successful new network check.
+            putBoolean(PREF_UPDATE_AVAILABLE, false)
+            putLong(PREF_LAST_UPDATE_CHECK_TIME, 0L)
+            putBoolean(VERIFIED_CACHE, true)
+        }.apply()
     }
 
-    private data class ParsedVersion(
-        val major: Int,
-        val minor: Int,
-        val patch: Int,
-        val channel: Int,
-        val build: Int
-    )
-
-    private fun parseSemver(value: String): ParsedVersion? {
-        val match = Regex(
-            """^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)[._]?\(?([0-9]+)\)?)?$""",
-            RegexOption.IGNORE_CASE
-        ).matchEntire(value.trim()) ?: return null
-        val channel = when (match.groupValues[4].lowercase(Locale.ROOT)) {
-            "alpha" -> 1
-            "beta" -> 2
-            "rc" -> 3
-            else -> 4
-        }
-        return ParsedVersion(
-            major = match.groupValues[1].toInt(),
-            minor = match.groupValues[2].toInt(),
-            patch = match.groupValues[3].toInt(),
-            channel = channel,
-            build = match.groupValues.getOrNull(5)?.toIntOrNull() ?: Int.MAX_VALUE
-        )
+    fun isDismissed(prefs: android.content.SharedPreferences, result: UpdateCheckResult): Boolean {
+        migrateUpdatePreferences(prefs)
+        return result.latestVersionCode > 0 && prefs.getInt(DISMISSED_BUILD, 0) >= result.latestVersionCode
+    }
+    @Synchronized fun dismiss(prefs: android.content.SharedPreferences, result: UpdateCheckResult) {
+        migrateUpdatePreferences(prefs)
+        if (result.latestVersionCode > 0) prefs.edit().putInt(DISMISSED_BUILD, maxOf(prefs.getInt(DISMISSED_BUILD, 0), result.latestVersionCode))
+            .putString(PREF_UPDATE_DISMISSED_VERSION, result.latestVersionName).apply()
+    }
+    /** Read a single SharedPreferences snapshot; no multi-get mixture of two checks. */
+    fun cachedResult(context: Context): UpdateCheckResult? {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        migrateUpdatePreferences(prefs)
+        val values = prefs.all
+        if (values[PREF_UPDATE_AVAILABLE] != true) return null
+        val code = values[PREF_UPDATE_VERSION_CODE] as? Int ?: return null
+        val name = values[PREF_UPDATE_VERSION_NAME] as? String ?: return null
+        val url = values[PREF_UPDATE_APK_URL] as? String ?: return null
+        if (!ApkSecurityValidator.isValidReleaseUrl(url) || !isVersionNewer(name, name, code,
+                BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) return null
+        return UpdateCheckResult(isSuccess = true, isUpdateAvailable = true,
+            isPrerelease = MegasReleaseContract.version(name)?.version?.pre?.isNotEmpty() == true,
+            latestVersionName = name, latestVersionCode = code, apkDownloadUrl = url,
+            releaseTitle = values[PREF_UPDATE_TITLE] as? String ?: "",
+            changelog = values[PREF_UPDATE_CHANGELOG] as? String ?: "",
+            releaseHtmlUrl = values[PREF_UPDATE_RELEASE_URL] as? String ?: "",
+            sha256Checksum = values[PREF_UPDATE_SHA256] as? String,
+            assetRevision = values[PREF_UPDATE_ASSET_REVISION] as? String)
+    }
+    internal fun isCachedCandidate(context: Context, name: String, code: Int, url: String? = null): Boolean {
+        val cached = cachedResult(context) ?: return false
+        return cached.latestVersionCode == code && cached.latestVersionName == name &&
+            (url == null || cached.apkDownloadUrl == url)
+    }
+    fun isCurrentResult(context: Context, result: UpdateCheckResult): Boolean {
+        val cached = cachedResult(context) ?: return false
+        return result.isSuccess && result.isUpdateAvailable && result.apkDownloadUrl != null &&
+            result.latestVersionName == cached.latestVersionName && result.latestVersionCode == cached.latestVersionCode &&
+            result.apkDownloadUrl == cached.apkDownloadUrl && result.assetRevision == cached.assetRevision
+    }
+    internal fun isAuthorizedSession(context: Context, identity: ReleaseIdentity): Boolean {
+        val cached = cachedResult(context)
+        val matches = cached != null && cached.latestVersionName == identity.name && cached.latestVersionCode == identity.code &&
+            cached.apkDownloadUrl == identity.url && cached.assetRevision == identity.assetRevision
+        return authorization.allows(identity, matches) &&
+            isVersionNewer(identity.name, identity.name, identity.code, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
     }
 
-    private fun compareVersion(a: ParsedVersion, b: ParsedVersion): Int =
-        compareValuesBy(a, b, { it.major }, { it.minor }, { it.patch }, { it.channel }, { it.build })
+    @Synchronized fun notifyOnce(context: Context, result: UpdateCheckResult) {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (!result.isSuccess || !result.isUpdateAvailable || isDismissed(prefs, result) ||
+            prefs.getInt(NOTIFIED_BUILD, 0) >= result.latestVersionCode ||
+            !isCurrentResult(context, result)) return
+        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        try {
+            val posted = com.ams.megascu.service.UpdateNotificationHelper.sendUpdateNotification(context,
+                result.latestVersionName, result.changelog, result.apkDownloadUrl)
+            if (posted) prefs.edit().putInt(NOTIFIED_BUILD, result.latestVersionCode).apply()
+        } catch (e: SecurityException) { android.util.Log.w("GitHubUpdateChecker", "Avisos no autorizados", e) }
+    }
 
     private fun formatPublishedDate(rawDate: String): String {
         if (rawDate.isBlank()) return ""

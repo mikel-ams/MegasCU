@@ -31,7 +31,7 @@ class GitHubUpdateCheckerTest {
     @Test
     fun testExtractBuildCode_extractsCanonicalAndSupportedLegacyFormats() {
         val testCases = listOf(
-            Pair("v0.8.10-beta.253", "v0.8.10-beta.253") to 253,
+            Pair("v0.8.10-beta.253", "v0.8.10-beta.253") to 0,
             Pair("0.8.9-beta_(252)", "0.8.9-beta_(252)") to 252,
             Pair("v0.8.2-beta_(245)", "v0.8.2-beta_(245)") to 245,
             Pair("v0.8.2", "MegasCU v0.8.2 — Build 245") to 245
@@ -44,7 +44,7 @@ class GitHubUpdateCheckerTest {
         }
 
         assertEquals(0, GitHubUpdateChecker.extractBuildCode("v0.8.2-245", "v0.8.2-245"))
-        assertEquals(0, GitHubUpdateChecker.extractBuildCode("v0.8.2_245", "v0.8.2_245"))
+        assertEquals(245, GitHubUpdateChecker.extractBuildCode("v0.8.2_245", "v0.8.2_245"))
     }
 
     @Test
@@ -82,8 +82,8 @@ class GitHubUpdateCheckerTest {
             )
         )
 
-        // 4. Semver fallback si no hay remoteCode
-        assertTrue(
+        // 4. SemVer no autoriza una instalación sin versionCode verificable
+        assertFalse(
             GitHubUpdateChecker.isVersionNewer(
                 remoteTag = "v0.8.2",
                 remoteReleaseName = "v0.8.2",

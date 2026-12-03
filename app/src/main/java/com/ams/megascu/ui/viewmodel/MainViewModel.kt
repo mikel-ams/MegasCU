@@ -553,29 +553,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshPendingUpdateBadge() {
-        val prefs = app.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE)
-        val isAvailable = prefs.getBoolean(GitHubUpdateChecker.PREF_UPDATE_AVAILABLE, false)
-        val latestCode = prefs.getInt(GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE, 0)
-        val latestName = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: ""
-
-        val isNewer = isAvailable && latestName.isNotBlank() && GitHubUpdateChecker.isVersionNewer(
-            remoteTag = latestName,
-            remoteReleaseName = latestName,
-            remoteCode = latestCode,
-            currentCode = BuildConfig.VERSION_CODE,
-            currentName = BuildConfig.VERSION_NAME
-        )
-
-        // Limpiar preferencias residuales de versiones anteriores si ya estamos en una versión igual o superior
-        if (!isNewer && isAvailable) {
-            prefs.edit()
-                .putBoolean(GitHubUpdateChecker.PREF_UPDATE_AVAILABLE, false)
-                .remove(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME)
-                .remove(GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE)
-                .apply()
-        }
-
-        _hasPendingUpdateBadge.value = isNewer
+        // A reader must never clear metadata written by a concurrent network check.
+        _hasPendingUpdateBadge.value = GitHubUpdateChecker.cachedResult(app) != null
     }
 
     /**
@@ -595,17 +574,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val result = GitHubUpdateChecker.checkForUpdates(app)
-                if (result.isSuccess && result.isUpdateAvailable) {
-                    val dismissed = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_DISMISSED_VERSION, "")
-                    if (result.latestVersionName != dismissed) {
-                        _updateCheckResult.value = result
-                        com.ams.megascu.service.UpdateNotificationHelper.sendUpdateNotification(
-                            context = app,
-                            versionName = result.latestVersionName,
-                            changelog = result.changelog,
-                            apkUrl = result.apkDownloadUrl
-                        )
-                    }
+                if (GitHubUpdateChecker.isCurrentResult(app, result) && !GitHubUpdateChecker.isDismissed(prefs, result)) {
+                    if (_updateCheckResult.value?.isUpdateAvailable != true) _updateCheckResult.value = result
+                    GitHubUpdateChecker.notifyOnce(app, result)
                 }
             } catch (e: Exception) {
                 // Comprobación silenciosa: no se interrumpe la navegación del usuario ante fallos de red
@@ -628,31 +599,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val now = System.currentTimeMillis()
             // If not forced, only query network if more than 24h passed
             if (!force && (now - lastCheck < 24 * 60 * 60 * 1000L)) {
-                // If there is already a saved update available and not dismissed
-                val isAvailable = prefs.getBoolean(GitHubUpdateChecker.PREF_UPDATE_AVAILABLE, false)
-                val versionName = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: ""
-                val versionCode = prefs.getInt(GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE, 0)
-                val dismissed = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_DISMISSED_VERSION, "")
-                val isStrictlyNewer = isAvailable && versionName.isNotBlank() && GitHubUpdateChecker.isVersionNewer(
-                    remoteTag = versionName,
-                    remoteReleaseName = versionName,
-                    remoteCode = versionCode,
-                    currentCode = BuildConfig.VERSION_CODE,
-                    currentName = BuildConfig.VERSION_NAME
-                )
-                if (isStrictlyNewer && versionName != dismissed) {
-                    _updateCheckResult.value = UpdateCheckResult(
-                        isSuccess = true,
-                        isUpdateAvailable = true,
-                        latestVersionName = versionName,
-                        latestVersionCode = versionCode,
-                        releaseTitle = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_TITLE, "") ?: "",
-                        changelog = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_CHANGELOG, "") ?: "",
-                        apkDownloadUrl = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_APK_URL, null),
-                        releaseHtmlUrl = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_RELEASE_URL, "") ?: "",
-                        sha256Checksum = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_SHA256, null)
-                    )
-                }
+                val cached = GitHubUpdateChecker.cachedResult(app)
+                if (cached != null && !GitHubUpdateChecker.isDismissed(prefs, cached) &&
+                    _updateCheckResult.value?.isUpdateAvailable != true) _updateCheckResult.value = cached
                 refreshPendingUpdateBadge()
                 return@launch
             }
@@ -660,13 +609,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isCheckingUpdate.value = true
             val result = GitHubUpdateChecker.checkForUpdates(app)
             _isCheckingUpdate.value = false
-            if (result.isSuccess && result.isUpdateAvailable) {
-                val dismissed = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_DISMISSED_VERSION, "")
-                if (force || result.latestVersionName != dismissed) {
-                    _updateCheckResult.value = result
-                }
-            } else if (force) {
-                _updateCheckResult.value = result
+            if (GitHubUpdateChecker.isCurrentResult(app, result)) {
+                if ((force || !GitHubUpdateChecker.isDismissed(prefs, result)) &&
+                    _updateCheckResult.value?.isUpdateAvailable != true) _updateCheckResult.value = result
+            } else if (force && _updateCheckResult.value?.isUpdateAvailable != true) {
+                _updateCheckResult.value = GitHubUpdateChecker.cachedResult(app) ?: result.takeUnless { it.isUpdateAvailable }
             }
             refreshPendingUpdateBadge()
         }
@@ -676,7 +623,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val currentResult = _updateCheckResult.value
         if (currentResult != null && currentResult.isUpdateAvailable) {
             val prefs = app.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE)
-            prefs.edit().putString(GitHubUpdateChecker.PREF_UPDATE_DISMISSED_VERSION, currentResult.latestVersionName).apply()
+            GitHubUpdateChecker.dismiss(prefs, currentResult)
         }
         _updateCheckResult.value = null
         refreshPendingUpdateBadge()

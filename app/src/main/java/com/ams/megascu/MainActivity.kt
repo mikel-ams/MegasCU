@@ -333,7 +333,8 @@ class MainActivity : FragmentActivity() {
                                         onRequestUsageStatsPermission = { requestUsageStatsPermission() },
                                         hasPhonePermission = hasPhonePermission,
                                         hasNotificationPermission = hasNotificationPermission,
-                                        hasUsageStatsPermission = hasUsageStatsPermission
+                                        hasUsageStatsPermission = hasUsageStatsPermission,
+                                        externalModalBlocked = showSplash || showUsageAccessDialogState || appState != 1
                                     )
                                 }
                             }
@@ -466,7 +467,8 @@ fun MegasMainApp(
     onRequestUsageStatsPermission: () -> Unit,
     hasPhonePermission: Boolean,
     hasNotificationPermission: Boolean,
-    hasUsageStatsPermission: Boolean
+    hasUsageStatsPermission: Boolean,
+    externalModalBlocked: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val planStatus by viewModel.planStatus.collectAsStateWithLifecycle()
@@ -555,6 +557,12 @@ fun MegasMainApp(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
+    val r18EtecsaVisible = rememberR17EtecsaVisible(prefs)
+    val r18EtecsaRows by com.ams.megascu.etecsa.EtecsaEngine.rows.collectAsStateWithLifecycle()
+    val r18EtecsaChecking by com.ams.megascu.etecsa.EtecsaEngine.checking.collectAsStateWithLifecycle()
+    var r18EtecsaRequestId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var r18EtecsaDialogId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var r18EtecsaManual by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val lastSeenVersion = prefs.getInt("pref_last_seen_version_code", -1)
@@ -591,6 +599,8 @@ fun MegasMainApp(
             showQuickActionSelector = false
             showStableReleaseDialog = false
             showWhatsNewDialog = false
+            r18EtecsaRequestId = null
+            r18EtecsaDialogId = null
         }
     }
     var useWavyProgress by remember {
@@ -627,6 +637,12 @@ fun MegasMainApp(
                 }
                 "show_update" -> {
                     viewModel.checkForAppUpdates(force = true)
+                }
+                else -> if (action.startsWith("etecsa_update:")) {
+                    val id = action.removePrefix("etecsa_update:")
+                    if (r18EtecsaVisible && com.ams.megascu.etecsa.EtecsaCatalog.apps.any { it.id == id }) {
+                        if (r18EtecsaDialogId != id) r18EtecsaRequestId = id
+                    }
                 }
             }
             viewModel.clearPendingAction()
@@ -697,14 +713,43 @@ fun MegasMainApp(
             }
         }
     }
+    val r18EtecsaHardBlocked = externalModalBlocked || showAbout || widgetPromptVisible || isCalendarOpen ||
+        isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog || showPlanesSheet || showGuideSheet ||
+        showSettingsSheet || showSecuritySettings || showChangelogSheet || showQuickActionSelector ||
+        activeSheetProgress > 0.001f || isAnyUssdRunning || ussdState !is UssdUiState.Idle || showUssdTutorial
     val educationBlocked = guidedLifecycle != Lifecycle.State.RESUMED || widgetPromptVisible || isCalendarOpen || isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog ||
         showPlanesSheet || showGuideSheet || showSettingsSheet || showSecuritySettings ||
         showChangelogSheet || showQuickActionSelector || activeSheetProgress > 0.001f ||
-        isRefreshing || ussdState is UssdUiState.Executing
+        isRefreshing || ussdState is UssdUiState.Executing || r18EtecsaDialogId != null
     val tourActive = showUssdTutorial && !educationBlocked
     val refreshAnchor = guidedAnchors.entries[GuidedTarget.Refresh]?.takeIf { it.bounds.width > 0 && it.bounds.height > 0 }
     val coachActive = onboardingComplete && !coachMarkCompleted && !showUssdTutorial &&
         !educationBlocked && refreshAnchor != null
+    val r18EtecsaCanPresent = !r18EtecsaHardBlocked && guidedLifecycle == Lifecycle.State.RESUMED &&
+        !coachActive && !isRefreshing && pendingAction == null && !r18EtecsaChecking
+    LaunchedEffect(r18EtecsaVisible, r18EtecsaHardBlocked, r18EtecsaCanPresent, r18EtecsaRequestId,
+        r18EtecsaDialogId, r18EtecsaRows, isSimpleMode) {
+        if (!r18EtecsaVisible) {
+            r18EtecsaRequestId = null
+            r18EtecsaDialogId = null
+            r18EtecsaManual = false
+        } else if (isSimpleMode && !r18EtecsaManual && r18EtecsaDialogId != null) {
+            // An explicit switch to Simple hides/cancels an automatic session without acknowledging it.
+            r18EtecsaDialogId = null
+        } else if (r18EtecsaCanPresent && r18EtecsaDialogId == null) {
+            val manual = r18EtecsaRequestId
+            if (manual != null) {
+                r18EtecsaRequestId = null
+                if (com.ams.megascu.etecsa.EtecsaCatalog.apps.any { it.id == manual }) {
+                    r18EtecsaManual = true
+                    r18EtecsaDialogId = manual
+                }
+            } else if (!isSimpleMode) {
+                r18EtecsaManual = false
+                r18EtecsaDialogId = com.ams.megascu.etecsa.R18EtecsaNoticeState.next(prefs, r18EtecsaRows)?.app?.id
+            }
+        }
+    }
     val guidedState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(showUssdTutorial) {
         if (!showUssdTutorial) guidedState.removeState("guided_home_tour")
@@ -1182,9 +1227,9 @@ fun MegasMainApp(
                                     }
                                 )
 
-                                if (rememberR17EtecsaVisible(prefs)) {
+                                if (r18EtecsaVisible) {
                                     Spacer(Modifier.height(24.dp))
-                                    EtecsaAppsCard(prefs)
+                                    EtecsaAppsCard(prefs, onOpenApp = { r18EtecsaRequestId = it })
                                 }
                                 Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
                             }
@@ -1586,6 +1631,15 @@ fun MegasMainApp(
          }
         }
     }
+    }
+    // Outside AnimatedContent: keep download state while a priority dialog or About is shown.
+    if (r18EtecsaVisible) {
+        com.ams.megascu.etecsa.EtecsaCatalog.apps.firstOrNull { it.id == r18EtecsaDialogId }?.let { spec ->
+            key(spec.id) {
+                EtecsaUpdateDialog(spec, prefs, visible = !r18EtecsaHardBlocked && guidedLifecycle == Lifecycle.State.RESUMED &&
+                    (!isSimpleMode || r18EtecsaManual), onDismiss = { r18EtecsaDialogId = null })
+            }
+        }
     }
     }
 

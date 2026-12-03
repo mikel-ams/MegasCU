@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -14,15 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.ams.megascu.etecsa.*
-import kotlinx.coroutines.*
-import java.io.File
 import java.time.ZonedDateTime
 import java.text.DateFormat
 import java.util.Date
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,10 +25,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import com.ams.megascu.R
@@ -106,7 +103,7 @@ internal fun R17EtecsaDeveloperOption(prefs: SharedPreferences) {
         contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Apps, null, Modifier.size(24.dp))
+                R18EtecsaSectionIcon()
                 Column(Modifier.weight(1f)) {
                     Text("Aplicaciones ETECSA", fontWeight = FontWeight.Bold)
                     Text("Mostrar el catálogo experimental en Inicio.", style = MaterialTheme.typography.bodySmall)
@@ -148,28 +145,44 @@ internal fun R17EtecsaDeveloperOption(prefs: SharedPreferences) {
     }
 }
 
-/** Experimental, gated by the developer flag. NautaGo retains its placeholder actions. */
 @Composable
-internal fun EtecsaAppsCard(prefs: SharedPreferences, modifier: Modifier = Modifier) {
+private fun R18EtecsaSectionIcon() {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.size(48.dp), shape = androidx.compose.foundation.shape.CircleShape,
+        color = colors.primary, contentColor = colors.onPrimary) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_etecsa_apps), null, Modifier.size(26.dp))
+        }
+    }
+}
+
+/** Experimental, gated by the developer flag. NautaGo remains a non-actionable placeholder. */
+@Composable
+internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
     val iconStyle = rememberR17EtecsaIconStyle(prefs)
     val colors = MaterialTheme.colorScheme
     val rows by EtecsaEngine.rows.collectAsState()
     val authorized by EtecsaEngine.authorized.collectAsState()
     val checking by EtecsaEngine.checking.collectAsState()
     val requestAlerts = rememberEtecsaAlertAuthorization()
-    var pending by remember { mutableStateOf<String?>(null) }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = colors.r133Card,
-        contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
+    val nowMs = rememberR181EtecsaTime()
+    val updateCount = rows.count { it.r18FreshUpdate(nowMs) }
+    val subtitle = when {
+        updateCount == 1 -> "1 actualización disponible"
+        updateCount > 1 -> "$updateCount actualizaciones disponibles"
+        checking -> "Comprobando versiones…"
+        rows.size == EtecsaCatalog.apps.size && rows.all { r18Fresh(it.cache, nowMs) && it.installed.present && (it.comparison ?: -1) >= 0 } -> "Tus aplicaciones están al día"
+        else -> "Descargas y avisos de nuevas versiones"
+    }
+    // Same Material role and outer radius as ConsumoYRegistrosCard.
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceVariant,
+        contentColor = r133ReadableForeground(colors.surfaceVariant, colors.onSurfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(Modifier.size(48.dp), shape = RoundedCornerShape(20.dp), color = colors.r133Raised,
-                    contentColor = r133ReadableForeground(colors.r133Raised, colors.primary)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, Modifier.size(26.dp)) }
-                }
+                R18EtecsaSectionIcon()
                 Column(Modifier.weight(1f)) {
                     Text("Aplicaciones ETECSA", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Descargas y avisos de nuevas versiones", style = MaterialTheme.typography.bodySmall)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -180,51 +193,104 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, modifier: Modifier = Modif
                     val bottom = if (index == r17EtecsaApps.lastIndex) 22.dp else 5.dp
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
                         color = colors.r133Raised, contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
-                        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            R17EtecsaBrandIcon(app, iconStyle, Modifier.size(40.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(app.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                Text(spec?.let { "v${row?.cache?.release?.version ?: it.seed.version}" } ?: "AMS · Versión pendiente", style = MaterialTheme.typography.labelSmall)
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(10.dp)) {
+                            val compact = maxWidth < 260.dp || LocalDensity.current.fontScale > 1.3f
+                            val actions: @Composable () -> Unit = {
                                 if (spec != null) {
-                                    row?.installed?.version?.let { Text("Instalada: v${it.trimStart('v', 'V')}", style = MaterialTheme.typography.labelSmall) }
-                                    Text(if (checking) "Comprobando…" else row?.status ?: "Sin comprobar", style = MaterialTheme.typography.labelSmall)
-                                    if (row?.verified != true) {
-                                        val status = if ((row?.cache?.success ?: 0L) > 0) "Datos guardados" else "Datos de referencia"
-                                        Text(listOfNotNull(status, row?.cache?.error).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                                    FilledTonalIconButton(onClick = { onOpenApp(spec.id) }, modifier = Modifier.size(48.dp)) {
+                                        val update = row?.r18FreshUpdate(nowMs) == true
+                                        Icon(if (update) Icons.Rounded.SystemUpdate else Icons.Rounded.Download,
+                                            if (update) "Actualizar ${app.title}" else "Descargar ${app.title}", Modifier.size(20.dp))
+                                    }
+                                    val enabled = row?.alerts ?: EtecsaEngine.alerts(spec.id)
+                                    IconButton(onClick = {
+                                        EtecsaEngine.setAlerts(spec.id, !enabled)
+                                        if (!enabled) requestAlerts()
+                                    }, modifier = Modifier.size(48.dp)) {
+                                        Icon(if (enabled) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone,
+                                            "Avisos de ${app.title}: ${when {
+                                                !enabled -> "desactivados"
+                                                !authorized -> "sin permiso de Android"
+                                                else -> "activados"
+                                            }}", Modifier.size(20.dp),
+                                            tint = if (enabled && authorized) colors.primary else colors.onSurfaceVariant)
+                                    }
+                                } else {
+                                    Icon(Icons.Rounded.Schedule, "Próximamente", Modifier.size(24.dp))
+                                }
+                            }
+                            val info: @Composable () -> Unit = {
+                                Text(app.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                if (spec == null) {
+                                    Text("Proyecto AMS · Próximamente", style = MaterialTheme.typography.labelSmall)
+                                } else {
+                                    val installedVersion = row?.installed?.version
+                                    val published = row?.cache?.release?.version ?: spec.seed.version
+                                    Text(if (installedVersion != null) "Instalada: v${installedVersion.trimStart('v', 'V')}"
+                                        else if (row?.let { r18Fresh(it.cache, nowMs) } == true) "Disponible: v$published"
+                                        else if ((row?.cache?.success ?: 0L) > 0L) "Guardada: v$published" else "Referencia: v$published",
+                                        style = MaterialTheme.typography.labelSmall)
+                                    if (row?.r18FreshUpdate(nowMs) == true) {
+                                        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .clickable(role = Role.Button) { onOpenApp(spec.id) }, contentAlignment = Alignment.CenterStart) {
+                                            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer,
+                                                contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
+                                                Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(14.dp))
+                                                    Text("Nueva versión", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Text(when {
+                                            checking -> "Comprobando…"
+                                            row?.verified == true && !r18Fresh(row.cache, nowMs) -> "Datos guardados · Verificar"
+                                            else -> row?.status ?: "Sin comprobar"
+                                        },
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (row?.verified != true && row?.cache?.error != null) {
+                                        Text("Consulta no verificada", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
-                            FilledTonalIconButton(onClick = { if (spec != null) selectedId = spec.id else pending = "Descargar ${app.title}" }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Rounded.Download, "Descargar ${app.title}", Modifier.size(20.dp))
-                            }
-                            FilledTonalIconButton(onClick = {
-                                if (spec == null) pending = "Avisos de ${app.title}" else {
-                                    val activate = !(row?.alerts ?: EtecsaEngine.alerts(spec.id))
-                                    EtecsaEngine.setAlerts(spec.id, activate)
-                                    if (activate) requestAlerts()
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    R17EtecsaBrandIcon(app, iconStyle, Modifier.size(40.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { info() }
+                                    if (!compact || spec == null) actions()
                                 }
-                            }, modifier = Modifier.size(48.dp)) {
-                                val active = spec != null && (row?.alerts ?: EtecsaEngine.alerts(spec.id)) && authorized
-                                Icon(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone,
-                                    "Avisos de ${app.title}: ${if (active) "activados" else "desactivados o sin autorización"}", Modifier.size(20.dp))
+                                if (compact && spec != null) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically) { actions() }
+                                }
                             }
                         }
                     }
                 }
             }
-            Text("Función experimental · NautaGo es un proyecto AMS con monitor pendiente.", style = MaterialTheme.typography.labelSmall)
-            TextButton(onClick = { EtecsaEngine.requestRefresh() }, enabled = !checking) { Text("Verificar ahora") }
-            pending?.let { action ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$action · Próximamente", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { pending = null }) { Text("Cerrar") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Función experimental", style = MaterialTheme.typography.labelSmall)
+                    val last = rows.maxOfOrNull { it.cache.success } ?: 0L
+                    if (last > 0L) Text("Última consulta: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}",
+                        style = MaterialTheme.typography.labelSmall)
+                }
+                TextButton(onClick = { EtecsaEngine.requestRefresh() }, enabled = !checking) {
+                    Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (checking) "Comprobando…" else "Verificar ahora")
+                }
+            }
+            if (!authorized && rows.any { it.alerts }) {
+                TextButton(onClick = requestAlerts, modifier = Modifier.align(Alignment.Start)) {
+                    Text("Autorizar avisos de Android")
                 }
             }
         }
-    }
-    EtecsaCatalog.apps.firstOrNull { it.id == selectedId }?.let { spec ->
-        EtecsaDownloadDialog(spec, onDismiss = { selectedId = null })
     }
 }
 
@@ -275,88 +341,4 @@ private fun EtecsaDiagnostics(requestAlerts: () -> Unit) {
     TextButton(onClick = { EtecsaEngine.clearCache() }, enabled = !checking) { Text("Limpiar caché ETECSA") }
     TextButton(onClick = requestAlerts) { Text("Autorizar avisos") }
     TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) } }) { Text("Ajustes de avisos de Android") }
-}
-
-@Composable
-private fun EtecsaDownloadDialog(spec: EtecsaApp, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var cache by remember(spec) { mutableStateOf(EtecsaEngine.cached(spec)) }
-    var refreshing by remember { mutableStateOf(true) }
-    var download by remember { mutableStateOf<Job?>(null) }
-    var downloading by remember { mutableStateOf(false) }
-    var file by remember { mutableStateOf<File?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var bytes by remember { mutableLongStateOf(0L) }
-    var total by remember { mutableLongStateOf(-1L) }
-    var installing by remember { mutableStateOf(false) }
-    LaunchedEffect(spec) {
-        // Refresh before choosing a link. If another check is active, wait for it instead of repeating it.
-        if (EtecsaEngine.checking.value) {
-            while (EtecsaEngine.checking.value) delay(100)
-        } else EtecsaEngine.refresh()
-        cache = EtecsaEngine.cached(spec)
-        refreshing = false
-    }
-    DisposableEffect(spec) {
-        onDispose { download?.cancel(); file?.delete() }
-    }
-    val native = EtecsaDownloads.canDownload(context, spec, cache.release)
-    val busy = downloading || installing
-    AlertDialog(onDismissRequest = { if (!installing) { download?.cancel(); file?.delete(); onDismiss() } },
-        title = { Text(spec.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Versión v${cache.release.version} · ${cache.release.size}")
-                val dateLabel = when {
-                    cache.success <= 0 -> "Fecha de referencia"
-                    cache.error != null -> "Última fecha guardada"
-                    else -> "Publicada"
-                }
-                Text("$dateLabel: ${cache.release.date} · www.etecsa.cu")
-                if (refreshing) Text("Comprobando enlace oficial…")
-                else if (!native) Text("No se ha confirmado una versión reciente o falta una identidad de firma confiable. Abre la página oficial para continuar.")
-                if (downloading) {
-                    if (total > 0) LinearProgressIndicator(progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) }) else LinearProgressIndicator()
-                    Text("${bytes / 1024} KiB descargados")
-                }
-                if (!refreshing && native && file == null) Text("La actualización se comprueba con la firma instalada. Esta comprobación local no certifica el origen oficial de la firma.")
-                if (file != null) Text("Firma APK comprobada y compatible con la identidad de confianza disponible. Android realizará la validación final.")
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        }, confirmButton = {
-            when {
-                file != null && !installing -> TextButton(onClick = {
-                    if (!context.packageManager.canRequestPackageInstalls()) {
-                        error = "Autoriza esta fuente en Android y vuelve a pulsar Instalar."
-                        runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
-                    } else {
-                        installing = true
-                        val ready = requireNotNull(file)
-                        scope.launch {
-                            try {
-                                EtecsaDownloads.install(context, spec, cache.release, ready)
-                                file = null // Installer owns a read grant; cache cleanup removes old files later.
-                                onDismiss()
-                            } catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { error = e.message ?: "No se pudo instalar"; ready.delete(); file = null }
-                            finally { installing = false }
-                        }
-                    }
-                }) { Text("Instalar") }
-                !refreshing && !busy -> TextButton(onClick = {
-                    if (!native) {
-                        runCatching { EtecsaDownloads.openOfficial(context, spec) }.onFailure { error = "No se pudo abrir el navegador" }
-                    } else {
-                        error = null; bytes = 0; total = -1; downloading = true
-                        download = scope.launch {
-                            try { file = EtecsaDownloads.download(context, spec, cache.release) { b, t -> bytes = b; total = t } }
-                            catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { error = e.message ?: "Descarga no válida" }
-                            finally { downloading = false }
-                        }
-                    }
-                }) { Text(if (native) "Descargar" else "Abrir página oficial") }
-            }
-        }, dismissButton = { TextButton(enabled = !installing, onClick = { download?.cancel(); file?.delete(); onDismiss() }) { Text(if (busy) "Cancelar" else "Cerrar") } })
 }

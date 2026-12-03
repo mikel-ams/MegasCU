@@ -29,18 +29,8 @@ class GitHubUpdateWorker(
         }
 
         val result = GitHubUpdateChecker.checkForUpdates(applicationContext)
-
         if (result.isSuccess && result.isUpdateAvailable) {
-            val dismissedVersion = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_DISMISSED_VERSION, "")
-            // Solo enviar notificación si el usuario no ha descartado explícitamente esta versión exacta
-            if (dismissedVersion != result.latestVersionName) {
-                UpdateNotificationHelper.sendUpdateNotification(
-                    context = applicationContext,
-                    versionName = result.latestVersionName,
-                    changelog = result.changelog,
-                    apkUrl = result.apkDownloadUrl
-                )
-            }
+            GitHubUpdateChecker.notifyOnce(applicationContext, result)
         }
 
         return Result.success()

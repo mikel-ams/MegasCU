@@ -141,7 +141,9 @@ fun UpdateAvailableDialog(
                 context = context,
                 downloadUrl = downloadUrl,
                 versionName = updateResult.latestVersionName,
-                expectedSha256 = updateResult.sha256Checksum
+                expectedSha256 = updateResult.sha256Checksum,
+                expectedVersionCode = updateResult.latestVersionCode,
+                expectedAssetRevision = updateResult.assetRevision
             ) { downloaded, total, progress ->
                 downloadedBytes = downloaded
                 totalSizeBytes = total
@@ -155,7 +157,11 @@ fun UpdateAvailableDialog(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     // Launch installer automatically if permission is already granted
                     if (PermissionUtils.canInstallUnknownApps(context)) {
-                        ApkDownloadManager.installApk(context, file, updateResult.sha256Checksum.orEmpty())
+                        if (!ApkDownloadManager.installApk(context, file, updateResult.sha256Checksum.orEmpty(),
+                                updateResult.latestVersionName, updateResult.latestVersionCode)) {
+                            downloadStatus = DownloadStatus.FAILED
+                            downloadErrorMessage = "No se pudo validar o abrir el instalador."
+                        }
                     }
                 },
                 onFailure = { error ->
@@ -248,7 +254,7 @@ fun UpdateAvailableDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isSimulation) "SIMULADOR DE ACTUALIZACIÓN" else if (updateResult.isPrerelease) "PRE-RELEASE BETA DETECTADA" else "NUEVA VERSIÓN DETECTADA",
+                            text = if (isSimulation) "SIMULADOR DE ACTUALIZACIÓN" else if (updateResult.isPrerelease) "VERSIÓN PRELIMINAR DETECTADA" else "NUEVA VERSIÓN DETECTADA",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp
@@ -502,7 +508,7 @@ fun UpdateAvailableDialog(
                                 onClick = {
                                     if (!isSimulation) {
                                         val prefs = context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
-                                        prefs.edit().putString(GitHubUpdateChecker.PREF_UPDATE_DISMISSED_VERSION, updateResult.latestVersionName).apply()
+                                        GitHubUpdateChecker.dismiss(prefs, updateResult)
                                     }
                                     onDismiss()
                                 },
@@ -672,7 +678,15 @@ fun UpdateAvailableDialog(
                                         }
                                         downloadedApkFile?.let { file ->
                                             if (PermissionUtils.canInstallUnknownApps(context)) {
-                                                ApkDownloadManager.installApk(context, file, updateResult.sha256Checksum.orEmpty())
+                                                if (downloadJob?.isActive != true) {
+                                                    downloadJob = coroutineScope.launch {
+                                                        if (!ApkDownloadManager.installApk(context, file, updateResult.sha256Checksum.orEmpty(),
+                                                                updateResult.latestVersionName, updateResult.latestVersionCode)) {
+                                                            downloadStatus = DownloadStatus.FAILED
+                                                            downloadErrorMessage = "No se pudo validar o abrir el instalador."
+                                                        }
+                                                    }
+                                                }
                                             } else {
                                                 Toast.makeText(context, "Por favor autoriza la instalación de aplicaciones desconocidas", Toast.LENGTH_LONG).show()
                                                 PermissionUtils.openInstallUnknownAppsSettings(context)

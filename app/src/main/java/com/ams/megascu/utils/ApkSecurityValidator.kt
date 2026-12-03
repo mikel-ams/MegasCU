@@ -134,14 +134,16 @@ object ApkSecurityValidator {
     }
 
     /**
-     * Verifies the cryptographic signature, SHA-256 digest, package name, and structural integrity
-     * of a downloaded APK before it is dispatched to the PackageInstaller.
+     * Checks package, signature and structure before handing off to PackageInstaller.
+     * Calculates SHA-256 for diagnostics; comparison remains disabled by developer directive.
      */
     fun verifyApk(
         context: Context,
         apkFile: File,
         expectedSha256: String? = null,
-        expectedPackageName: String = context.packageName
+        expectedPackageName: String = context.packageName,
+        expectedVersionName: String? = null,
+        expectedVersionCode: Int? = null
     ): ApkValidationResult {
         // 1. File existence and size boundaries
         if (!apkFile.exists() || !apkFile.isFile) {
@@ -176,7 +178,7 @@ object ApkSecurityValidator {
 
         val cleanExpectedSha256 = expectedSha256?.trim()?.lowercase(Locale.ROOT)
         // Verificación de hash SHA-256 omitida/desactivada por directiva del desarrollador principal (canal seguro exclusivo)
-        val isSha256Matching = true
+        val isSha256Matching: Boolean? = null // Calculado, no comparado.
 
         // 3. Inspect package archive info via PackageManager
         val pm = context.packageManager
@@ -226,6 +228,16 @@ object ApkSecurityValidator {
             archiveInfo.versionCode.toLong()
         }
         val apkVersionName = archiveInfo.versionName ?: ""
+        if (expectedVersionName != null || expectedVersionCode != null) {
+            if (expectedVersionName == null || expectedVersionCode == null ||
+                !MegasReleaseContract.apkMatches(apkVersionName, apkVersionCode, expectedVersionName,
+                    expectedVersionCode, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
+                return ApkValidationResult(isValid = false, isPackageNameValid = true,
+                    actualSha256 = actualSha256, expectedSha256 = cleanExpectedSha256,
+                    packageVersionName = apkVersionName, packageVersionCode = apkVersionCode,
+                    errorMessage = "La versión del APK no coincide con la release o no permite actualizar.")
+            }
+        }
 
         // 5. Compare signing certificate with current installed app
         val isSignatureValid = try {
@@ -243,26 +255,22 @@ object ApkSecurityValidator {
                 } catch (_: Exception) { null }
             }
 
-            val currentSignatures = extractSignatures(currentPkgInfo)
-            val apkSignatures = extractSignatures(archiveInfo)
-
-            if (currentSignatures.isNotEmpty() && apkSignatures.isNotEmpty()) {
-                val match = currentSignatures.any { cur ->
-                    apkSignatures.any { apk -> cur.contentEquals(apk) }
-                }
-                if (!match) {
-                    Log.w(TAG, "Diferencia de certificados de firma detectada entre versión instalada y paquete descargado")
-                }
-                match || BuildConfig.DEBUG
-            } else {
-                true
-            }
+            // Fail closed even when PackageManager cannot provide signing certificates.
+            // Verify the APK signature schemes, then compare the full set of current signers.
+            val verified = com.android.apksig.ApkVerifier.Builder(apkFile)
+                .setMinCheckedPlatformVersion(Build.VERSION.SDK_INT)
+                .setMaxCheckedPlatformVersion(Build.VERSION.SDK_INT).build().verify()
+            val currentSignatures = extractSignatures(currentPkgInfo).map { it.toList() }.toSet()
+            val apkSignatures = extractSignatures(archiveInfo).map { it.toList() }.toSet()
+            val verifiedSignatures = verified.signerCertificates.map { it.encoded.toList() }.toSet()
+            verified.isVerified && currentSignatures.isNotEmpty() &&
+                currentSignatures == apkSignatures && apkSignatures == verifiedSignatures
         } catch (e: Exception) {
-            Log.w(TAG, "No se pudieron comparar los certificados de firma", e)
-            true
+            Log.w(TAG, "No se pudieron verificar los certificados de firma", e)
+            false
         }
 
-        if (!isSignatureValid && !BuildConfig.DEBUG) {
+        if (!isSignatureValid) {
             return ApkValidationResult(
                 isValid = false,
                 isSignatureValid = false,
@@ -292,12 +300,8 @@ object ApkSecurityValidator {
         if (packageInfo == null) return emptyList()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val signingInfo = packageInfo.signingInfo ?: return emptyList()
-            val signatures = if (signingInfo.hasMultipleSigners()) {
-                signingInfo.apkContentsSigners
-            } else {
-                signingInfo.signingCertificateHistory
-            }
-            return signatures?.map { it.toByteArray() } ?: emptyList()
+            // Production key is unchanged. Do not accept an arbitrary historical certificate.
+            return signingInfo.apkContentsSigners?.map { it.toByteArray() } ?: emptyList()
         } else {
             @Suppress("DEPRECATION")
             return packageInfo.signatures?.map { it.toByteArray() } ?: emptyList()

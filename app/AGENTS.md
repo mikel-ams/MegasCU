@@ -2,15 +2,12 @@
 
 1. **Compilación Fresca en Release, Subir APK y Compartir Enlaces (Dual Upload):**
    - Siempre que se genere un APK o se actualice versión, DEBES limpiar/eliminar APKs previos residuales (`rm -f MegasCU_*.apk app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk`).
-   - Ejecuta `gradle :app:assembleRelease` de forma fresca para compilar exactamente la versión actual con el código recién modificado, asegurando que se use la keystore oficial de producción (`release-key.jks`).
-   - Antes de subir el archivo, renómbralo siguiendo el formato `MegasCU_<versionName>.apk` (por ejemplo, `MegasCU_0.7.3-beta_(224).apk`) tomado de `app/build/outputs/apk/release/app-release.apk`.
-   - Sube este archivo recién compilado en conjunto a los dos sitios:
-     - **Litterbox (Catbox):** `curl -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@MegasCU_<versionName>.apk" https://litterbox.catbox.moe/resources/internals/api.php`
-     - **Tempfiles (tmpfiles.org):** `curl -s -F "file=@MegasCU_<versionName>.apk" -F "expire=28800" https://tmpfiles.org/api/v1/upload` (para descarga directa resolver el token temporal dinámico mediante `curl -s "<url_tmpfiles>" | grep -o 'https://tmpfiles.org/dl/[^"\' ]*'` ya que la API devuelve la URL de vista y requiere `/dl/<timestamp>.<hash>/<id>/<archivo>` para evitar error 404/redirección).
-   - Devuelve en tu respuesta los tres enlaces de descarga (Litterbox, Tempfiles página de vista y Tempfiles enlace de descarga directa) con el mismo nombre de APK base.
+   - Solo cuando se autorice, ejecuta `./gradlew :app:assembleRelease` con la keystore oficial (`release-key.jks`).
+   - Verifica el APK y renómbralo a `MegasCU_<versionName>_<versionCode>.apk`; ejemplo `MegasCU_0.11.0_267.apk`.
+   - Si se autoriza compartirlo, sigue la subida dual y presentación de enlaces descrita en [AGENTS.md](../AGENTS.md); no adjuntes assets a releases públicas ni compartas secretos.
    - Ejecuta `compile_applet` para garantizar que la última versión de desarrollo quede compilada e instalada en la vista previa interactiva (emulador streaming) de Google AI Studio.
 2. **Resumen de Cambios:** Al finalizar cada turno de modificaciones, debes entregar siempre un resumen claro, estructurado y profesional de los cambios realizados.
-3. **Sistema de Versionado:** Al actualizar la versión, el `versionName` debe usar el formato `X.Y.Z-beta_(W)`, donde `W` debe coincidir exactamente con el valor del `versionCode`.
+3. **Sistema de Versionado:** Aplica el contrato SemVer 2.0.0 de [VERSIONING.md](../docs/VERSIONING.md) y las reglas raíz. El build Android es independiente y creciente; mantén la retrocompatibilidad del actualizador.
 4. **Manejo Estricto Byte a Byte de Recursos Binarios (Fuentes e Imágenes):**
    - Todos los binarios (.ttf y .webp) provienen de los archivos comprimidos fuente de referencia (`res_font.zip` / `res_fonts.zip` para las fuentes personalizadas TrueType Space Mono y `res_images.zip` para las dos imágenes del menú de Bienvenida).
    - Estos archivos NUNCA deben modificarse con herramientas de texto, editores de código o convertidores que inserten secuencias de reemplazo (`EF BF BD`) o alteren sus bytes. Deben manejarse estrictamente como binarios puros (byte a byte).
@@ -19,7 +16,7 @@
    - Cada vez que se genere o publique una nueva versión (actualizando `versionName` y `versionCode`), se DEBE actualizar obligatoriamente el archivo `CHANGELOG.md` documentando los cambios realizados bajo el estándar *Keep a Changelog 1.1.0* y *Semantic Versioning 2.0.0*.
    - El formato exacto para los registros de versión en el changelog y GitHub Releases es:
      ```markdown
-     ## [X.Y.Z-beta_(W)] - YYYY-MM-DD
+     ## [X.Y.Z] - YYYY-MM-DD — Build W
 
      ### Añadido
      - [Descripción clara de nuevas funcionalidades y componentes]
@@ -39,5 +36,5 @@
    - Queda ESTRICTAMENTE PROHIBIDO eliminar, limpiar, reescribir o mover estos archivos en scripts, comandos `rm` o rutinas automatizadas.
    - Deben preservarse intactos en el entorno de desarrollo y trabajo en todo momento.
 8. **Actualización de Insignias y Recursos en README.md:**
-   - Cada vez que se actualice la versión de la aplicación, se DEBE actualizar la insignia de versión en `README.md` (`[![Version: X.Y.Z-beta_(W)](https://img.shields.io/badge/Version-X.Y.Z--beta__(W)-007ACC?style=flat&logo=android&logoColor=white)](CHANGELOG.md)`), garantizando que refleje fielmente el estado actual del repositorio, junto con la cabecera visual que incluye el icono de la aplicación.
+   - Cada vez que se actualice la versión de la aplicación, se DEBE actualizar la insignia de versión en `README.md` (`[![Version: X.Y.Z](https://img.shields.io/badge/Version-X.Y.Z-007ACC?style=flat&logo=android&logoColor=white)](CHANGELOG.md)`), garantizando que refleje fielmente el estado actual del repositorio, junto con la cabecera visual que incluye el icono de la aplicación.
 

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.9.7--beta__(265)-007ACC?style=flat&logo=android&logoColor=white" alt="Version 0.9.7-beta_(265)" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.11.0-007ACC?style=flat&logo=android&logoColor=white" alt="Versión candidata 0.11.0" /></a>
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android_11.0%2B_(API_30%2B)-3DDC84?logo=android&logoColor=white" alt="Platform: Android" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Expressive_M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
   <a href="https://developer.android.com/topic/architecture"><img src="https://img.shields.io/badge/Architecture-Clean_MVVM_%2B_Flow-7952B3" alt="Architecture" /></a>
@@ -135,11 +135,13 @@
 3. **Revisión:** antes de publicar, revisa el diff y las notas de versión. Las notas describen el resultado final desde el tag de la última release pública.
 4. **GitHub Actions:** ejecuta manualmente **Build signed APK** sobre la rama que contiene el commit revisado. Comprueba el SHA del run, descarga el APK y pruébalo antes de actualizar el borrador de la Release. Las credenciales de firma se gestionan en los secretos de GitHub.
 
+Contrato: [SemVer y distribución](docs/VERSIONING.md). La versión pública sigue siendo 0.10.0 (266); 0.11.0 es candidata.
+
 Para retomar el trabajo desde otra cuenta, lee [AGENTS.md](AGENTS.md) y [Next-IA.md](Next-IA.md).
 
 ## 📚 Documentación y Recursos del Proyecto
 
-* **[Descripción y Especificaciones de Release (APP_DESCRIPTION.md)](APP_DESCRIPTION.md):** Ficha técnica detallada, desglose arquitectónico, novedades de la versión actual (`0.9.0-beta_(255)`) y resumen funcional completo para notas de lanzamiento y publicación.
+* **[Descripción y Especificaciones de Release (APP_DESCRIPTION.md)](APP_DESCRIPTION.md):** Ficha técnica detallada, desglose arquitectónico, novedades de la versión candidata (`0.11.0`, build 267) y resumen funcional completo para notas de lanzamiento y publicación.
 * **[Registro Histórico de Cambios (CHANGELOG.md)](CHANGELOG.md):** Registro cronológico detallado de novedades, cambios, correcciones y seguridad estructurado bajo los estándares *Keep a Changelog* y *Semantic Versioning*.
 * **[Licencias y Atribuciones de Código Abierto (LICENSE.md)](LICENSE.md):** Términos de la licencia del software junto con el reconocimiento y licencias de bibliotecas de terceros (Android Jetpack, Compose, Kotlin, Vico, Haze, Material Symbols y tipografía Space Mono).
 

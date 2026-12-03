@@ -7,16 +7,19 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ---
 
-## [0.11.0_(267)] - 2026-11-29 — Estable
+## [0.11.0] - 2026-11-29 — Estable · Build 267 (candidata)
 
 ### Añadido
 - **Aplicaciones ETECSA:** Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.
+- **Avisos ETECSA:** Modal interno de nuevas versiones verificadas, con aviso pendiente hasta la decisión del usuario, sin interrumpir autenticación, USSD ni otros avisos prioritarios.
 - **Inicio personalizable:** Estilos Pure, Focus y Bento.
 - **Guía interactiva:** Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.
 - **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
 
 ### Cambiado
-- **Búsqueda en Ajustes:** Acceso directo a resultados únicos, consultas recientes y resaltado más claro del ajuste seleccionado.
+- **Búsqueda en Ajustes:** Cancelar sin fondo, sugerencias de ancho adaptable con borde, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
+- **Tarjeta ETECSA:** Superficie de Consumo y registros, filas conectadas Expressive, icono de gestor y chip de actualización; descarga e instalación manuales.
+- **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
 - **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.
 - **Bienvenida y Ajustes:** Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.
 - **Calendario y consumo:** Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.
@@ -28,7 +31,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Descargas externas:** Comprobación de enlaces, metadatos, versión y firma antes de ofrecer la instalación.
 - **Compras:** Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.
 - **Restauración de widgets:** Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.
-- **Actualizaciones:** Detección del build desde el tag, el título o el APK, e indicador indeterminado cuando se desconoce el tamaño de la descarga.
+- **Actualizaciones:** Selección por canal, build verificable y precedencia semántica; selección inequívoca del APK y comprobación de paquete, versión y firma. Comprobaciones coordinadas, sesiones de descarga independientes y revalidación fuera del hilo principal. Se conserva el indicador de descarga indeterminado.
 
 ---
 

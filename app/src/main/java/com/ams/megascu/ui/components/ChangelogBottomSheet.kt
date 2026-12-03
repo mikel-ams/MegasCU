@@ -64,18 +64,21 @@ object ChangelogRepository {
 
     private val defaultFallback = listOf(
         ChangelogVersion(
-            version = "0.11.0_(267)",
+            version = "0.11.0",
             date = "2026-11-29",
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
                     "Aplicaciones ETECSA: Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.",
+                    "Avisos ETECSA: Modal interno de nuevas versiones verificadas, pendiente hasta la decisión del usuario, sin interrumpir otros flujos.",
                     "Inicio personalizable: Estilos Pure, Focus y Bento.",
                     "Guía interactiva: Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.",
                     "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Búsqueda en Ajustes: Acceso directo a resultados únicos, consultas recientes y resaltado más claro del ajuste seleccionado.",
+                    "Búsqueda en Ajustes: Cancelar sin fondo, sugerencias fluidas con borde e historial oculto si está vacío.",
+                    "Tarjeta ETECSA: Filas conectadas Expressive y chip de actualización.",
+                    "Versionado: SemVer 2.0.0 y build independiente; compatibilidad con los tags históricos.",
                     "Interfaz Expressive: Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.",
                     "Bienvenida y Ajustes: Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.",
                     "Calendario y consumo: Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.",
@@ -87,7 +90,7 @@ object ChangelogRepository {
                     "Descargas externas: Comprobación de enlaces, metadatos, versión y firma antes de ofrecer la instalación.",
                     "Compras: Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.",
                     "Restauración de widgets: Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.",
-                    "Actualizaciones: Detección del build desde el tag, el título o el APK, e indicador indeterminado cuando se desconoce el tamaño de la descarga."
+                    "Actualizaciones: Selección por canal, build verificable y versión semántica; APK oficial inequívoco, comprobaciones coordinadas y revalidación de paquete, versión y firma fuera del hilo principal."
                 ))
             )
         ),

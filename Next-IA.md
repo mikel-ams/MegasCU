@@ -9,9 +9,9 @@ Lee primero [AGENTS.md](AGENTS.md) y este documento. Repositorio: https://github
 ## Punto de partida
 
 - Última release pública comprobada: 0.10.0, build 266, tag `v0.10.0_(266)`, commit `8b3f2dd`.
-- Próxima versión en pruebas: 0.11.0, build 267. R13.2 quedó en `7a2c9da26eca42d86c60f935ba16337512c3c24b`. Consulta el HEAD de `main` antes de continuar.
-- El usuario indicó que inició manualmente la compilación. Verifica el SHA y resultado del run. La compilación local de R13.2 quedó bloqueada por la descarga de Gradle 9.3.1.
-- La entrada 0.11.0 existente y el borrador requieren sincronización después de aprobar las notas. Mantén 0.10.0 como primera versión estable.
+- Base R17 comprobada: `0e6668a2e32bab6c4a2c678209e2486987e9b114`. R18 incluye refinamientos visuales y migración SemVer. Consulta HEAD antes de aplicar el diff.
+- Candidata 0.11.0 (267), todavía no publicada; borrador ID 462090363, sin APK en la comprobación del 03/12/2026. Artefactos de prueba de build 267 ya existen; confirmar si se distribuyeron antes de publicar.
+- Nuevo contrato [VERSIONING.md](docs/VERSIONING.md). Cambiar el tag del borrador a `v0.11.0`, sin publicar ni modificar los tags históricos, únicamente con aprobación. El título `MegasCU 0.11.0 — Build 267` mantiene la compatibilidad con 0.10.0.
 
 ## Cómo trabajar
 

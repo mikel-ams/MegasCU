@@ -228,6 +228,7 @@ internal object EtecsaNotices {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Actualizaciones de aplicaciones ETECSA", NotificationManager.IMPORTANCE_DEFAULT))
         if (!allowed(context)) return
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra("action", "etecsa_update:${row.app.id}")
         val pending = PendingIntent.getActivity(context, row.app.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val msg = "Instalada: ${installed.version} · Disponible: v$version · ${row.cache.release.size}"
         try {

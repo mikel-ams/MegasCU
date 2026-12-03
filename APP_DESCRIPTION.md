@@ -1,4 +1,4 @@
-# MegasCU — Descripción y Especificaciones de Release (v0.9.4-beta / Build 261)
+# MegasCU — Descripción y Especificaciones de Release (candidata 0.11.0 / Build 267)
 
 > **Short Description (GitHub About / Subtitle):**  
 > Monitor nativo y gestor inteligente de saldo, paquetes LTE, bonos y consumo de datos para Cubacel / ETECSA en Android, construido con Jetpack Compose Expressive (M3), arquitectura Clean MVVM, telemetría celular en tiempo real, Room Database, actualizador OTA integrado y privacidad 100% Offline-First.
@@ -9,7 +9,7 @@
 
 **MegasCU** es una suite de herramientas de telecomunicaciones de código abierto desarrollada en Kotlin y Jetpack Compose para dispositivos Android. Diseñada a medida para optimizar y simplificar la gestión de saldo, planes LTE, paquetes combinados, bonos y llamadas en la red de **ETECSA / Cubacel** en Cuba.
 
-Esta versión **v0.9.5-beta_(263)** incorpora optimizaciones integrales en la interfaz de usuario con Material 3 Expressive, animaciones morfológicas de cambio de forma en botones, soporte completo para Markdown en notas de versión, gestos predictivos de retroceso y un robusto sistema de seguridad con Android Keystore.
+La candidata **0.11.0 (build 267)** mantiene Material 3 Expressive y añade refinamientos de búsqueda, aplicaciones ETECSA y un actualizador compatible con el contrato SemVer 2.0.0. La versión pública comprobada sigue siendo 0.10.0 (266).
 
 ---
 
@@ -68,8 +68,8 @@ La gráfica por historial necesita consultas de datos en dos fechas distintas. L
 
 | Parámetro | Especificación |
 | :--- | :--- |
-| **Versión** | `0.9.3-beta_(260)` |
-| **Código de Build** | `260` |
+| **Versión candidata** | `0.11.0` |
+| **Código de Build** | `267` |
 | **Plataforma** | Android (Kotlin) |
 | **SDK Mínimo** | API 30 (Android 11.0) |
 | **SDK Objetivo / Compilación** | API 36 |
