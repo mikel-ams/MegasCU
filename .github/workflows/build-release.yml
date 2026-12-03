@@ -77,18 +77,16 @@ jobs:
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
           "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signing.txt"
           expected=$(keytool -exportcert -keystore "$RELEASE_KEYSTORE_PATH" -alias "$RELEASE_KEY_ALIAS" -storepass:env RELEASE_STORE_PASSWORD | sha256sum | cut -d' ' -f1)
-          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-signing.txt")
-          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$RUNNER_TEMP/apk-signing.txt")" -eq 1
-          test "$actual" = "$expected"
+          actual=$(python3 scripts/release_contract.py cert-digest "$RUNNER_TEMP/apk-signing.txt")
+          test "$actual" = "$expected" || { echo 'APK signer differs from release keystore'; exit 1; }
           # Anchor production signing to the immutable public bridge predecessor, not just today's keystore.
           mkdir -p "$RUNNER_TEMP/megascu-public-266"
           gh release download 'v0.10.0_(266)' --repo mikel-ams/MegasCU \
             --pattern 'MegasCU_0.10.0-Build_266.apk' --dir "$RUNNER_TEMP/megascu-public-266"
           previous="$RUNNER_TEMP/megascu-public-266/MegasCU_0.10.0-Build_266.apk"
           printf '%s  %s\n' '6c5eb72ca242fbbf4f2622c0d94ce1e6cae3f6dc2a40e6bd72e1f6752dd9434c' "$previous" | sha256sum -c -
-          "$tools/apksigner" verify --print-certs "$previous" > "$RUNNER_TEMP/apk-public-signing.txt"
-          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$RUNNER_TEMP/apk-public-signing.txt")" -eq 1
-          public_signer=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-public-signing.txt")
+          "$tools/apksigner" verify --verbose --print-certs "$previous" > "$RUNNER_TEMP/apk-public-signing.txt"
+          public_signer=$(python3 scripts/release_contract.py cert-digest "$RUNNER_TEMP/apk-public-signing.txt")
           test "$actual" = "$public_signer" || { echo 'Signing identity differs from public build 266'; exit 1; }
           python3 scripts/release_contract.py prepare "$apk" "$RUNNER_TEMP/apk-badging.txt" app/build.gradle.kts dist "$GITHUB_SHA" "$GITHUB_OUTPUT"
 

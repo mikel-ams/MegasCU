@@ -13,6 +13,17 @@ from urllib.parse import quote
 SEMVER = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?')
 
 
+def certificate_digest(report):
+    """Read the single signing certificate from apksigner --verbose --print-certs."""
+    report = Path(report).read_text()
+    require(re.findall(r'^Number of signers: (\d+)$', report, re.M) == ['1'], 'APK must have one signer')
+    digests = set(re.findall(
+        r'^(?:V[0-9.]+ Signer|Signer #[0-9]+):? certificate SHA-256 digest: ([a-fA-F0-9]{64})$',
+        report, re.M))
+    require(len(digests) == 1, 'APK certificate digest missing or ambiguous')
+    return digests.pop().lower()
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -144,4 +155,5 @@ def attach():
 if __name__ == '__main__':
     if sys.argv[1] == 'prepare': prepare(*sys.argv[2:])
     elif sys.argv[1] == 'attach': attach()
+    elif sys.argv[1] == 'cert-digest': print(certificate_digest(sys.argv[2]))
     else: raise SystemExit('unknown command')

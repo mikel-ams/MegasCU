@@ -3,9 +3,23 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from release_contract import validate, verify_draft, prepare, upload_missing, verified_assets
+from release_contract import validate, verify_draft, prepare, upload_missing, verified_assets, certificate_digest
 
 class ContractTest(unittest.TestCase):
+    def test_certificate_digest_formats_and_ambiguity(self):
+        digest = 'f0bc2247ed0427ea41948ead7c540b5515c500de92344e141d298fb1bb99bc4b'
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / 'signing.txt'
+            for label in ('V2 Signer', 'V3 Signer', 'Signer #1'):
+                report.write_text(f'Number of signers: 1\n{label}: certificate SHA-256 digest: {digest}\n')
+                self.assertEqual(certificate_digest(report), digest)
+            report.write_text(f'Number of signers: 1\nV2 Signer: certificate SHA-256 digest: {digest}\nV3 Signer: certificate SHA-256 digest: {digest}\n')
+            self.assertEqual(certificate_digest(report), digest)
+            for text in ('Number of signers: 2\nV2 Signer: certificate SHA-256 digest: '+digest,
+                         'Number of signers: 1\nV2 Signer: certificate SHA-256 digest: '+digest+'\nV3 Signer: certificate SHA-256 digest: '+'0'*64):
+                report.write_text(text+'\n')
+                with self.assertRaises(ValueError): certificate_digest(report)
+
     def test_semver(self):
         self.assertFalse(validate('0.11.0', '267'))
         self.assertTrue(validate('1.0.0-rc.1', '270'))
