@@ -16,6 +16,7 @@
 
     <queries>
         <package android:name="cu.etecsa.cubacel.tr.tm" />
+        <package android:name="com.ServiciosEnLinea.beta" />
     </queries>
 
     <application

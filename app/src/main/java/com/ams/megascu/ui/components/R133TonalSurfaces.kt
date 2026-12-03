@@ -29,11 +29,11 @@ internal val ColorScheme.r133Card: Color
 internal val ColorScheme.r133Raised: Color
     get() = lerp(r133Page, primaryContainer, 0.27f + 0.45f * r15DarkWeight)
 
-// R16: local accent roles derived from the animated scheme (no fixed violet RGB).
+// R17: match the home card and normal tonal card exactly.
 internal val ColorScheme.r16AboutApp: Color
-    get() = lerp(r133Raised, primary, 0.18f)
+    get() = primaryContainer
 internal val ColorScheme.r16AboutDeveloper: Color
-    get() = lerp(r133Card, primary, 0.10f)
+    get() = r133Card
 internal val ColorScheme.r16AboutAction: Color
     get() = lerp(primaryContainer, primary, 0.20f)
 internal val ColorScheme.r16RecordsHeader: Color

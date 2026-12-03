@@ -118,6 +118,16 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.ams.megascu.etecsa.EtecsaEngine.onForeground()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.ams.megascu.etecsa.EtecsaEngine.refreshLocal()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -1171,7 +1181,11 @@ fun MegasMainApp(
                                         }
                                     }
                                 )
-                                
+
+                                if (rememberR17EtecsaVisible(prefs)) {
+                                    Spacer(Modifier.height(24.dp))
+                                    EtecsaAppsCard(prefs)
+                                }
                                 Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
                             }
                             

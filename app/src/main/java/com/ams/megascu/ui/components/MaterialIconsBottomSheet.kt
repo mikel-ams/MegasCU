@@ -179,7 +179,7 @@ fun MaterialIconsBottomSheet(
         modifier = Modifier
             .statusBarsPadding()
             .padding(top = 24.dp),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = r17SheetShape,
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         scrimColor = Color.Transparent,

@@ -239,7 +239,7 @@ private fun ExpirationCalendarSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetMaxWidth = if (tablet) 860.dp else 640.dp,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = r17SheetShape,
         containerColor = sheetColor,
         dragHandle = { ExpressiveDragHandle() },
         contentWindowInsets = { WindowInsets.safeDrawing }

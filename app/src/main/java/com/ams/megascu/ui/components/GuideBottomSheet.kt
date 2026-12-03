@@ -69,7 +69,7 @@ fun GuideBottomSheet(
         modifier = Modifier
             .statusBarsPadding()
             .padding(top = 40.dp),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = r17SheetShape,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,

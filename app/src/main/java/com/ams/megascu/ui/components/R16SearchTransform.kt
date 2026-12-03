@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
@@ -23,7 +22,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -68,70 +71,89 @@ internal fun R16SearchTransform(
 
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().r15DestinationInput(editable)) {
         val widthPx = with(density) { maxWidth.toPx() }
-        val heightPx = with(density) { maxHeight.toPx() }
         val fallback = with(density) { Rect(20.dp.toPx(), 80.dp.toPx(), widthPx - 20.dp.toPx(), 136.dp.toPx()) }
         val start = anchor ?: fallback
-        val bounds = r16SearchBounds(start.left, start.top, start.right, start.bottom, widthPx, heightPx, p)
-        val left = with(density) { bounds[0].toDp() }
-        val top = with(density) { bounds[1].toDp() }
-        val width = with(density) { (bounds[2] - bounds[0]).toDp() }
-        val height = with(density) { (bounds[3] - bounds[1]).toDp() }
         val statusTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-        val tone = lerp(colors.r133Raised, colors.r133Page, p)
-        Surface(
-            modifier = Modifier.absoluteOffset(x = left, y = top).size(width, height),
-            shape = RoundedCornerShape((28f * (1f - p)).dp), color = tone,
-            contentColor = r133ReadableForeground(tone, colors.onSurface)
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 680.dp).fillMaxSize()
-                    .padding(top = statusTop * p).then(if (editable) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
-                    val barTone = colors.r133Raised
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(barTone).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { clearInput(); onBack() }, enabled = editable) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Search, null, Modifier.alpha(1f - p), tint = r133ReadableForeground(barTone, colors.primary))
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver", Modifier.alpha(p), tint = r133ReadableForeground(barTone, colors.primary))
+        val maxContent = minOf(maxWidth, 680.dp)
+        val margin = if (maxContent < 340.dp) 8.dp else 12.dp
+        val cancelWidth = minOf(112.dp, maxContent * 0.34f)
+        val gap = 6.dp
+        val targetWidth = (maxContent - margin * 2 - cancelWidth - gap).coerceAtLeast(1.dp)
+        val targetLeft = (maxWidth - maxContent) / 2 + margin
+        val targetTop = statusTop + 8.dp
+        val startLeft = with(density) { start.left.toDp() }.coerceIn(0.dp, maxWidth)
+        val startTop = with(density) { start.top.toDp() }.coerceIn(0.dp, maxHeight)
+        val startWidth = with(density) { start.width.toDp() }.coerceIn(1.dp, maxWidth.coerceAtLeast(1.dp))
+        fun mix(a: androidx.compose.ui.unit.Dp, b: androidx.compose.ui.unit.Dp) = a + (b - a) * p
+        val left = mix(startLeft, targetLeft)
+        val top = mix(startTop, targetTop)
+        val width = mix(startWidth, targetWidth).coerceAtLeast(1.dp)
+        val barHeight = mix(with(density) { start.height.toDp() }.coerceAtLeast(48.dp), 56.dp)
+        val barTone = colors.r133Raised
+
+        // The page and pill are independent layers; the pill never becomes a rectangle.
+        Box(Modifier.fillMaxSize().background(colors.r133Page.copy(alpha = p)))
+        if (p > 0.25f) {
+            Column(Modifier.widthIn(max = 680.dp).fillMaxSize().align(Alignment.TopCenter)
+                .padding(top = targetTop + 64.dp).then(if (editable) Modifier.navigationBarsPadding().imePadding() else Modifier)
+                .alpha(((p - 0.25f) / 0.75f).coerceIn(0f, 1f))
+                .r15AlphaEdges(scrollState).verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content(clearInput)
+            }
+        }
+        Surface(Modifier.absoluteOffset(x = left, y = top).size(width, barHeight),
+            shape = CircleShape, color = barTone,
+            contentColor = r133ReadableForeground(barTone, colors.onSurface)) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Search, null, tint = r133ReadableForeground(barTone, colors.primary))
+                }
+                if (editable) {
+                    BasicTextField(value = query, onValueChange = onQuery,
+                        modifier = Modifier.weight(1f).focusRequester(requester).semantics { contentDescription = "Buscar ajustes" },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = r133ReadableForeground(barTone, colors.onSurface)),
+                        cursorBrush = SolidColor(r133ReadableForeground(barTone, colors.primary)),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSubmit(); clearInput() }),
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) Text("Buscar ajustes", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    color = r133ReadableForeground(barTone, colors.onSurfaceVariant), style = MaterialTheme.typography.bodyLarge)
+                                inner()
                             }
-                        }
-                        if (editable) {
-                            BasicTextField(value = query, onValueChange = onQuery,
-                                modifier = Modifier.weight(1f).focusRequester(requester).semantics { contentDescription = "Buscar ajustes" },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = r133ReadableForeground(barTone, colors.onSurface)),
-                                cursorBrush = SolidColor(r133ReadableForeground(barTone, colors.primary)),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { onSubmit(); clearInput() }),
-                                decorationBox = { inner ->
-                                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                                        if (query.isEmpty()) Text("Buscar ajustes", color = r133ReadableForeground(barTone, colors.onSurfaceVariant), style = MaterialTheme.typography.bodyLarge)
-                                        inner()
-                                    }
-                                })
-                            LaunchedEffect(focusPending) {
-                                if (focusPending) {
-                                    withFrameNanos { }
-                                    requester.requestFocus()
-                                    keyboard?.show()
-                                    onFocusConsumed()
-                                }
-                            }
-                        } else {
-                            Text(query.ifEmpty { "Buscar ajustes" }, style = MaterialTheme.typography.bodyLarge,
-                                color = r133ReadableForeground(barTone, colors.onSurface), modifier = Modifier.weight(1f))
-                        }
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQuery("") }, enabled = editable) { Icon(Icons.Rounded.Close, "Limpiar búsqueda") }
-                        } else Spacer(Modifier.width(12.dp))
-                    }
-                    if (p > 0.25f) {
-                        Column(Modifier.fillMaxWidth().weight(1f).alpha(((p - 0.25f) / 0.75f).coerceIn(0f, 1f))
-                            .r15AlphaEdges(scrollState).verticalScroll(scrollState).padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            content(clearInput)
+                        })
+                    LaunchedEffect(focusPending) {
+                        if (focusPending) {
+                            withFrameNanos { }
+                            requester.requestFocus()
+                            keyboard?.show()
+                            onFocusConsumed()
                         }
                     }
+                } else {
+                    Text(query.ifEmpty { "Buscar ajustes" }, style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+                if (query.isNotEmpty() && editable) {
+                    IconButton(onClick = { onQuery("") }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, "Limpiar búsqueda") }
+                } else Spacer(Modifier.width(8.dp))
+            }
+        }
+        if (p > 0f) {
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val radius by animateDpAsState(if (pressed) 10.dp else (8f + 20f * p).dp,
+                animationSpec = tween(160), label = "r17CancelCorners")
+            Surface(onClick = { clearInput(); onBack() }, enabled = editable,
+                interactionSource = interaction,
+                modifier = Modifier.absoluteOffset(x = targetLeft + targetWidth + gap + cancelWidth * (1f - p),
+                    y = targetTop + 4.dp).size(cancelWidth, 48.dp).alpha(p),
+                shape = RoundedCornerShape(radius), color = barTone,
+                contentColor = r133ReadableForeground(barTone, colors.primary)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Cancelar", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

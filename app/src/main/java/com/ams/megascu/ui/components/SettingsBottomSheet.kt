@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
@@ -491,12 +492,34 @@ fun SettingsBottomSheet(
         searchFocusPending = false
         focusManager.clearFocus(force = true)
         if (destination == SettingsCategory.Security) {
+            searchActive = false
+            query = ""
             onOpenSecurity()
             return
         }
         highlightedRow = null
         requestedRow = row
         categoryName = destination.name
+    }
+
+    fun searchMatches(value: String): List<SettingsSearchEntry> =
+        SettingsSearchEntries.filter { entry ->
+            (entry.title != "Permiso de Notificaciones Desactivado" || !hasNotificationPermission) &&
+                entry.matches(value)
+        }
+
+    fun submitSearch(value: String) {
+        val normalized = normalizeSettingsText(value)
+        if (normalized.isBlank()) return
+        val candidates = searchMatches(value)
+        val exact = candidates.filter { normalizeSettingsText(it.title) == normalized }
+        val destination = exact.singleOrNull() ?: candidates.singleOrNull()
+        rememberSearch(value)
+        if (destination != null) {
+            openCategory(destination.category, destination.title)
+        } else {
+            query = value
+        }
     }
 
     fun navigateBack() {
@@ -523,7 +546,7 @@ fun SettingsBottomSheet(
                     Modifier
                 }
             ),
-        shape = RoundedCornerShape(topStart = (28f * (1f - searchProgress)).dp, topEnd = (28f * (1f - searchProgress)).dp),
+        shape = r17SheetShape,
         containerColor = settingsPageColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
@@ -616,7 +639,7 @@ fun SettingsBottomSheet(
                         R16CollapsedSearchBar(
                             enabled = activePage && !searching && searchProgress == 0f,
                             onClick = { searchFocusPending = true; searchActive = true },
-                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                            modifier = Modifier.alpha(if (searching || searchProgress > 0f) 0f else 1f).onGloballyPositioned { coordinates ->
                                 if (activePage && !searching && searchProgress == 0f) {
                                     val position = coordinates.positionInRoot() - settingsOrigin
                                     searchAnchorBounds = Rect(position.x, position.y,
@@ -1978,6 +2001,8 @@ fun SettingsBottomSheet(
                                         .padding(horizontal = 20.dp, vertical = 8.dp)
                                         .verticalScroll(rememberScrollState())
                                 ) {
+                                    R17EtecsaDeveloperOption(prefs)
+                                    Spacer(Modifier.height(20.dp))
                                     Text(
         text = "🎨 Temas y Estilos",
         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -3470,23 +3495,20 @@ fun SettingsBottomSheet(
                     onFocusConsumed = { searchFocusPending = false },
                     query = query,
                     onQuery = { query = it },
-                    onSubmit = { rememberSearch(query) },
+                    onSubmit = { submitSearch(query) },
                     onBack = backFromSheet,
                     scrollState = searchScroll
                 ) { clearInput ->
                     if (query.isBlank()) {
                         R15SettingsSuggestions(
                             recent = recentSearches,
-                            onChoose = { query = it; rememberSearch(it) },
+                            onChoose = { chosen -> clearInput(); submitSearch(chosen) },
                             onRemove = { deleteRecent(it) },
                             onClear = { deleteRecent() }
                         )
                     }
                     if (query.isNotBlank()) {
-                        val matches = SettingsSearchEntries.filter { entry ->
-                            (entry.title != "Permiso de Notificaciones Desactivado" || !hasNotificationPermission) &&
-                                entry.matches(query)
-                        }
+                        val matches = searchMatches(query)
                         if (matches.isEmpty()) Text("No se encontraron ajustes.")
                         matches.forEach { entry ->
                             Surface(
@@ -3621,18 +3643,10 @@ private fun SettingsHomeStylePicker(
             Text("Estilo de tarjeta principal", style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 4.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val stacked = maxWidth < 300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-                if (stacked) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HomeCardStyle.entries.forEach { style ->
-                            SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.fillMaxWidth())
-                        }
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HomeCardStyle.entries.forEach { style ->
-                            SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.weight(1f))
-                        }
+                val gap = if (maxWidth < 240.dp) 4.dp else 6.dp
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    HomeCardStyle.entries.forEach { style ->
+                        SettingsHomeStyleOption(style, style == selectedStyle, { onSelect(style) }, Modifier.weight(1f))
                     }
                 }
             }
@@ -3664,13 +3678,14 @@ private fun SettingsHomeStyleOption(
         color = colors.r133Raised,
         contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)
     ) {
-        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeCardStylePreview(style)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            HomeCardStylePreview(style, compact = true)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RadioButton(selected = isSelected, onClick = null, modifier = Modifier.size(18.dp))
-                Text(style.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center)
+                Text(style.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }
@@ -3742,11 +3757,7 @@ private fun Modifier.settingsSearchAnchor(
     val currentHighlight by rememberUpdatedState(highlight)
     val currentOnReached by rememberUpdatedState(onReached)
     val currentOnHighlight by rememberUpdatedState(onHighlight)
-    val progress by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (active) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "settingsSearchHighlight"
-    )
+    val pulseTime = remember { androidx.compose.animation.core.Animatable(0f) }
     val highlightFill = MaterialTheme.colorScheme.primaryContainer
     val highlightOutline = MaterialTheme.colorScheme.primary
     LaunchedEffect(target, placed) {
@@ -3758,8 +3769,9 @@ private fun Modifier.settingsSearchAnchor(
         }
     }
     LaunchedEffect(highlight, active) {
+        pulseTime.snapTo(0f)
         if (active) {
-            kotlinx.coroutines.delay(2500)
+            pulseTime.animateTo(2850f, animationSpec = tween(2850, easing = androidx.compose.animation.core.LinearEasing))
             if (currentHighlight == highlight) currentOnHighlight(null)
         }
     }
@@ -3769,9 +3781,12 @@ private fun Modifier.settingsSearchAnchor(
         }
         .drawWithContent {
             drawContent()
+            val progress = if (active) r17HighlightAlpha(pulseTime.value) else 0f
             if (progress > 0f && size.width > 0f && size.height > 0f) {
                 val outline = shape.createOutline(size, layoutDirection, this)
-                drawOutline(outline, highlightFill.copy(alpha = 0.12f * progress))
+                drawOutline(outline, highlightFill.copy(alpha = 0.18f * progress))
+                drawOutline(outline, highlightOutline.copy(alpha = 0.20f * progress),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx()))
                 drawOutline(outline, highlightOutline.copy(alpha = progress),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
             }

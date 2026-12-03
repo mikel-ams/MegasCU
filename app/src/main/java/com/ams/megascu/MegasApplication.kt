@@ -58,6 +58,11 @@ class MegasApplication : Application(), Configuration.Provider {
         } catch (e: Throwable) {
             android.util.Log.e("MegasApplication", "Error scheduling GitHubUpdateWorker", e)
         }
+        try {
+            com.ams.megascu.etecsa.EtecsaEngine.initialize(this)
+        } catch (e: Exception) {
+            android.util.Log.e("MegasApplication", "Error initializing ETECSA updates", e)
+        }
     }
 
     private fun createNotificationChannel() {

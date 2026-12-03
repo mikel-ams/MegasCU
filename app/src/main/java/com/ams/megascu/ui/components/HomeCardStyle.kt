@@ -92,22 +92,25 @@ internal fun Modifier.homeMetricSurface(style: HomeCardStyle, featured: Boolean,
 }
 
 @Composable
-internal fun HomeCardStylePreview(style: HomeCardStyle) {
+internal fun HomeCardStylePreview(style: HomeCardStyle, compact: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val hero = homeMetricColors(style, true, colors.primaryContainer, colors.onPrimaryContainer, colors.onPrimaryContainer.copy(alpha = 0.25f))
     val cell = homeMetricColors(style, false, colors.primaryContainer, colors.onPrimaryContainer, colors.onPrimaryContainer.copy(alpha = 0.12f))
+    val preview = if (compact) Modifier.widthIn(max = 66.dp).fillMaxWidth().aspectRatio(0.75f)
+        else Modifier.widthIn(max = 104.dp).fillMaxWidth()
     Column(
-        Modifier.widthIn(max = 104.dp).fillMaxWidth().background(colors.primaryContainer, RoundedCornerShape(12.dp)).padding(6.dp),
+        preview.background(colors.primaryContainer, RoundedCornerShape(12.dp)).padding(if (compact) 4.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Box(Modifier.fillMaxWidth().height(12.dp).background(
+        Box(Modifier.fillMaxWidth().then(if (compact) Modifier.weight(1.4f) else Modifier.height(12.dp)).background(
             hero.surface,
             RoundedCornerShape(6.dp)
         ))
         repeat(2) {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(modifier = if (compact) Modifier.weight(1f).fillMaxWidth() else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(2) {
-                    Box(Modifier.weight(1f).height(6.dp).background(
+                    Box(Modifier.weight(1f).then(if (compact) Modifier.fillMaxHeight() else Modifier.height(6.dp)).background(
                         cell.surface,
                         RoundedCornerShape(3.dp)
                     ))

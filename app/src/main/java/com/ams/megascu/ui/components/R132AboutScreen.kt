@@ -214,7 +214,8 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface,
+        shape = r17SheetShape, dragHandle = { ExpressiveDragHandle() }) {
         val donationScroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().widthIn(max = 680.dp).r15AlphaEdges(donationScroll).verticalScroll(donationScroll).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
@@ -279,6 +280,7 @@ private val openSourceLicenses = listOf(
     OpenSourceLicense("Kotlin", "Apache 2.0", "apache-2.0.txt", "https://github.com/JetBrains/kotlin"),
     OpenSourceLicense("Kotlin Coroutines", "Apache 2.0", "apache-2.0.txt", "https://github.com/Kotlin/kotlinx.coroutines"),
     OpenSourceLicense("Vico", "Apache 2.0", "apache-2.0.txt", "https://github.com/patrykandpatrick/vico"),
+    OpenSourceLicense("Android APK Signature Scheme (apksig)", "Apache 2.0", "apksig-9.1.1.txt", "https://android.googlesource.com/platform/tools/apksig/"),
     OpenSourceLicense("Google Material Icons", "Apache 2.0", "apache-2.0.txt", "https://github.com/google/material-design-icons"),
     OpenSourceLicense("Compose Icons", "MIT", "compose-icons.txt", "https://github.com/DevSrSouza/compose-icons"),
     OpenSourceLicense("Font Awesome Free", "CC BY 4.0 (iconos)", "font-awesome.txt", "https://github.com/FortAwesome/Font-Awesome"),

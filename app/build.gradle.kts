@@ -134,6 +134,8 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.work.runtime.ktx)
+  // APK signature verification for external ETECSA updates; do not relax the MegasCU validator.
+  implementation("com.android.tools.build:apksig:9.1.1")
   implementation(libs.vico.compose)
   implementation(libs.vico.compose.m3)
   implementation(libs.vico.core)
