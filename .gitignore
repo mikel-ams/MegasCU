@@ -36,3 +36,5 @@ keystore.properties
 .build-outputs/
 tmp/
 upload_result.json
+__pycache__/
+*.pyc
