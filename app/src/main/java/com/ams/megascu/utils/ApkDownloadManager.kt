@@ -57,6 +57,7 @@ object ApkDownloadManager {
         expectedAssetRevision: String? = null,
         onProgress: (bytesDownloaded: Long, totalBytes: Long, progress: Float) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
+        Diagnostics.record(Diagnostics.Event.DOWNLOAD)
         var connection: HttpURLConnection? = null
         var destinationFile: File? = null
 
@@ -237,6 +238,7 @@ object ApkDownloadManager {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(installIntent)
+                Diagnostics.record(Diagnostics.Event.INSTALLER)
                 true
             } catch (e: Exception) {
                 Log.e(TAG, "Error launching package installer", e)

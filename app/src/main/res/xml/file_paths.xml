@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="diagnostic_share" path="diagnostic-share/" />
     <cache-path name="shared_apk" path="shared-apk/" />
     <cache-path name="etecsa_apk" path="etecsa-apk/" />
     <external-files-path

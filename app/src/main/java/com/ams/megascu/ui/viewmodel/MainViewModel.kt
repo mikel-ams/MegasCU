@@ -488,6 +488,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var refreshJob: kotlinx.coroutines.Job? = null
 
     fun refreshAllStatus(simSlot: Int = _selectedSimSlot.value) {
+        com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.DATA_REFRESH)
         if (!checkSimOperatorCompatibility(simSlot)) {
             return
         }

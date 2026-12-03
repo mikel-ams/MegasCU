@@ -10,6 +10,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 ## [0.11.0] - 2026-11-29 — Estable · Build 267 (candidata)
 
 ### Añadido
+- **Diagnóstico y soporte:** Registro privado con historial de hasta 90 días, envío voluntario de informes ZIP y herramientas de revisión para soporte.
 - **Aplicaciones ETECSA:** Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.
 - **Avisos ETECSA:** Modal interno de nuevas versiones verificadas, con aviso pendiente hasta la decisión del usuario, sin interrumpir autenticación, USSD ni otros avisos prioritarios.
 - **Inicio personalizable:** Estilos Pure, Focus y Bento.

@@ -65,6 +65,7 @@ object GitHubUpdateChecker {
         context: Context,
         repoOwnerAndName: String? = null
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        Diagnostics.record(Diagnostics.Event.UPDATE_CHECK)
         checkGate.run locked@{
             val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             val targetRepo = when {
@@ -129,6 +130,7 @@ object GitHubUpdateChecker {
                     putString(PREF_UPDATE_SHA256, checksum)
                     putString(PREF_UPDATE_ASSET_REVISION, identity.assetRevision)
                 }.apply()
+                Diagnostics.record(Diagnostics.Event.UPDATE_FOUND)
                 UpdateCheckResult(isSuccess = true, isUpdateAvailable = true, isPrerelease = r.prerelease == true,
                     latestVersionName = identity.name, latestVersionCode = identity.code,
                     releaseTitle = r.title.ifBlank { r.tag }, changelog = r.body, apkDownloadUrl = identity.url,
@@ -136,6 +138,7 @@ object GitHubUpdateChecker {
                     apkSizeMb = apk.size / (1024f * 1024f), sha256Checksum = checksum, assetRevision = identity.assetRevision)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) {
+                Diagnostics.record(Diagnostics.Event.UPDATE_ERROR)
                 android.util.Log.w("GitHubUpdateChecker", "No se pudo comprobar GitHub", e)
                 UpdateCheckResult(
                     isSuccess = false,

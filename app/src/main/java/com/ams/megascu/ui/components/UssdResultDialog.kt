@@ -61,6 +61,10 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
     val code = success?.code ?: error?.code ?: executing?.code.orEmpty()
     val title = success?.title ?: error?.title ?: executing?.title
     var showRaw by remember(state) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(error) {
+        if (error != null) com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.IN_APP_ALERT)
+    }
+    var shareDiagnostics by remember(state) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.expressiveModalEntrance().testTag("ussd_result_dialog"),
@@ -123,7 +127,9 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
                 Text(if (error == null) "Aceptar" else "Entendido", fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = if (canOpenPlans) {
+        dismissButton = if (error != null) {
+            { TextButton(onClick = { shareDiagnostics = true }) { Text("Compartir diagnóstico") } }
+        } else if (canOpenPlans) {
             {
                 ExpressiveFilledTonalButton(onClick = onBuyPlan, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.ShoppingCart, null, modifier = Modifier.size(18.dp))
@@ -133,4 +139,5 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
             }
         } else null
     )
+    if (shareDiagnostics) DiagnosticsDialog(onDismiss = { shareDiagnostics = false })
 }

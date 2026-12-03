@@ -160,6 +160,7 @@ object PlanExpirationAlertManager {
             val notificationId = getRechargeNotificationId(plan.id, plan.subscriptionId)
             try {
                 notificationManager.notify(notificationId, notification)
+                com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.EXPIRATION_ALERT)
             } catch (e: Exception) {
                 android.util.Log.e("MegasCU", "Unhandled exception", e)
             }
@@ -212,6 +213,7 @@ object PlanExpirationAlertManager {
 
         try {
             notificationManager.notify(notificationId, notification)
+            com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.EXPIRATION_ALERT)
         } catch (e: Exception) {
             android.util.Log.e("MegasCU", "Unhandled exception", e)
         }

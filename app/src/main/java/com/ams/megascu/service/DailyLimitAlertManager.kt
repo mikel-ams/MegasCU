@@ -3,6 +3,7 @@ package com.ams.megascu.service
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import com.ams.megascu.utils.Diagnostics
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.ams.megascu.MainActivity
@@ -80,6 +81,8 @@ object DailyLimitAlertManager {
                 if (todayMb >= recommendedDailyMb) {
                     val now = System.currentTimeMillis()
                     if (lastExceededDay != todayStr || now - lastExceededAt >= REPEAT_INTERVAL_MS) {
+                        Diagnostics.record(Diagnostics.Event.DAILY_THRESHOLD, usageBytes = todayBytes,
+                            limitBytes = (recommendedDailyMb * 1048576).toLong(), threshold = 100)
                         sendNotification(
                             context = context,
                             title = "🚨 ¡Límite diario superado!",
@@ -95,6 +98,8 @@ object DailyLimitAlertManager {
                 // Condition 2: Approaching recommended limit (85%)
                 else if (todayMb >= recommendedDailyMb * 0.85f) {
                     if (lastNearDay != todayStr && lastExceededDay != todayStr) {
+                        Diagnostics.record(Diagnostics.Event.DAILY_THRESHOLD, usageBytes = todayBytes,
+                            limitBytes = (recommendedDailyMb * 1048576).toLong(), threshold = 85)
                         sendNotification(
                             context = context,
                             title = "⚠️ Cerca del límite diario recomendado",
@@ -144,6 +149,7 @@ object DailyLimitAlertManager {
 
         try {
             notificationManager.notify(notificationId, notification)
+            com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.DAILY_ALERT)
         } catch (e: Exception) {
             android.util.Log.e("MegasCU", "Unhandled exception", e)
         }

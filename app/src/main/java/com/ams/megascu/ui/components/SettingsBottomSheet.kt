@@ -2005,6 +2005,11 @@ fun SettingsBottomSheet(
                                         .verticalScroll(rememberScrollState())
                                 ) {
                                     R17EtecsaDeveloperOption(prefs)
+                                    var showDiagnosticTools by rememberSaveable { mutableStateOf(false) }
+                                    DiagnosticEntry("Diagnóstico · Desarrollo") { showDiagnosticTools = true }
+                                    if (showDiagnosticTools) DiagnosticsDialog(
+                                        onDismiss = { showDiagnosticTools = false }, developer = true
+                                    )
                                     Spacer(Modifier.height(20.dp))
                                     Text(
         text = "🎨 Temas y Estilos",
@@ -3272,6 +3277,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
                     }
                     if (category == SettingsCategory.Data) {
+            var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+            DiagnosticEntry("Diagnóstico y soporte") { showDiagnostics = true }
+            if (showDiagnostics) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
             Card(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Compartir MegasCU", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),

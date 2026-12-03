@@ -37,6 +37,7 @@ class MegasApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        com.ams.megascu.utils.Diagnostics.start(this)
         try {
             ChangelogRepository.getChangelogList(this)
         } catch (e: Throwable) {

@@ -69,6 +69,7 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
+                    "Diagnóstico y soporte: Registro privado con historial de hasta 90 días y envío voluntario de informes ZIP.",
                     "Aplicaciones ETECSA: Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.",
                     "Avisos ETECSA: Modal interno de nuevas versiones verificadas, pendiente hasta la decisión del usuario, sin interrumpir otros flujos.",
                     "Inicio personalizable: Estilos Pure, Focus y Bento.",

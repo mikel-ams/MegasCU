@@ -1,6 +1,7 @@
 package com.ams.megascu.data.ussd
 
 import android.content.Context
+import com.ams.megascu.utils.Diagnostics
 import com.ams.megascu.MegasApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -8,6 +9,21 @@ import kotlinx.coroutines.delay
 /** The UI, periodic sync and widgets all persist through the same repository. */
 class UssdStatusSync(private val context: Context, private val executor: UssdExecutor = UssdExecutor(context)) {
     suspend fun query(code: String, simSlot: Int): UssdResult {
+        val operation = Diagnostics.begin(Diagnostics.Event.USSD)
+        var result = Diagnostics.Event.USSD_ERROR
+        try {
+            return queryAndSave(code, simSlot).also {
+                if (it is UssdResult.Success) result = Diagnostics.Event.USSD_OK
+            }
+        } catch (e: CancellationException) {
+            result = Diagnostics.Event.CANCELLED
+            throw e
+        } finally {
+            Diagnostics.finish(operation, result)
+        }
+    }
+
+    private suspend fun queryAndSave(code: String, simSlot: Int): UssdResult {
         val subscriptionBefore = SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
         return try {
             when (val result = executor.executeUssdSuspend(code, simSlot, allowDialFallback = false)) {

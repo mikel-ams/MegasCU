@@ -150,6 +150,9 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                         R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios", 2) { openR132Link(context, "https://t.me/megascu_app") }
                         R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub", 3) { openR132Link(context, repo) }
                         R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 4) { showLicenses = true }
+                        var showDiagnostics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                        R132SupportRow(Icons.Rounded.Share, "Diagnóstico y soporte", 5) { showDiagnostics = true }
+                        if (showDiagnostics && destinationActive) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
                     }
                 }
             }
@@ -195,7 +198,7 @@ private fun R132SocialIcon(label: String, icon: ImageVector, onClick: () -> Unit
 private fun R132SupportRow(icon: ImageVector, label: String, index: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val top = if (index == 0) 24.dp else 5.dp
-    val bottom = if (index == 4) 24.dp else 5.dp
+    val bottom = if (index == 5) 24.dp else 5.dp
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
         color = colors.r133Card, contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {

@@ -17,6 +17,7 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.BACKGROUND)
         try {
             val db = MegasDatabase.getDatabase(applicationContext)
             val planDao = db.planDao()
