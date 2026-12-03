@@ -65,6 +65,10 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
         if (error != null) com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.IN_APP_ALERT)
     }
     var shareDiagnostics by remember(state) { mutableStateOf(false) }
+    if (shareDiagnostics) {
+        DiagnosticsDialog(onDismiss = { shareDiagnostics = false })
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.expressiveModalEntrance().testTag("ussd_result_dialog"),
@@ -128,7 +132,7 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
             }
         },
         dismissButton = if (error != null) {
-            { TextButton(onClick = { shareDiagnostics = true }) { Text("Compartir diagnóstico") } }
+            { TextButton(onClick = { shareDiagnostics = true }) { Text("Diagnóstico y soporte") } }
         } else if (canOpenPlans) {
             {
                 ExpressiveFilledTonalButton(onClick = onBuyPlan, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -139,5 +143,4 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
             }
         } else null
     )
-    if (shareDiagnostics) DiagnosticsDialog(onDismiss = { shareDiagnostics = false })
 }

@@ -37,7 +37,11 @@ class MegasApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        com.ams.megascu.utils.Diagnostics.start(this)
+        try {
+            com.ams.megascu.utils.Diagnostics.start(this)
+        } catch (_: Exception) {
+            android.util.Log.w("MegasApplication", "Diagnostics initialization failed")
+        }
         try {
             ChangelogRepository.getChangelogList(this)
         } catch (e: Throwable) {

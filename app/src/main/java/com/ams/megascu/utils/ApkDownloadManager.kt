@@ -56,8 +56,31 @@ object ApkDownloadManager {
         expectedVersionCode: Int,
         expectedAssetRevision: String? = null,
         onProgress: (bytesDownloaded: Long, totalBytes: Long, progress: Float) -> Unit
+    ): Result<File> {
+        val operation = Diagnostics.begin(Diagnostics.Event.DOWNLOAD)
+        var outcome = Diagnostics.Event.DOWNLOAD_ERROR
+        try {
+            return downloadApkInternal(context, downloadUrl, versionName, expectedSha256,
+                expectedVersionCode, expectedAssetRevision, onProgress).also {
+                if (it.isSuccess) outcome = Diagnostics.Event.DOWNLOAD_OK
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            outcome = Diagnostics.Event.DOWNLOAD_CANCELLED
+            throw e
+        } finally {
+            Diagnostics.finish(operation, outcome)
+        }
+    }
+
+    private suspend fun downloadApkInternal(
+        context: Context,
+        downloadUrl: String,
+        versionName: String,
+        expectedSha256: String?,
+        expectedVersionCode: Int,
+        expectedAssetRevision: String?,
+        onProgress: (bytesDownloaded: Long, totalBytes: Long, progress: Float) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
-        Diagnostics.record(Diagnostics.Event.DOWNLOAD)
         var connection: HttpURLConnection? = null
         var destinationFile: File? = null
 

@@ -69,7 +69,7 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
-                    "Diagnóstico y soporte: Registro privado con historial de hasta 90 días y envío voluntario de informes ZIP.",
+                    "Diagnóstico y soporte: Centro privado a pantalla completa, vista previa del informe ZIP y visor cronológico. Retención local de hasta 90 días, limpieza periódica y validación de importaciones.",
                     "Aplicaciones ETECSA: Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.",
                     "Avisos ETECSA: Modal interno de nuevas versiones verificadas, pendiente hasta la decisión del usuario, sin interrumpir otros flujos.",
                     "Inicio personalizable: Estilos Pure, Focus y Bento.",
@@ -77,7 +77,7 @@ object ChangelogRepository {
                     "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Búsqueda en Ajustes: Cancelar sin fondo, sugerencias fluidas con borde e historial oculto si está vacío.",
+                    "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde, dos por fila y ancho adaptado al texto e historial oculto si está vacío.",
                     "Tarjeta ETECSA: Filas conectadas Expressive y chip de actualización.",
                     "Versionado: SemVer 2.0.0 y build independiente; compatibilidad con los tags históricos.",
                     "Interfaz Expressive: Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.",

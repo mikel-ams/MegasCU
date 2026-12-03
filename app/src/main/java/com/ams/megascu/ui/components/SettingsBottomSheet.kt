@@ -2006,7 +2006,7 @@ fun SettingsBottomSheet(
                                 ) {
                                     R17EtecsaDeveloperOption(prefs)
                                     var showDiagnosticTools by rememberSaveable { mutableStateOf(false) }
-                                    DiagnosticEntry("Diagnóstico · Desarrollo") { showDiagnosticTools = true }
+                                    DiagnosticEntry("Diagnóstico · Desarrollo", subtitle = "Registro local e importación ZIP", icon = Icons.Rounded.History) { showDiagnosticTools = true }
                                     if (showDiagnosticTools) DiagnosticsDialog(
                                         onDismiss = { showDiagnosticTools = false }, developer = true
                                     )
@@ -3278,7 +3278,7 @@ fun SettingsBottomSheet(
                     }
                     if (category == SettingsCategory.Data) {
             var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-            DiagnosticEntry("Diagnóstico y soporte") { showDiagnostics = true }
+            DiagnosticEntry("Diagnóstico y soporte", modifier = Modifier.searchAnchor("Diagnóstico y soporte", RoundedCornerShape(24.dp))) { showDiagnostics = true }
             if (showDiagnostics) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
             Card(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Compartir MegasCU", RoundedCornerShape(24.dp)),
@@ -3713,6 +3713,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Updates, "Historial de cambios", "registro changelog versiones anteriores novedades"),
     SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),
     SettingsSearchEntry(SettingsCategory.Updates, "Buscar actualización al abrir la app", "inicio"),
+    SettingsSearchEntry(SettingsCategory.Data, "Diagnóstico y soporte", "diagnostico registro informe zip privacidad asistencia errores soporte"),
     SettingsSearchEntry(SettingsCategory.Data, "Compartir MegasCU", "compartir apk exportar"),
     SettingsSearchEntry(SettingsCategory.Data, "Borrar Datos de la App", "limpiar registros restablecer")
 )

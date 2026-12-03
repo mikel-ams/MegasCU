@@ -10,7 +10,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 ## [0.11.0] - 2026-11-29 — Estable · Build 267 (candidata)
 
 ### Añadido
-- **Diagnóstico y soporte:** Registro privado con historial de hasta 90 días, envío voluntario de informes ZIP y herramientas de revisión para soporte.
+- **Diagnóstico y soporte:** Centro privado de diagnóstico a pantalla completa, vista previa del informe ZIP y visor cronológico de soporte. Retención local de hasta 90 días, limpieza periódica y validación de importaciones.
 - **Aplicaciones ETECSA:** Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.
 - **Avisos ETECSA:** Modal interno de nuevas versiones verificadas, con aviso pendiente hasta la decisión del usuario, sin interrumpir autenticación, USSD ni otros avisos prioritarios.
 - **Inicio personalizable:** Estilos Pure, Focus y Bento.
@@ -18,7 +18,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
 
 ### Cambiado
-- **Búsqueda en Ajustes:** Cancelar sin fondo, sugerencias de ancho adaptable con borde, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
+- **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde, dos por fila y ancho adaptado al texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
 - **Tarjeta ETECSA:** Superficie de Consumo y registros, filas conectadas Expressive, icono de gestor y chip de actualización; descarga e instalación manuales.
 - **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
 - **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.

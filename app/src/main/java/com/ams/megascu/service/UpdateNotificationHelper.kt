@@ -124,7 +124,7 @@ object UpdateNotificationHelper {
 
         notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build())
 
-        com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.UPDATE_FOUND)
+        com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.UPDATE_NOTIFICATION)
         return true
     }
 }

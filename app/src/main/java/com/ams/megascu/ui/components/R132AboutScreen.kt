@@ -151,7 +151,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                         R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub", 3) { openR132Link(context, repo) }
                         R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 4) { showLicenses = true }
                         var showDiagnostics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                        R132SupportRow(Icons.Rounded.Share, "Diagnóstico y soporte", 5) { showDiagnostics = true }
+                        R132SupportRow(Icons.Rounded.Lock, "Diagnóstico y soporte", 5) { showDiagnostics = true }
                         if (showDiagnostics && destinationActive) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
                     }
                 }
