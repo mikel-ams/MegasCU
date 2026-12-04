@@ -331,6 +331,20 @@ private fun DiagnosticTimeline(rows: List<JSONObject>, imported: Boolean, busy: 
                             DiagnosticValue("Identificador", row.getString("event"))
                             DiagnosticValue("Versión y build", "${row.getString("version")} · ${row.getLong("build")}")
                             if (row.has("durationMs")) DiagnosticValue("Duración", "${row.getLong("durationMs")} ms")
+                            if (row.has("queryType")) {
+                                DiagnosticValue("Consulta", when (row.getString("queryType")) {
+                                    "BALANCE" -> "Saldo"; "DATA_BALANCE" -> "Datos móviles"; "BONUS" -> "Bonos"
+                                    "MINUTES" -> "Minutos"; "SMS" -> "SMS"; "RECHARGE_STATUS" -> "Vigencia de recarga"
+                                    else -> "Otra operación"
+                                })
+                                DiagnosticValue("Origen", when (row.getString("source")) {
+                                    "BACKGROUND" -> "Segundo plano"; "WIDGET" -> "Widget"; else -> "Manual"
+                                })
+                                DiagnosticValue("Intento", if (row.getInt("retryAttempt") == 0) "Inicial" else "Reintento 1")
+                                DiagnosticValue("Tiempo límite de red", "${row.getLong("timeoutMs")} ms")
+                                if (row.has("errorType")) DiagnosticValue("Tipo de error", row.getString("errorType"))
+                                if (row.has("failureReason")) DiagnosticValue("Causa técnica", row.getString("failureReason"))
+                            }
                             if (row.has("usageBytes")) {
                                 val used = row.getLong("usageBytes"); val limit = row.getLong("limitBytes")
                                 DiagnosticValue("Consumo / límite", "${used / 1048576} / ${limit / 1048576} MB")

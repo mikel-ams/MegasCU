@@ -14,7 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.ams.megascu.data.ussd.UssdBatchReport
-import com.ams.megascu.data.ussd.UssdErrorType
+import com.ams.megascu.data.ussd.UssdSource
 import com.ams.megascu.data.ussd.UssdStatusSync
 import com.ams.megascu.widget.MegasChartWidgetProvider
 import com.ams.megascu.widget.MegasWidget2x1Provider
@@ -27,11 +27,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val slot = inputData.getInt(SIM_SLOT, 1).coerceIn(1, 2)
         return try {
-            val report = UssdStatusSync(applicationContext).run(UssdBatchReport.STATUS_CODES, slot)
-            // The modem can be in use by the app. Queue a bounded retry instead of losing the tap.
-            if (report.successful == 0 && report.failures.values.any { it.errorType == UssdErrorType.BUSY } && runAttemptCount < 2) {
-                return Result.retry()
-            }
+            val report = UssdStatusSync(applicationContext, source = UssdSource.WIDGET).run(UssdBatchReport.STATUS_CODES, slot)
             MegasWidgetProvider.updateAllWidgets(applicationContext)
             Handler(Looper.getMainLooper()).post {
                 Toast.makeText(applicationContext, report.message(slot), if (report.isComplete) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()

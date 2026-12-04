@@ -145,13 +145,13 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                     Text("SOPORTE", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge,
                         color = r133ReadableForeground(colors.r133Page, colors.primary), fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        var showDiagnostics by rememberSaveable { mutableStateOf(false) }
                         R132SupportRow(Icons.Rounded.History, "Historial de cambios", 0, onOpenChangelog)
                         R132SupportRow(Icons.Rounded.FavoriteBorder, "Donar", 1) { showDonations = true }
-                        R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios", 2) { openR132Link(context, "https://t.me/megascu_app") }
-                        R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub", 3) { openR132Link(context, repo) }
-                        R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 4) { showLicenses = true }
-                        var showDiagnostics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                        R132SupportRow(Icons.Rounded.Lock, "Diagnóstico y soporte", 5) { showDiagnostics = true }
+                        R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub", 2) { openR132Link(context, repo) }
+                        R132SupportRow(Icons.Rounded.Lock, "Diagnóstico y soporte", 3) { showDiagnostics = true }
+                        R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios", 4) { openR132Link(context, "https://t.me/megascu_app") }
+                        R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 5) { showLicenses = true }
                         if (showDiagnostics && destinationActive) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
                     }
                 }
@@ -176,9 +176,10 @@ private fun R132AboutCard(highlighted: Boolean = false, containerOverride: Color
 @Composable
 private fun R132SocialButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val oldForeground = r133ReadableForeground(colors.r16AboutAction, colors.onPrimaryContainer)
     FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.r16AboutAction,
-            contentColor = r133ReadableForeground(colors.r16AboutAction, colors.onPrimaryContainer)),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = oldForeground,
+            contentColor = colors.r16AboutAction),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
         Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label, textAlign = TextAlign.Center)
     }
@@ -199,13 +200,16 @@ private fun R132SupportRow(icon: ImageVector, label: String, index: Int, onClick
     val colors = MaterialTheme.colorScheme
     val top = if (index == 0) 24.dp else 5.dp
     val bottom = if (index == 5) 24.dp else 5.dp
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val rowHeight = 60.dp * scale
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().height(rowHeight),
         shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
         color = colors.r133Card, contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
-        Row(Modifier.padding(vertical = 12.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.padding(vertical = 6.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icon, null, tint = r133ReadableForeground(colors.r133Card, colors.primary))
-            Text(label, modifier = Modifier.weight(1f))
+            Text(label, modifier = Modifier.weight(1f), maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Icon(Icons.Rounded.KeyboardArrowRight, null, tint = r133ReadableForeground(colors.r133Card, colors.onSurfaceVariant))
         }
     }

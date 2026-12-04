@@ -402,7 +402,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!checkSimOperatorCompatibility(simSlot)) {
             return
         }
-        if (_isRefreshing.value || _isIndividualQueryRunning.value || ussdExecutor.isBusy()) {
+        if (_isRefreshing.value || _isIndividualQueryRunning.value || (code != "vigencia_special" && !com.ams.megascu.data.ussd.UssdReliability.isRead(code) && ussdExecutor.isBusy())) {
             if (!silent) {
                 android.widget.Toast.makeText(
                     getApplication(),
@@ -492,7 +492,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!checkSimOperatorCompatibility(simSlot)) {
             return
         }
-        if (_isRefreshing.value || _isIndividualQueryRunning.value || ussdExecutor.isBusy()) {
+        if (_isRefreshing.value || _isIndividualQueryRunning.value) {
             android.widget.Toast.makeText(
                 getApplication(),
                 "Hay una consulta USSD en curso. Por favor, espera a que finalice.",
@@ -506,11 +506,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val sync = UssdStatusSync(app, ussdExecutor)
                 val report = sync.run(UssdBatchReport.STATUS_CODES, simSlot)
-                // Retry failures once; a valid zero balance is not a failed query.
-                for (code in report.failedCodes()) {
-                    delay(1000L)
-                    report.record(code, sync.query(code, simSlot))
-                }
                 showRefreshResult(report, simSlot)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

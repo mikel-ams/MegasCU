@@ -135,10 +135,10 @@ fun LoadingIndicatorsLabDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface
+            color = MaterialTheme.colorScheme.r133Page
         ) {
             Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.r133Page,
                 topBar = {
                     TopAppBar(
                         title = {
@@ -172,14 +172,14 @@ fun LoadingIndicatorsLabDialog(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
+                            containerColor = MaterialTheme.colorScheme.r133Page
                         )
                     )
                 },
                 bottomBar = {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 3.dp,
+                        color = MaterialTheme.colorScheme.r133Page,
+                        tonalElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Box(
@@ -188,12 +188,12 @@ fun LoadingIndicatorsLabDialog(
                                 .padding(horizontal = 20.dp, vertical = 12.dp)
                                 .navigationBarsPadding()
                         ) {
-                            Button(
+                            ExpressiveButton(
                                 onClick = { copyConfiguration() },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(14.dp)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(24.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ContentCopy,
@@ -479,8 +479,8 @@ private fun IndicatorSectionCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -507,8 +507,8 @@ private fun IndicatorSectionCard(
             // Live Preview Box
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.r133Raised,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
             ) {
                 Box(

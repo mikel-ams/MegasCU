@@ -399,15 +399,15 @@ fun SettingsBottomSheet(
             updateResult = UpdateCheckResult(
                 isSuccess = true,
                 isUpdateAvailable = true,
-                latestVersionName = "0.9.2-beta_(259)",
-                latestVersionCode = 259,
-                releaseTitle = "MegasCU v0.9.2-beta (Build 259)",
+                latestVersionName = "0.12.0",
+                latestVersionCode = 268,
+                releaseTitle = "MegasCU 0.12.0 — Build 268",
                 changelog = "• Auto-lanzamiento de instalación tras descarga exitosa si el permiso está concedido.\n• Ajuste para activar o desactivar la comprobación de actualizaciones al iniciar.\n• Reorganización estructurada por categorías en opciones de desarrollo y pruebas.\n• Tipografía Space Mono aplicada en widgets configurables y vistas previas.\n• Consolidación limpia del registro de cambios.",
-                apkDownloadUrl = "https://github.com/mikel-ams/MegasCU/releases/download/v0.9.2-beta/MegasCU_0.9.2-beta_(259).apk",
+                apkDownloadUrl = "https://github.com/mikel-ams/MegasCU/releases/download/v0.12.0/MegasCU_0.12.0_268.apk",
                 releaseHtmlUrl = "https://github.com/mikel-ams/MegasCU/releases",
                 apkSizeMb = 14.8f,
                 publishedAt = "Hoy",
-                isPrerelease = true
+                isPrerelease = false
             ),
             isSimulation = true,
             onDismiss = { showSimulatedUpdateDialog = false }
@@ -1899,6 +1899,11 @@ fun SettingsBottomSheet(
                         )
                     }
                 if (showDeveloperSheet) {
+                    var devPage by rememberSaveable { mutableStateOf(R191DevPage.HUB) }
+                    var confirmDisableDev by rememberSaveable { mutableStateOf(false) }
+                    fun leaveDevPage() {
+                        if (devPage == R191DevPage.HUB) showDeveloperSheet = false else devPage = R191DevPage.HUB
+                    }
                     val scope = rememberCoroutineScope()
                     var isWcagPaletteActive by remember { mutableStateOf(prefs.getBoolean("pref_use_wcag_palette", false)) }
                     val devView = androidx.compose.ui.platform.LocalView.current
@@ -1918,7 +1923,7 @@ fun SettingsBottomSheet(
                     }
 
                     Dialog(
-                        onDismissRequest = { showDeveloperSheet = false },
+                        onDismissRequest = { leaveDevPage() },
                         properties = DialogProperties(
                             usePlatformDefaultWidth = false,
                             decorFitsSystemWindows = false
@@ -1951,11 +1956,11 @@ fun SettingsBottomSheet(
                                                 Spacer(modifier = Modifier.width(12.dp))
                                                 Column {
                                                     Text(
-                                                        text = "Opciones de Desarrollador",
-                                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                                        text = devPage.title,
+                                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 2
                                                     )
                                                     Text(
-                                                        text = "Herramientas M3 Expressive",
+                                                        text = if (devPage == R191DevPage.HUB) "Herramientas M3 Expressive" else "Desarrollo",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -1963,7 +1968,7 @@ fun SettingsBottomSheet(
                                             }
                                         },
                                         navigationIcon = {
-                                            IconButton(onClick = { showDeveloperSheet = false }) {
+                                            IconButton(onClick = { leaveDevPage() }) {
                                                 Icon(
                                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                                     contentDescription = "Regresar"
@@ -1972,12 +1977,7 @@ fun SettingsBottomSheet(
                                         },
                                         actions = {
                                             ExpressiveFilledTonalIconButton(
-                                                onClick = {
-                                                    isDeveloperMode = false
-                                                    showDeveloperSheet = false
-                                                    prefs.edit().putBoolean("developer_mode_enabled", false).apply()
-                                                    Toast.makeText(context, "Modo de prueba desactivado", Toast.LENGTH_SHORT).show()
-                                                },
+                                                onClick = { confirmDisableDev = true },
                                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                                     containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
                                                     contentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -1997,27 +1997,38 @@ fun SettingsBottomSheet(
                                 },
                                 contentWindowInsets = WindowInsets.statusBars
                             ) { innerPadding ->
+                                var showDiagnosticTools by rememberSaveable { mutableStateOf(false) }
+                                if (showDiagnosticTools) DiagnosticsDialog(onDismiss = { showDiagnosticTools = false }, developer = true)
+                                if (confirmDisableDev) AlertDialog(
+                                    onDismissRequest = { confirmDisableDev = false },
+                                    title = { Text("¿Desactivar desarrollo?") },
+                                    text = { Text("Las herramientas dejarán de estar visibles. Los registros y datos se conservan.") },
+                                    confirmButton = { ExpressiveButton(onClick = {
+                                        confirmDisableDev = false
+                                        isDeveloperMode = false
+                                        showDeveloperSheet = false
+                                        prefs.edit().putBoolean("developer_mode_enabled", false).apply()
+                                        Toast.makeText(context, "Modo de prueba desactivado", Toast.LENGTH_SHORT).show()
+                                    }) { Text("Desactivar") } },
+                                    dismissButton = { TextButton(onClick = { confirmDisableDev = false }) { Text("Cancelar") } }
+                                )
+                                val devScroll = key(devPage) { rememberScrollState() }
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(innerPadding)
-                                        .padding(horizontal = 20.dp, vertical = 8.dp)
-                                        .verticalScroll(rememberScrollState())
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        .verticalScroll(devScroll)
                                 ) {
-                                    R17EtecsaDeveloperOption(prefs)
-                                    var showDiagnosticTools by rememberSaveable { mutableStateOf(false) }
-                                    DiagnosticEntry("Diagnóstico · Desarrollo", subtitle = "Registro local e importación ZIP", icon = Icons.Rounded.History) { showDiagnosticTools = true }
-                                    if (showDiagnosticTools) DiagnosticsDialog(
-                                        onDismiss = { showDiagnosticTools = false }, developer = true
-                                    )
-                                    Spacer(Modifier.height(20.dp))
-                                    Text(
-        text = "🎨 Temas y Estilos",
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-    )
-    // Sección 0: Paleta Expresiva de Colores Globales
+                                    if (devPage == R191DevPage.HUB) {
+                                        R191DeveloperHub(prefs.getBoolean("pref_force_emulator_mode", false)) { destination ->
+                                            if (destination == R191DevPage.DIAGNOSTICS) showDiagnosticTools = true
+                                            else devPage = destination
+                                        }
+                                    } else R191DeveloperSection(devPage)
+                                    if (devPage == R191DevPage.ETECSA) R17EtecsaDeveloperOption(prefs)
+                                    if (devPage == R191DevPage.THEME) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
@@ -2183,7 +2194,8 @@ fun SettingsBottomSheet(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                                    } // Temas y estilos
+                                    if (devPage == R191DevPage.USSD) {
 
                             // Toggle de Forzar Modo Simulación / Emulador
                             Card(
@@ -2386,16 +2398,8 @@ fun SettingsBottomSheet(
                                     }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            Text(
-        text = "🧪 Pruebas de Funcionalidad",
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-    )
-    // Sección: Simulación de Datos y Estados
+                                    } // Simulador USSD
+                                    if (devPage == R191DevPage.DATA) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
@@ -2593,7 +2597,8 @@ fun SettingsBottomSheet(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                                    } // Datos y estados
+                                    if (devPage == R191DevPage.ALERTS) {
 
                             // Sección: Simulación de Alertas de Compra y Recarga (< 5 días)
                             var simAlertEnabled by remember { mutableStateOf(prefs.getBoolean(PurchaseAlertHelper.KEY_DEV_SIMULATE_ALERT_ENABLED, false)) }
@@ -2859,16 +2864,8 @@ fun SettingsBottomSheet(
                                     }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            Text(
-        text = "🛠️ Herramientas de UI",
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-    )
-    // Sección 3: Lanzadores de Pantallas e Indicadores
+                                    } // Alertas y segundo plano
+                                    if (devPage == R191DevPage.LABS) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
@@ -3026,17 +3023,11 @@ fun SettingsBottomSheet(
                                     }
                                 }
                             }
-
+                                    } // Laboratorios
+                                    if (devPage == R191DevPage.HUB) {
                             Spacer(modifier = Modifier.height(16.dp))
-
-                            // Botón Destacado de Desactivación con Icono Coherente (PowerSettingsNew)
                             ExpressiveFilledTonalButton(
-                                onClick = {
-                                    isDeveloperMode = false
-                                    showDeveloperSheet = false
-                                    prefs.edit().putBoolean("developer_mode_enabled", false).apply()
-                                    Toast.makeText(context, "Modo de prueba desactivado", Toast.LENGTH_SHORT).show()
-                                },
+                                onClick = { confirmDisableDev = true },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -3056,7 +3047,8 @@ fun SettingsBottomSheet(
                                 )
                             }
 
-                                Spacer(modifier = Modifier.navigationBarsPadding())
+                                    } // HUB
+                                    Spacer(Modifier.height(16.dp))
                             }
                         }
                     }

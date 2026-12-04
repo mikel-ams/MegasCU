@@ -35,7 +35,8 @@ enum class UssdErrorType {
 
 sealed class UssdResult {
     data class Success(val response: String) : UssdResult()
-    data class Error(val errorType: UssdErrorType, val message: String) : UssdResult()
+    data class Error(val errorType: UssdErrorType, val message: String,
+        val reason: UssdFailureReason = UssdFailureReason.UNKNOWN) : UssdResult()
 }
 
 interface UssdCallback {
@@ -45,18 +46,17 @@ interface UssdCallback {
         onError(errorMessage)
     }
     fun onTimeout(code: String) {
-        onError(UssdErrorType.TIMEOUT, "[ERR_CODE_101] Tiempo de espera de la red Cubacel agotado al consultar $code (10s).")
+        onError(UssdErrorType.TIMEOUT, "[ERR_CODE_101] Tiempo de espera de la red Cubacel agotado al consultar $code (20s).")
     }
 }
 
 class UssdExecutor(private val context: Context) {
 
-    private val timeoutMs = 10000L // 10 seconds timeout
+    private val timeoutMs = UssdReliability.TIMEOUT_MS
     private val appScope: CoroutineScope = (context.applicationContext as MegasApplication).appScope
 
     companion object {
-        // Mutex to strictly serialize modem radio access across coroutines and threads
-        private val radioMutex = Mutex()
+        private val radio = UssdRadioGate(android.os.SystemClock::elapsedRealtime)
     }
 
     fun isEmulator(): Boolean {
@@ -117,13 +117,20 @@ class UssdExecutor(private val context: Context) {
                 cleanCode.all { it.isDigit() || it == '*' || it == '#' }
         if (!isValidSyntax) return
 
+        if (!radio.tryAcquireImmediate()) {
+            android.widget.Toast.makeText(context, "Espera a que finalice la consulta y vuelve a confirmar la compra.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        var handedOff = false
+        var delegated = false
+        try {
         val isRobolectricTest = android.os.Build.FINGERPRINT?.lowercase()?.contains("robolectric") == true
         if (isEmulator() && !isRobolectricTest) {
             val simResponse = simulateUssdResponse(cleanCode)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 android.widget.Toast.makeText(context, "Simulación Compra (SIM $simSlot):\n$simResponse", android.widget.Toast.LENGTH_LONG).show()
             }
-            appScope.launch(Dispatchers.IO) {
+            val simulation = appScope.launch(Dispatchers.IO) {
                 try {
                     val db = com.ams.megascu.data.db.MegasDatabase.getDatabase(context)
                     val subId = SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
@@ -134,10 +141,16 @@ class UssdExecutor(private val context: Context) {
                     android.util.Log.e("MegasCU", "Unhandled exception", e)
                 }
             }
+            delegated = true
+            simulation.invokeOnCompletion { radio.release(UssdReliability.INTERVAL_MS) }
             return
         }
 
+        handedOff = true
         dialUssdCode(cleanCode, simSlot, forceDialer = true)
+        } finally {
+            if (!delegated) radio.release(if (handedOff) UssdReliability.EXTERNAL_COOLDOWN_MS else UssdReliability.INTERVAL_MS)
+        }
     }
 
     private fun applySimulatedPurchaseToEntity(current: com.ams.megascu.data.db.PlanStatusEntity, code: String): com.ams.megascu.data.db.PlanStatusEntity {
@@ -252,247 +265,137 @@ class UssdExecutor(private val context: Context) {
         }
     }
 
-    /**
-     * Non-blocking, coroutine-safe USSD execution that rejects concurrent calls to prevent modem saturation.
-     */
+    /** Serialize read requests, never queue or replay an interactive/mutating request. */
     @SuppressLint("MissingPermission")
     suspend fun executeUssdSuspend(
         ussdCode: String,
         simSlot: Int = 1,
-        allowDialFallback: Boolean = false
+        allowDialFallback: Boolean = false,
+        expectedSubscriptionId: Int? = null,
+        enforceSubscriptionIdentity: Boolean = false
     ): UssdResult {
-        if (!radioMutex.tryLock()) {
-            return UssdResult.Error(
-                UssdErrorType.BUSY,
-                "[ERR_CODE_105] Ya hay una consulta USSD en curso en el módem celular. Por favor, espera a que finalice."
-            )
-        }
+        val cleanCode = ussdCode.trim()
+        val isValidSyntax = cleanCode.isNotEmpty() &&
+            (cleanCode.startsWith("*") || cleanCode.startsWith("#")) && cleanCode.endsWith("#") &&
+            cleanCode.all { it.isDigit() || it == '*' || it == '#' }
+        if (!isValidSyntax) return UssdResult.Error(UssdErrorType.INVALID_CODE,
+            "[ERR_CODE_102] Código USSD no válido. Debe comenzar por * o # y terminar en #.", UssdFailureReason.INVALID_CODE)
+        val read = UssdReliability.isRead(cleanCode)
+        // Capture identity before waiting, even for direct callers.
+        val initialSub = if (enforceSubscriptionIdentity) expectedSubscriptionId else SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
+        if (read) radio.acquireRead()
+        else if (!radio.tryAcquireImmediate()) return UssdResult.Error(UssdErrorType.BUSY,
+            "[ERR_CODE_105] El módem está ocupado. Vuelve a confirmar la operación.", UssdFailureReason.BUSY)
+        var cooldown = UssdReliability.INTERVAL_MS
         try {
-            val cleanCode = ussdCode.trim()
-
-            // 1. Validate Code Syntax
-            val isValidSyntax = cleanCode.isNotEmpty() &&
-                    (cleanCode.startsWith("*") || cleanCode.startsWith("#")) &&
-                    cleanCode.endsWith("#") &&
-                    cleanCode.all { it.isDigit() || it == '*' || it == '#' }
-
-            if (!isValidSyntax) {
-                return UssdResult.Error(
-                    UssdErrorType.INVALID_CODE,
-                    "[ERR_CODE_102] Código USSD no válido ($ussdCode). Debe comenzar por * o # y terminar en # (ej. *222#)."
-                )
+            if (isEmulator()) return UssdResult.Success(simulateUssdResponse(cleanCode))
+            fun changedSim() = initialSub != SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
+            fun simChanged() = UssdResult.Error(UssdErrorType.INVALID_RESPONSE,
+                "La SIM cambió durante la consulta. Vuelve a actualizar.", UssdFailureReason.SIM_CHANGED)
+            if (changedSim()) return simChanged()
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CALL_PHONE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // Only an explicit, read-only, pre-transmission fallback is safe.
+                if (read && allowDialFallback) {
+                    cooldown = UssdReliability.EXTERNAL_COOLDOWN_MS
+                    dialUssdCode(cleanCode, simSlot, forceDialer = true)
+                }
+                return UssdResult.Error(UssdErrorType.NETWORK_ERROR,
+                    "[ERR_CODE_101] Permiso de Teléfono no concedido para ejecutar la consulta USSD.", UssdFailureReason.PERMISSION)
             }
-
-            // 2. Seamless simulation on Emulators
-            if (isEmulator()) {
-                val simResponse = simulateUssdResponse(cleanCode)
-                return UssdResult.Success(simResponse)
+            var manager: TelephonyManager? = null
+            for (attempt in 1..3) {
+                manager = SimOperatorUtils.getTelephonyManagerForSlot(context, simSlot)
+                if (manager != null) break
+                if (attempt < 3) kotlinx.coroutines.delay(500L)
             }
-
-        // 2b. Validate Call Phone permission
-        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CALL_PHONE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            if (allowDialFallback) {
-                dialUssdCode(cleanCode, simSlot)
-            }
-            return UssdResult.Error(
-                UssdErrorType.NETWORK_ERROR,
-                "[ERR_CODE_101] Permiso de Teléfono no concedido para ejecutar la consulta USSD."
-            )
-        }
-
-        // 3. Resolve TelephonyManager with retry
-        var telephonyManager: TelephonyManager? = null
-        for (attempt in 1..3) {
-            telephonyManager = SimOperatorUtils.getTelephonyManagerForSlot(context, simSlot)
-            if (telephonyManager != null) break
-            if (attempt < 3) {
+            val telephonyManager = manager ?: return UssdResult.Error(UssdErrorType.NETWORK_ERROR,
+                "[ERR_CODE_104] No se encontró una tarjeta SIM activa en la Ranura $simSlot.", UssdFailureReason.NO_SIM)
+            var simDetails = SimOperatorUtils.checkSimOperator(context, simSlot, isEmulator = false)
+            if (simDetails.isPendingInfo) {
                 kotlinx.coroutines.delay(500L)
+                simDetails = SimOperatorUtils.checkSimOperator(context, simSlot, isEmulator = false)
             }
-        }
-
-        if (telephonyManager == null) {
-            return UssdResult.Error(
-                UssdErrorType.NETWORK_ERROR,
-                "[ERR_CODE_104] No se encontró una tarjeta SIM activa en la Ranura $simSlot."
-            )
-        }
-
-        // 4. Validate Operator
-        var simDetails = SimOperatorUtils.checkSimOperator(context, simSlot, isEmulator = false)
-        if (simDetails.isPendingInfo) {
-            kotlinx.coroutines.delay(500L)
-            simDetails = SimOperatorUtils.checkSimOperator(context, simSlot, isEmulator = false)
-        }
-
-        if (simDetails.isAbsent || telephonyManager.simState == TelephonyManager.SIM_STATE_ABSENT) {
-            if (allowDialFallback) {
+            if (changedSim()) return simChanged()
+            if (simDetails.isAbsent || telephonyManager.simState == TelephonyManager.SIM_STATE_ABSENT) {
+                return UssdResult.Error(UssdErrorType.NETWORK_ERROR,
+                    "[ERR_CODE_104] No hay tarjeta SIM insertada en la Ranura $simSlot.", UssdFailureReason.NO_SIM)
+            }
+            if (!simDetails.isCubacel && isConfirmedOtherOperator(
+                    SimOperatorUtils.findActiveSubscriptionForSlot(context, simSlot), telephonyManager, simDetails)) {
+                return UssdResult.Error(UssdErrorType.CARRIER_REJECTED,
+                    "Operación cancelada: la SIM seleccionada no pertenece a Cubacel.", UssdFailureReason.OTHER_OPERATOR)
+            }
+            if (changedSim()) return simChanged()
+            if (cleanCode.startsWith("*133")) {
+                cooldown = UssdReliability.EXTERNAL_COOLDOWN_MS
+                // Preserve interactive menu handoff. No automatic retransmission.
                 dialUssdCode(cleanCode, simSlot)
-                return UssdResult.Error(
-                    UssdErrorType.NETWORK_ERROR,
-                    "[ERR_CODE_104] No hay tarjeta SIM insertada en la Ranura $simSlot. Se abrió el marcador con $cleanCode."
-                )
-            } else {
-                return UssdResult.Error(
-                    UssdErrorType.NETWORK_ERROR,
-                    "[ERR_CODE_104] No hay tarjeta SIM insertada en la Ranura $simSlot."
-                )
+                return UssdResult.Success("Se ha iniciado la solicitud USSD para $cleanCode. Revisa la ventana de confirmación del sistema.")
             }
-        }
-
-        if (!simDetails.isCubacel) {
-            val subInfo = SimOperatorUtils.findActiveSubscriptionForSlot(context, simSlot)
-            if (isConfirmedOtherOperator(subInfo, telephonyManager, simDetails)) {
-                return UssdResult.Error(
-                    UssdErrorType.CARRIER_REJECTED,
-                    "Operación cancelada: La SIM seleccionada (Slot $simSlot) pertenece a la operadora '${simDetails.operatorName}'. MegasCU es una aplicación exclusiva para la red Cubacel (ETECSA)."
-                )
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                if (read && allowDialFallback) {
+                    cooldown = UssdReliability.EXTERNAL_COOLDOWN_MS
+                    dialUssdCode(cleanCode, simSlot, forceDialer = true)
+                }
+                return UssdResult.Error(UssdErrorType.NETWORK_ERROR,
+                    "[ERR_CODE_107] La ejecución automática USSD requiere Android 8.0 o superior.", UssdFailureReason.UNSUPPORTED_ANDROID)
             }
-        }
-
-        // 5. Interactive purchase code (*133#)
-        if (cleanCode.startsWith("*133")) {
-            dialUssdCode(cleanCode, simSlot)
-            return UssdResult.Success(
-                "Se ha iniciado la solicitud USSD para $cleanCode. Revisa la ventana de confirmación del sistema para completar tu compra."
-            )
-        }
-
-        // 6. Execute USSD on Android Telephony
-        return suspendCancellableCoroutine { continuation ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // After handoff to the modem, cancellation is ambiguous, so use the longer cooldown.
+            cooldown = UssdReliability.TIMEOUT_COOLDOWN_MS
+            val result: UssdResult = suspendCancellableCoroutine { continuation ->
                 val handler = Handler(Looper.getMainLooper())
                 val isHandled = AtomicBoolean(false)
-
                 val timeoutRunnable = Runnable {
-                    if (isHandled.compareAndSet(false, true)) {
-                        if (allowDialFallback) {
-                            dialUssdCode(cleanCode, simSlot)
-                            if (continuation.isActive) {
-                                continuation.resume(
-                                    UssdResult.Error(
-                                        UssdErrorType.TIMEOUT,
-                                        "[ERR_CODE_101] Tiempo de espera agotado (10s) al consultar $cleanCode. Abriendo marcador..."
-                                    )
-                                )
-                            }
-                        } else {
-                            if (continuation.isActive) {
-                                continuation.resume(
-                                    UssdResult.Error(
-                                        UssdErrorType.TIMEOUT,
-                                        "[ERR_CODE_101] Tiempo de espera de la red Cubacel agotado al consultar $cleanCode (10s)."
-                                    )
-                                )
-                            }
-                        }
+                    if (isHandled.compareAndSet(false, true) && continuation.isActive) {
+                        continuation.resume(UssdResult.Error(UssdErrorType.TIMEOUT,
+                            "[ERR_CODE_101] Tiempo de espera de la red Cubacel agotado (20s).", UssdFailureReason.TIMEOUT))
                     }
                 }
-
+                fun complete(value: UssdResult) {
+                    if (isHandled.compareAndSet(false, true)) {
+                        handler.removeCallbacks(timeoutRunnable)
+                        if (continuation.isActive) continuation.resume(value)
+                    }
+                }
                 handler.postDelayed(timeoutRunnable, timeoutMs)
-
                 continuation.invokeOnCancellation {
-                    if (isHandled.compareAndSet(false, true)) {
-                        handler.removeCallbacks(timeoutRunnable)
-                    }
+                    if (isHandled.compareAndSet(false, true)) handler.removeCallbacks(timeoutRunnable)
                 }
-
                 try {
-                    telephonyManager.sendUssdRequest(
-                        cleanCode,
-                        object : TelephonyManager.UssdResponseCallback() {
-                            override fun onReceiveUssdResponse(
-                                telephonyManager: TelephonyManager?,
-                                request: String?,
-                                response: CharSequence?
-                            ) {
-                                if (isHandled.compareAndSet(false, true)) {
-                                    handler.removeCallbacks(timeoutRunnable)
-                                    val respStr = response?.toString()?.trim()
-                                    if (continuation.isActive) {
-                                        if (respStr.isNullOrEmpty()) {
-                                            continuation.resume(
-                                                UssdResult.Error(
-                                                    UssdErrorType.INVALID_RESPONSE,
-                                                    "[ERR_CODE_105] Respuesta de la red Cubacel vacía para $request."
-                                                )
-                                            )
-                                        } else {
-                                            continuation.resume(UssdResult.Success(respStr))
-                                        }
-                                    }
-                                }
-                            }
-
-                            override fun onReceiveUssdResponseFailed(
-                                telephonyManager: TelephonyManager?,
-                                request: String?,
-                                failureCode: Int
-                            ) {
-                                if (isHandled.compareAndSet(false, true)) {
-                                    handler.removeCallbacks(timeoutRunnable)
-                                    val (errorType, errorReason) = when (failureCode) {
-                                        TelephonyManager.USSD_RETURN_FAILURE ->
-                                            UssdErrorType.CARRIER_REJECTED to "[ERR_CODE_106] Error de servidor en la red Cubacel al ejecutar $request."
-                                        else ->
-                                            UssdErrorType.NETWORK_ERROR to "[ERR_CODE_106] Respuesta de red fallida en Cubacel (Código de falla $failureCode)."
-                                    }
-                                    if (continuation.isActive) {
-                                        if (allowDialFallback) {
-                                            dialUssdCode(cleanCode, simSlot)
-                                            continuation.resume(
-                                                UssdResult.Error(errorType, "$errorReason\nSe abrió el marcador telefónico.")
-                                            )
-                                        } else {
-                                            continuation.resume(UssdResult.Error(errorType, errorReason))
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        handler
-                    )
-                } catch (e: Exception) {
-                    if (isHandled.compareAndSet(false, true)) {
-                        handler.removeCallbacks(timeoutRunnable)
-                        val errorMsg = "[ERR_CODE_100] Error al transmitir solicitud USSD: ${e.localizedMessage ?: e.message}"
-                        if (continuation.isActive) {
-                            if (allowDialFallback) {
-                                dialUssdCode(cleanCode, simSlot)
-                                continuation.resume(
-                                    UssdResult.Error(UssdErrorType.NETWORK_ERROR, "$errorMsg. Abriendo marcador...")
-                                )
-                            } else {
-                                continuation.resume(UssdResult.Error(UssdErrorType.NETWORK_ERROR, errorMsg))
-                            }
+                    if (!continuation.isActive) return@suspendCancellableCoroutine
+                    if (changedSim()) { complete(simChanged()); return@suspendCancellableCoroutine }
+                    telephonyManager.sendUssdRequest(cleanCode, object : TelephonyManager.UssdResponseCallback() {
+                        override fun onReceiveUssdResponse(telephonyManager: TelephonyManager?, request: String?, response: CharSequence?) {
+                            val value = response?.toString()?.trim()
+                            complete(if (value.isNullOrEmpty()) UssdResult.Error(UssdErrorType.INVALID_RESPONSE,
+                                "[ERR_CODE_105] Respuesta USSD vacía.", UssdFailureReason.EMPTY_RESPONSE) else UssdResult.Success(value))
                         }
-                    }
-                }
-            } else {
-                if (allowDialFallback) {
-                    dialUssdCode(cleanCode, simSlot)
-                    if (continuation.isActive) {
-                        continuation.resume(
-                            UssdResult.Success("Abriendo código $cleanCode en la aplicación de teléfono...")
-                        )
-                    }
-                } else {
-                    if (continuation.isActive) {
-                        continuation.resume(
-                            UssdResult.Error(
-                                UssdErrorType.NETWORK_ERROR,
-                                "[ERR_CODE_107] La ejecución automática USSD requiere Android 8.0 o superior."
-                            )
-                        )
-                    }
+                        override fun onReceiveUssdResponseFailed(telephonyManager: TelephonyManager?, request: String?, failureCode: Int) {
+                            val rejected = failureCode == TelephonyManager.USSD_RETURN_FAILURE
+                            val reason = when (failureCode) {
+                                TelephonyManager.USSD_RETURN_FAILURE -> UssdFailureReason.CARRIER_REJECTED
+                                TelephonyManager.USSD_ERROR_SERVICE_UNAVAIL -> UssdFailureReason.SERVICE_UNAVAILABLE
+                                else -> UssdFailureReason.MODEM_FAILURE
+                            }
+                            complete(UssdResult.Error(if (rejected) UssdErrorType.CARRIER_REJECTED else UssdErrorType.NETWORK_ERROR,
+                                "[ERR_CODE_106] Respuesta de red fallida en Cubacel (Código de falla $failureCode).", reason))
+                        }
+                    }, handler)
+                } catch (e: Exception) {
+                    complete(UssdResult.Error(UssdErrorType.NETWORK_ERROR,
+                        "[ERR_CODE_100] Error al transmitir solicitud USSD.",
+                        if (e is SecurityException) UssdFailureReason.PERMISSION else UssdFailureReason.TRANSMISSION))
                 }
             }
+            if (result is UssdResult.Success) cooldown = UssdReliability.INTERVAL_MS
+            // Keep the longer quiet period after all ambiguous modem failures, not only timeout.
+            return result
+        } finally {
+            radio.release(cooldown)
         }
-    } finally {
-        radioMutex.unlock()
     }
-}
 
-    fun isBusy(): Boolean = radioMutex.isLocked
+    fun isBusy(): Boolean = radio.busy
 
     /**
      * Callback-based adapter executing within a background CoroutineScope

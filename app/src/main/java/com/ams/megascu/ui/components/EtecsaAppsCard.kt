@@ -108,7 +108,7 @@ internal fun R17EtecsaDeveloperOption(prefs: SharedPreferences) {
                     Text("Aplicaciones ETECSA", fontWeight = FontWeight.Bold)
                     Text("Mostrar el catálogo experimental en Inicio.", style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = enabled, onCheckedChange = {
+                ExpressiveSwitch(checked = enabled, onCheckedChange = {
                     enabled = it
                     prefs.edit().putBoolean(R17EtecsaPreference, it).apply()
                     if (it) requestAlerts()

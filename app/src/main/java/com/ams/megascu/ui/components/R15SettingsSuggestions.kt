@@ -70,37 +70,29 @@ internal fun R15SettingsSuggestions(
                     Icon(Icons.Rounded.DeleteOutline, "Borrar todas las búsquedas", tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            R19SearchPairs(recent) { query, maxWidth ->
+            R191SearchFlow(recent) { query, maxWidth ->
                 R19SearchChip(query, Icons.Rounded.History, maxWidth = maxWidth,
                     onClick = { onChoose(query) }, onRemove = { onRemove(query) })
             }
             Spacer(Modifier.height(8.dp))
         }
         Text("Sugerencias", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        R19SearchPairs(suggestions) { suggestion, maxWidth ->
+        R191SearchFlow(suggestions) { suggestion, maxWidth ->
             R19SearchChip(suggestion.label, suggestion.icon, maxWidth = maxWidth, fullLabel = suggestion.title,
                 onClick = { onChoose(suggestion.title) })
         }
     }
 }
 
-/** Fixed pairs, not fixed columns: chips wrap their content and are packed at Start.
- * Cap each at half the available width (minus the gap) so both always fit.
- * The second chip immediately follows the first, and an odd last chip stays at Start.
- */
+/** Intrinsic-width chips pack in source order; a third chip fits when space allows. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> R19SearchPairs(items: List<T>, content: @Composable (T, Dp) -> Unit) {
+private fun <T> R191SearchFlow(items: List<T>, content: @Composable (T, Dp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = 6.dp
-        val chipMaxWidth = ((maxWidth - gap) / 2f).coerceAtLeast(0.dp)
-        Column(Modifier.fillMaxWidth()) {
-            items.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.Start),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    pair.forEach { item -> content(item, chipMaxWidth) }
-                }
-            }
+        val available = maxWidth
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            items.forEach { item -> content(item, available) }
         }
     }
 }
@@ -114,11 +106,11 @@ private fun R19SearchChip(label: String, icon: ImageVector, maxWidth: Dp,
     val foreground = r133ReadableForeground(tone, colors.onSurface)
     val largeText = LocalDensity.current.fontScale > 1.15f
     // Reserve the remove action before measuring the label. No weighted or full-width
-    // children: the pill wraps its actual contents up to the pair's width cap.
+    // children: the pill wraps its actual contents up to the available width.
     val labelMaxWidth = (maxWidth - if (history) 48.dp else 0.dp).coerceAtLeast(0.dp)
     Box(Modifier.widthIn(min = minOf(48.dp, maxWidth), max = maxWidth)
         .heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.matchParentSize().padding(vertical = 7.dp).then(
+        Box(Modifier.matchParentSize().padding(vertical = if (largeText) 4.dp else 9.dp).then(
             if (history) Modifier.background(tone, CircleShape)
             else Modifier.border(1.dp, colors.outlineVariant, CircleShape)
         ))
@@ -126,7 +118,7 @@ private fun R19SearchChip(label: String, icon: ImageVector, maxWidth: Dp,
             Row(Modifier.widthIn(min = minOf(48.dp, labelMaxWidth), max = labelMaxWidth)
                 .heightIn(min = 48.dp)
                 .clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-                .padding(start = 8.dp, end = if (history) 2.dp else 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 8.dp, end = if (history) 2.dp else 8.dp, top = if (largeText) 8.dp else 10.dp, bottom = if (largeText) 8.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(icon, null, Modifier.size(14.dp), tint = foreground)

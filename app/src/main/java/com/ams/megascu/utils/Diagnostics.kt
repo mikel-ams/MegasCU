@@ -7,6 +7,12 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.ams.megascu.BuildConfig
+import com.ams.megascu.data.ussd.UssdQueryType
+import com.ams.megascu.data.ussd.UssdSource
+import com.ams.megascu.data.ussd.UssdReliability
+import com.ams.megascu.data.ussd.UssdResult
+import com.ams.megascu.data.ussd.UssdErrorType
+import com.ams.megascu.data.ussd.UssdFailureReason
 import com.ams.megascu.service.DiagnosticsMaintenanceWorker
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -83,7 +89,18 @@ internal object Diagnostics {
         record(Event.START)
     }
 
-    data class Operation(val id: String, val start: Long, val generation: Long)
+    data class UssdMeta(val type: UssdQueryType, val source: UssdSource, val attempt: Int)
+    data class Operation(val id: String, val start: Long, val generation: Long, val ussd: UssdMeta? = null)
+    fun beginUssd(type: UssdQueryType, source: UssdSource, attempt: Int): Operation? = synchronized(stateGuard) {
+        require(attempt in 0..UssdReliability.MAX_RETRIES)
+        if (!enabled) null else Operation(UUID.randomUUID().toString(), android.os.SystemClock.elapsedRealtime(), generation,
+            UssdMeta(type, source, attempt)).also { record(Event.USSD, it) }
+    }
+    fun finishUssd(operation: Operation?, event: Event, error: UssdResult.Error?) {
+        if (operation != null) record(event, operation, android.os.SystemClock.elapsedRealtime() - operation.start,
+            errorType = if (event == Event.USSD_ERROR) error?.errorType ?: UssdErrorType.UNKNOWN else null,
+            failureReason = if (event == Event.USSD_ERROR) error?.reason ?: UssdFailureReason.UNKNOWN else null)
+    }
     fun begin(event: Event): Operation? = synchronized(stateGuard) {
         if (!enabled) null else Operation(UUID.randomUUID().toString(), android.os.SystemClock.elapsedRealtime(), generation)
             .also { record(event, it) }
@@ -92,7 +109,8 @@ internal object Diagnostics {
         if (operation != null) record(event, operation, android.os.SystemClock.elapsedRealtime() - operation.start)
     }
     fun record(event: Event, operation: Operation? = null, duration: Long? = null, usageBytes: Long? = null,
-               limitBytes: Long? = null, threshold: Int? = null) {
+               limitBytes: Long? = null, threshold: Int? = null,
+               errorType: UssdErrorType? = null, failureReason: UssdFailureReason? = null) {
         synchronized(stateGuard) {
             if (!enabled || (operation != null && operation.generation != generation)) return
             // Only allow explicitly typed, non-identifying fields. Never accept free text.
@@ -101,6 +119,12 @@ internal object Diagnostics {
                     .put("version", BuildConfig.VERSION_NAME).put("build", BuildConfig.VERSION_CODE)
                 if (operation != null) row.put("operation", operation.id)
                 if (operation != null && duration != null) row.put("durationMs", duration.coerceAtLeast(0))
+                operation?.ussd?.let { meta ->
+                    row.put("queryType", meta.type.name).put("source", meta.source.name)
+                        .put("retryAttempt", meta.attempt).put("timeoutMs", UssdReliability.TIMEOUT_MS)
+                    if (event == Event.USSD_ERROR) row.put("errorType", (errorType ?: UssdErrorType.UNKNOWN).name)
+                        .put("failureReason", (failureReason ?: UssdFailureReason.UNKNOWN).name)
+                }
                 if (event == Event.DAILY_THRESHOLD && usageBytes != null && limitBytes != null && threshold != null && threshold in 1..100) {
                     row.put("usageBytes", usageBytes.coerceAtLeast(0)).put("limitBytes", limitBytes.coerceAtLeast(0)).put("thresholdPercent", threshold)
                 }

@@ -29,6 +29,8 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Acerca de y PIN:** Pantalla completa con acceso al historial e iconos por importe en Donaciones. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.
 
 ### Corregido
+- **Consultas USSD:** Tiempo de espera de 20 segundos, separación de 1,2 segundos y pausa tras fallos de red; reintentos limitados a consultas de lectura.
+- **Ajustes y soporte:** Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.
 - **Descargas externas:** Comprobación de enlaces, metadatos, versión y firma antes de ofrecer la instalación.
 - **Compras:** Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.
 - **Restauración de widgets:** Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.

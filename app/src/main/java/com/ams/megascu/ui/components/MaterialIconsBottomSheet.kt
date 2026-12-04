@@ -144,7 +144,7 @@ fun MaterialIconsBottomSheet(
     var selectedCategory by remember { mutableStateOf("Todos") }
     var selectedTintToken by remember { mutableStateOf("Primary") } // Primary, Secondary, Tertiary, Error
     var selectedIconForInfo by remember { mutableStateOf<MaterialIconEntry?>(null) }
-    var gridMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var gridMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
 
     val categories = remember {
@@ -170,22 +170,8 @@ fun MaterialIconsBottomSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        ),
-        modifier = Modifier
-            .statusBarsPadding()
-            .padding(top = 24.dp),
-        shape = r17SheetShape,
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
-        scrimColor = Color.Transparent,
-        dragHandle = { ExpressiveDragHandle() }
-    ) {
-        val surfaceColor = MaterialTheme.colorScheme.surface
+    R191DeveloperWindow(onDismissRequest) {
+        val surfaceColor = MaterialTheme.colorScheme.r133Page
 
         Box(
             modifier = Modifier
@@ -256,9 +242,9 @@ fun MaterialIconsBottomSheet(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        containerColor = MaterialTheme.colorScheme.r133Card
                     )
                 ) {
                     Column(
@@ -411,9 +397,9 @@ fun MaterialIconsBottomSheet(
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { entry ->
                             Surface(onClick = { selectedIconForInfo = entry },
-                                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 80.dp),
+                                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 92.dp),
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                color = MaterialTheme.colorScheme.r133Card) {
                                 Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                                     Icon(entry.imageVector, contentDescription = null, tint = activeTintColor,

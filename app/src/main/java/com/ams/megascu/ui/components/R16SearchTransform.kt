@@ -39,15 +39,16 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun R16CollapsedSearchBar(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = CircleShape, color = colors.r133Raised,
         contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Search, null, tint = r133ReadableForeground(colors.r133Raised, colors.primary))
             }
-            Text("Buscar ajustes", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
+            Text("Buscar ajustes", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = r133ReadableForeground(colors.r133Raised, colors.onSurfaceVariant))
+            Spacer(Modifier.width(8.dp))
         }
     }
 }
@@ -72,7 +73,7 @@ internal fun R16SearchTransform(
 
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().r15DestinationInput(editable)) {
         val widthPx = with(density) { maxWidth.toPx() }
-        val fallback = with(density) { Rect(20.dp.toPx(), 80.dp.toPx(), widthPx - 20.dp.toPx(), 136.dp.toPx()) }
+        val fallback = with(density) { Rect(20.dp.toPx(), 80.dp.toPx(), widthPx - 20.dp.toPx(), 128.dp.toPx()) }
         val start = anchor ?: fallback
         val statusTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
         val maxContent = minOf(maxWidth, 680.dp)
@@ -83,7 +84,7 @@ internal fun R16SearchTransform(
         val targetLeft = (maxWidth - maxContent) / 2 + margin
         val targetTop = statusTop + 8.dp
         val startLeft = with(density) { start.left.toDp() }.coerceIn(0.dp, maxWidth)
-        val startTop = with(density) { start.top.toDp() }.coerceIn(0.dp, maxHeight)
+        val startTop = with(density) { start.top.toDp() }.coerceAtLeast(0.dp)
         val startWidth = with(density) { start.width.toDp() }.coerceIn(1.dp, maxWidth.coerceAtLeast(1.dp))
         fun mix(a: androidx.compose.ui.unit.Dp, b: androidx.compose.ui.unit.Dp) = a + (b - a) * p
         val left = mix(startLeft, targetLeft)
@@ -94,15 +95,13 @@ internal fun R16SearchTransform(
 
         // The page and pill are independent layers; the pill never becomes a rectangle.
         Box(Modifier.fillMaxSize().background(colors.r133Page.copy(alpha = p)))
-        if (p > 0.25f) {
-            Column(Modifier.widthIn(max = 680.dp).fillMaxSize().align(Alignment.TopCenter)
-                .padding(top = targetTop + 64.dp).then(if (editable) Modifier.navigationBarsPadding().imePadding() else Modifier)
+        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().align(Alignment.TopCenter)
+                .padding(top = top + barHeight + 8.dp).navigationBarsPadding().imePadding()
                 .alpha(((p - 0.25f) / 0.75f).coerceIn(0f, 1f))
                 .r15AlphaEdges(scrollState).verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 content(clearInput)
             }
-        }
         Surface(Modifier.absoluteOffset(x = left, y = top).size(width, barHeight),
             shape = CircleShape, color = barTone,
             contentColor = r133ReadableForeground(barTone, colors.onSurface)) {
@@ -110,8 +109,7 @@ internal fun R16SearchTransform(
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Search, null, tint = r133ReadableForeground(barTone, colors.primary))
                 }
-                if (editable) {
-                    BasicTextField(value = query, onValueChange = onQuery,
+                BasicTextField(value = query, onValueChange = onQuery, enabled = editable,
                         modifier = Modifier.weight(1f).focusRequester(requester).semantics { contentDescription = "Buscar ajustes" },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = r133ReadableForeground(barTone, colors.onSurface)),
@@ -125,20 +123,16 @@ internal fun R16SearchTransform(
                                 inner()
                             }
                         })
-                    LaunchedEffect(focusPending) {
-                        if (focusPending) {
+                LaunchedEffect(editable, focusPending) {
+                        if (editable && focusPending) {
                             withFrameNanos { }
                             requester.requestFocus()
                             keyboard?.show()
                             onFocusConsumed()
                         }
                     }
-                } else {
-                    Text(query.ifEmpty { "Buscar ajustes" }, style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                }
-                if (query.isNotEmpty() && editable) {
-                    IconButton(onClick = { onQuery("") }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, "Limpiar búsqueda") }
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQuery("") }, enabled = editable, modifier = Modifier.size(48.dp).alpha(p)) { Icon(Icons.Rounded.Close, "Limpiar búsqueda") }
                 } else Spacer(Modifier.width(8.dp))
             }
         }

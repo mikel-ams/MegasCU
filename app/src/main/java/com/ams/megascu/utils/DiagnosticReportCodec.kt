@@ -1,5 +1,9 @@
 package com.ams.megascu.utils
 
+import com.ams.megascu.data.ussd.UssdQueryType
+import com.ams.megascu.data.ussd.UssdSource
+import com.ams.megascu.data.ussd.UssdErrorType
+import com.ams.megascu.data.ussd.UssdFailureReason
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.ByteArrayOutputStream
@@ -34,6 +38,21 @@ internal object DiagnosticReportCodec {
         require(DiagnosticPolicy.validId(obj.string("session")))
         if ("operation" in keys) require(DiagnosticPolicy.validId(obj.string("operation")))
         if ("durationMs" in keys) require("operation" in keys && obj.integer("durationMs") >= 0)
+        if (keys.any { it in DiagnosticPolicy.ussdFields }) {
+            require(event in setOf(Diagnostics.Event.USSD, Diagnostics.Event.USSD_OK, Diagnostics.Event.USSD_ERROR, Diagnostics.Event.CANCELLED))
+            require(keys.containsAll(setOf("operation", "queryType", "source", "retryAttempt", "timeoutMs")))
+            val type = UssdQueryType.valueOf(obj.string("queryType"))
+            UssdSource.valueOf(obj.string("source"))
+            val attempt = obj.integer("retryAttempt")
+            require(attempt in 0..1 && (type != UssdQueryType.OTHER || attempt == 0L))
+            // Accept the current timeout plus the previous contract for forward migration of old reports.
+            require(obj.integer("timeoutMs") in setOf(10_000L, 20_000L))
+            require((event == Diagnostics.Event.USSD) == ("durationMs" !in keys))
+            if (event == Diagnostics.Event.USSD_ERROR) {
+                require(UssdErrorType.valueOf(obj.string("errorType")) != UssdErrorType.SUCCESS)
+                UssdFailureReason.valueOf(obj.string("failureReason"))
+            } else require("errorType" !in keys && "failureReason" !in keys)
+        }
         val metrics = setOf("usageBytes", "limitBytes", "thresholdPercent")
         if (keys.any { it in metrics }) {
             require(event == Diagnostics.Event.DAILY_THRESHOLD && keys.containsAll(metrics))

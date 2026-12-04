@@ -30,6 +30,21 @@ class DiagnosticReportCodecTest {
             assertEquals(event, DiagnosticReportCodec.parse(row(event = event).toString()).getString("event"))
         }
     }
+    @Test fun ussdMetadataIsTypedAndLegacyRemainsReadable() {
+        val ussd = row(event = "USSD_ERROR").put("operation", "12345678-1234-1234-1234-123456789abc")
+            .put("durationMs", 20016).put("queryType", "DATA_BALANCE").put("source", "BACKGROUND")
+            .put("retryAttempt", 1).put("timeoutMs", 20000).put("errorType", "TIMEOUT").put("failureReason", "TIMEOUT")
+        assertEquals("TIMEOUT", DiagnosticReportCodec.parse(ussd.toString()).getString("failureReason"))
+        val legacy = row(event = "USSD_ERROR")
+        assertEquals("USSD_ERROR", DiagnosticReportCodec.parse(legacy.toString()).getString("event"))
+        val bad = listOf(ussd.toString() to ("source" to "raw personal data"),
+            ussd.toString() to ("queryType" to "*222#"), ussd.toString() to ("retryAttempt" to 2),
+            ussd.toString() to ("failureReason" to "private response"), ussd.toString() to ("event" to "START"),
+            ussd.toString() to ("phone" to "not allowed"), ussd.toString() to ("errorType" to "SUCCESS"),
+            ussd.toString() to ("queryType" to "OTHER"))
+        for ((raw, change) in bad) assertTrue(runCatching { DiagnosticReportCodec.parse(JSONObject(raw).put(change.first, change.second).toString()) }.isFailure)
+        assertTrue(runCatching { DiagnosticReportCodec.parse(JSONObject(ussd.toString()).apply { remove("source") }.toString()) }.isFailure)
+    }
     @Test fun rejectsUnknownFieldsWrongTypesAndMalformedMetrics() {
         val bad = listOf(row().put("phone", "123"), row().put("build", "267"), row().put("time", 1.5),
             row().put("session", "not-a-uuid"), row().put("event", "UNKNOWN"), row().put("durationMs", 42),

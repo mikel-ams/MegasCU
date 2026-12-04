@@ -261,20 +261,7 @@ fun WcagContrastInspectorBottomSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        ),
-        modifier = Modifier
-            .statusBarsPadding()
-            .padding(top = 24.dp),
-        shape = r17SheetShape,
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
-        dragHandle = { ExpressiveDragHandle() }
-    ) {
+    R191DeveloperWindow(onDismissRequest) {
         val r15Scroll = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(
             state = r15Scroll,
@@ -407,8 +394,8 @@ fun WcagContrastInspectorBottomSheet(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.r133Card
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),

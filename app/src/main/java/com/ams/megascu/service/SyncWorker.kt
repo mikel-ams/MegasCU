@@ -51,12 +51,12 @@ class SyncWorker(
 
             var hasFailures = false
             for (simSlot in slotsToSync) {
-                if (isStopped) return@withContext Result.retry()
-                val report = UssdStatusSync(applicationContext, ussdExecutor).run(listOf("*222#", "*222*328#"), simSlot)
+                if (isStopped) return@withContext Result.failure()
+                val report = UssdStatusSync(applicationContext, ussdExecutor, com.ams.megascu.data.ussd.UssdSource.BACKGROUND).run(listOf("*222#", "*222*328#"), simSlot)
                 if (!report.isComplete) hasFailures = true
             }
 
-            if (isStopped) return@withContext Result.retry()
+            if (isStopped) return@withContext Result.failure()
 
             // Actualizar Widgets y alertas
             try {
@@ -92,13 +92,13 @@ class SyncWorker(
             DailyLimitAlertManager.checkAndNotify(applicationContext)
 
             if (hasFailures) {
-                if (runAttemptCount < 3) Result.retry() else Result.failure()
+                Result.failure()
             } else Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (e: Exception) {
             android.util.Log.e("MegasCU", "Unhandled exception", e)
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            Result.failure()
         }
     }
 
