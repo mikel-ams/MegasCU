@@ -12,7 +12,8 @@ pluginManagement {
   }
 }
 
-plugins { id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0" }
+// JDK 21 is installed explicitly in CI and must be available for local builds.
+// Use Gradle toolchain auto-detection; no external JDK resolver is required.
 
 dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)

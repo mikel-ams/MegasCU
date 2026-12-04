@@ -35,6 +35,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -57,7 +58,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache
+        run: ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache --stacktrace
 
       - name: Validate APK, signature, version and commit
         id: meta
@@ -91,7 +92,7 @@ jobs:
           python3 scripts/release_contract.py prepare "$apk" "$RUNNER_TEMP/apk-badging.txt" app/build.gradle.kts dist "$GITHUB_SHA" "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.meta.outputs.artifact }}-${{ github.sha }}
           path: dist/*
