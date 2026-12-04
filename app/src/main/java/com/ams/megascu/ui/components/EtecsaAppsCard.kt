@@ -17,6 +17,7 @@ import java.time.ZonedDateTime
 import java.text.DateFormat
 import java.util.Date
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,6 +38,9 @@ import com.ams.megascu.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.layout.Layout
 
 private data class R17EtecsaApp(
     val title: String, val spec: EtecsaApp?, val colorIcon: Int, val darkColorIcon: Int, val vectorIcon: Int
@@ -186,22 +190,28 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                     Text(subtitle, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Layout(content = {
                 r17EtecsaApps.forEachIndexed { index, app ->
                     val spec = app.spec
                     val row = rows.firstOrNull { it.app.id == spec?.id }
                     val top = if (index == 0) 22.dp else 5.dp
                     val bottom = if (index == r17EtecsaApps.lastIndex) 22.dp else 5.dp
-                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
-                        color = colors.r133Raised, contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
-                        BoxWithConstraints(Modifier.fillMaxWidth().padding(10.dp)) {
-                            val compact = maxWidth < 260.dp || LocalDensity.current.fontScale > 1.3f
+                    // Decorative background and interactive content are each measured once.
+                    Box(Modifier.background(colors.r133Raised,
+                        RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)))
+                    CompositionLocalProvider(LocalContentColor provides r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            val compact = r194StackActions(maxWidth.value, LocalDensity.current.fontScale)
+                            val update = row?.r18FreshUpdate(nowMs) == true
                             val actions: @Composable () -> Unit = {
                                 if (spec != null) {
-                                    FilledTonalIconButton(onClick = { onOpenApp(spec.id) }, modifier = Modifier.size(48.dp)) {
-                                        val update = row?.r18FreshUpdate(nowMs) == true
-                                        Icon(if (update) Icons.Rounded.SystemUpdate else Icons.Rounded.Download,
-                                            if (update) "Actualizar ${app.title}" else "Descargar ${app.title}", Modifier.size(20.dp))
+                                    IconButton(onClick = { onOpenApp(spec.id) }, modifier = Modifier.size(48.dp)) {
+                                        Box(Modifier.size(36.dp).background(colors.secondaryContainer,
+                                            androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                                            Icon(if (update) Icons.Rounded.SystemUpdate else Icons.Rounded.Download,
+                                                if (update) "Actualizar ${app.title}" else "Descargar ${app.title}",
+                                                Modifier.size(20.dp), tint = colors.onSecondaryContainer)
+                                        }
                                     }
                                     val enabled = row?.alerts ?: EtecsaEngine.alerts(spec.id)
                                     IconButton(onClick = {
@@ -217,7 +227,9 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                             tint = if (enabled && authorized) colors.primary else colors.onSurfaceVariant)
                                     }
                                 } else {
-                                    Icon(Icons.Rounded.Schedule, "Próximamente", Modifier.size(24.dp))
+                                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Schedule, "Próximamente", Modifier.size(24.dp))
+                                    }
                                 }
                             }
                             val info: @Composable () -> Unit = {
@@ -231,15 +243,11 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                         else if (row?.let { r18Fresh(it.cache, nowMs) } == true) "Disponible: v$published"
                                         else if ((row?.cache?.success ?: 0L) > 0L) "Guardada: v$published" else "Referencia: v$published",
                                         style = MaterialTheme.typography.labelSmall)
-                                    if (row?.r18FreshUpdate(nowMs) == true) {
-                                        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .clickable(role = Role.Button) { onOpenApp(spec.id) }, contentAlignment = Alignment.CenterStart) {
-                                            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer,
-                                                contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
-                                                Text("Nueva versión", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                            }
+                                    if (update) {
+                                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer,
+                                            contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
+                                            Text("Nueva versión", Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         }
                                     } else {
                                         Text(when {
@@ -255,18 +263,40 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                     }
                                 }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val infoAction = if (update && spec != null) {
+                                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(role = Role.Button, onClickLabel = "Actualizar ${app.title}") { onOpenApp(spec.id) }
+                            } else Modifier
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    R17EtecsaBrandIcon(app, iconStyle, Modifier.size(40.dp))
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { info() }
-                                    if (!compact || spec == null) actions()
+                                    R17EtecsaBrandIcon(app, iconStyle, Modifier.size(36.dp))
+                                    Column(Modifier.weight(1f).then(infoAction),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)) { info() }
+                                    if (!compact) actions()
                                 }
-                                if (compact && spec != null) {
+                                if (compact) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                                         verticalAlignment = Alignment.CenterVertically) { actions() }
                                 }
                             }
                         }
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+                // Inicio and its dual panes supply a bounded width and a scrolling height.
+                val width = constraints.maxWidth
+                val natural = r17EtecsaApps.indices.map { i ->
+                    measurables[i * 2 + 1].measure(Constraints.fixedWidth(width))
+                }
+                val geometry = r194SegmentGeometry(72.dp.roundToPx(), 3.dp.roundToPx(), natural.map { it.height })
+                val backgrounds = r17EtecsaApps.indices.map { i ->
+                    measurables[i * 2].measure(Constraints.fixed(width, geometry.height))
+                }
+                layout(width, constraints.constrainHeight(geometry.totalHeight)) {
+                    natural.forEachIndexed { i, content ->
+                        backgrounds[i].placeRelative(0, geometry.top(i))
+                        content.placeRelative(0, geometry.contentTop(i, content.height))
                     }
                 }
             }
