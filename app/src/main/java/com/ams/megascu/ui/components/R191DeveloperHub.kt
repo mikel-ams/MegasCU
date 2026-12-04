@@ -26,7 +26,7 @@ internal enum class R191DevPage(val title: String, val subtitle: String, val ico
 }
 
 @Composable
-internal fun R191DeveloperHub(simulation: Boolean, onOpen: (R191DevPage) -> Unit) {
+internal fun R191DeveloperHub(simulation: Boolean, selected: R191DevPage = R191DevPage.HUB, onOpen: (R191DevPage) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer) {
@@ -54,8 +54,8 @@ internal fun R191DeveloperHub(simulation: Boolean, onOpen: (R191DevPage) -> Unit
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     group.forEach { page ->
                         Surface(onClick = { onOpen(page) }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 128.dp),
-                            shape = RoundedCornerShape(24.dp), color = colors.r133Card,
-                            contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
+                            shape = RoundedCornerShape(24.dp), color = if (page == selected) colors.primaryContainer else colors.r133Card,
+                            contentColor = if (page == selected) colors.onPrimaryContainer else r133ReadableForeground(colors.r133Card, colors.onSurface)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Surface(Modifier.size(40.dp), shape = RoundedCornerShape(14.dp), color = colors.primaryContainer,
                                     contentColor = colors.onPrimaryContainer) {
@@ -94,9 +94,10 @@ internal fun R191DeveloperWindow(onDismiss: () -> Unit, content: @Composable Col
     val colors = MaterialTheme.colorScheme
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        R192DialogBars(colors.r133Page)
         Surface(Modifier.fillMaxSize(), color = colors.r133Page,
             contentColor = r133ReadableForeground(colors.r133Page, colors.onSurface)) {
-            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(top = 12.dp), content = content)
             }
         }

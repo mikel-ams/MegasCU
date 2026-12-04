@@ -24,8 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.activity.compose.BackHandler
 import androidx.core.content.FileProvider
 import com.ams.megascu.utils.Diagnostics
 import com.ams.megascu.utils.DiagnosticPolicy
@@ -38,9 +37,9 @@ import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
 
-/** Full-screen destination in its own window: existing callers keep the same lifecycle contract. */
+/** Embedded developer-only workspace; inherits the owning window and its insets. */
 @Composable
-internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false) {
+internal fun DiagnosticsWorkspace(onBack: () -> Unit, active: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val enabled by Diagnostics.recording.collectAsState()
@@ -48,6 +47,7 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
     var summary by remember { mutableStateOf<Diagnostics.Summary?>(null) }
     var report by remember { mutableStateOf<List<JSONObject>?>(null) }
     var imported by remember { mutableStateOf(false) }
+    var showEvents by rememberSaveable { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Diagnostics.Preview?>(null) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -70,12 +70,15 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
         when {
             preview != null -> { preview = null; message = null }
             confirm -> confirm = false
-            report != null -> { report = null; message = null }
-            else -> onDismiss()
+            showEvents -> { showEvents = false; message = null }
+            else -> onBack()
         }
     }
+    BackHandler(enabled = active && (busy || preview != null || confirm || showEvents)) { back() }
     // Read only when a mutation occurred; coalesce bursts to avoid scanning the log per event.
     LaunchedEffect(context) {
+        try { report = Diagnostics.local(context) } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { message = "No se pudo leer el registro local." }
         var seen = -1L
         while (true) {
             val rev = Diagnostics.revision.value
@@ -92,32 +95,24 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
         onDispose { prepared?.let { Diagnostics.discard(context.applicationContext, it) } }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (developer && uri != null) runAction("ZIP inválido, incompatible o demasiado grande.") {
+        if (uri != null) runAction("ZIP inválido, incompatible o demasiado grande.") {
             report = withContext(Dispatchers.IO) {
                 checkNotNull(context.contentResolver.openInputStream(uri)).use { Diagnostics.read(it) }
             }
             imported = true
+            showEvents = true
         }
     }
-    Dialog(onDismissRequest = { back() }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Surface(Modifier.fillMaxSize(), color = colors.r133Page,
-            contentColor = r133ReadableForeground(colors.r133Page, colors.onSurface)) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { back() }, enabled = !busy) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
-                    Text(when {
-                        preview != null -> "Revisar informe"
-                        report != null -> if (imported) "Informe importado" else "Registro local"
-                        developer -> "Diagnóstico · Desarrollo"
-                        else -> "Diagnóstico y soporte"
-                    }, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                message?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = r133ReadableForeground(colors.r133Page, colors.error), style = MaterialTheme.typography.bodyMedium) }
-                val prepared = preview
-                val rows = report
-                when {
-                    prepared != null -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val workspaceHeader: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { back() }, enabled = !busy) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
+            Text("Diagnóstico · Desarrollo", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        message?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = r133ReadableForeground(colors.r133Page, colors.error), style = MaterialTheme.typography.bodyMedium) }
+    }
+    val previewPanel: @Composable (Diagnostics.Preview) -> Unit = { prepared ->
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DiagnosticHero("Tú decides qué compartir", "El ZIP se ha preparado localmente. No se ha enviado ningún dato.", Icons.Rounded.Lock)
                         DiagnosticPanel {
                             Text("Contenido del informe", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -129,6 +124,7 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
                         DiagnosticPanel {
                             Text("Puede contener", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("Versión y build de MegasCU, versión de Android, fechas, tipos de eventos, identificadores aleatorios de sesión y operación, y duración de consultas.")
+                            Text("También puede incluir el tipo de consulta, su origen, el intento y la categoría técnica del fallo.", style = MaterialTheme.typography.bodySmall)
                             if (prepared.hasConsumption) Text("Este informe incluye cantidades de consumo, límites y umbrales.")
                             Text("No contiene números telefónicos, comandos ni respuestas USSD, contraseñas o identificadores de SIM en el esquema admitido.", style = MaterialTheme.typography.bodySmall)
                             Text("Los destinatarios pueden conservar una copia del ZIP aunque borres los registros locales.", style = MaterialTheme.typography.bodySmall)
@@ -149,14 +145,13 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
                         }) { Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(8.dp)); Text("Compartir informe ZIP") }
                         TextButton(onClick = { back() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
                     }
-                    rows != null -> DiagnosticTimeline(rows, imported, busy, modifier = Modifier.weight(1f), onRefresh = {
-                        runAction("No se pudo leer el registro.") { report = Diagnostics.local(context) }
-                    })
-                    else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    }
+    val statePanel: @Composable () -> Unit = {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(shape = RoundedCornerShape(28.dp), color = colors.primaryContainer, contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (developer) "Registro técnico local" else "Registro privado", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("Registro técnico local", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     Icon(Icons.Rounded.Lock, null, Modifier.size(28.dp))
                                 }
                                 Text(summary?.count?.toString() ?: "—", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
@@ -166,25 +161,20 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
                                 if ((summary?.droppedThisProcess ?: 0) > 0) Text("${summary?.droppedThisProcess} eventos no guardados en este proceso", style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        if (developer) {
-                            DiagnosticEntry("Ver registro local", subtitle = "Hasta 200 eventos recientes", icon = Icons.Rounded.History, enabled = !busy) {
-                                runAction("No se pudo leer el registro.") { report = Diagnostics.local(context); imported = false }
-                            }
-                            DiagnosticEntry("Importar ZIP", subtitle = "Abrir un informe de soporte sin guardarlo", icon = Icons.Rounded.FolderOpen, enabled = !busy) {
-                                picker.launch(arrayOf("application/zip", "application/octet-stream"))
-                            }
-                        } else {
                             DiagnosticPanel {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Registrar diagnóstico", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         Text(if (enabled) "Activado · Solo en este dispositivo" else "Desactivado", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    ExpressiveSwitch(checked = enabled, enabled = !busy, onCheckedChange = { value ->
+                                    ExpressiveSwitch(checked = enabled, enabled = !busy && preview == null, onCheckedChange = { value ->
                                         runAction("No se pudo cambiar el registro.") { Diagnostics.enable(value); summary = Diagnostics.summary(context) }
                                     })
                                 }
-                                Text("Desactivar detiene el registro; los eventos guardados se conservan hasta su eliminación o vencimiento.", style = MaterialTheme.typography.bodySmall)
+                                Text("El registro está activo por defecto y se guarda solo en este dispositivo. Desactivarlo detiene los eventos nuevos; los anteriores se conservan hasta su borrado o vencimiento.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            DiagnosticEntry("Importar ZIP", subtitle = "Abrir un informe de soporte sin guardarlo", icon = Icons.Rounded.FolderOpen, enabled = !busy && preview == null) {
+                                picker.launch(arrayOf("application/zip", "application/octet-stream"))
                             }
                             Text("Periodo del informe", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -204,7 +194,7 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
                                     Column { Text("Privacidad", fontWeight = FontWeight.Bold); Text("Revisa el informe antes de elegir con quién compartirlo. No hay envío automático.", style = MaterialTheme.typography.bodySmall) }
                                 }
                             }
-                            ExpressiveButton(enabled = !busy && (summary?.count ?: 0) > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                            ExpressiveButton(enabled = !busy && preview == null && (summary?.count ?: 0) > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                                 runAction("No se pudo preparar el informe.") {
                                     preview = Diagnostics.prepare(context, days)
                                     if (preview == null) message = "No hay eventos en el periodo seleccionado."
@@ -214,17 +204,59 @@ internal fun DiagnosticsDialog(onDismiss: () -> Unit, developer: Boolean = false
                             TextButton(enabled = !busy && summary != null && ((summary?.bytes ?: 0) > 0 || (summary?.exports ?: 0) > 0 || (summary?.droppedThisProcess ?: 0) > 0), onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Rounded.Delete, null, tint = colors.error); Spacer(Modifier.width(8.dp)); Text("Borrar registros", color = colors.error)
                             }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+    val eventsPanel: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (imported) "Informe importado" else "Registro local", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (imported) TextButton(enabled = !busy, onClick = {
+                    runAction("No se pudo leer el registro.") { report = Diagnostics.local(context); imported = false }
+                }) { Text("Ver local") }
+            }
+            val rows = report
+            if (rows == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                TextButton(enabled = !busy, onClick = { runAction("No se pudo leer el registro.") { report = Diagnostics.local(context); imported = false } }) { Text("Cargar registro") }
+            } else DiagnosticTimeline(rows, imported, busy, modifier = Modifier.weight(1f), onRefresh = {
+                runAction("No se pudo leer el registro.") { report = Diagnostics.local(context) }
+            })
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        val prepared = preview
+        R192AdaptivePanes(Modifier.weight(1f).fillMaxWidth(),
+            primary = { Column(Modifier.fillMaxSize()) { workspaceHeader(); Box(Modifier.weight(1f).fillMaxWidth()) { statePanel() } } },
+            secondary = {
+                if (prepared != null) {
+                    previewPanel(prepared)
+                } else eventsPanel()
+            },
+            compact = {
+                Column(Modifier.fillMaxSize()) {
+                    workspaceHeader()
+                    if (prepared != null) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) { previewPanel(prepared) }
+                    } else {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(false to "Estado", true to "Eventos").forEach { (events, label) ->
+                                Surface(selected = showEvents == events, onClick = { showEvents = events }, enabled = !busy,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(24.dp),
+                                    color = if (showEvents == events) colors.primary else colors.r133Card,
+                                    contentColor = if (showEvents == events) colors.onPrimary else r133ReadableForeground(colors.r133Card, colors.onSurface)) {
+                                    Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) { Text(label, style = MaterialTheme.typography.labelLarge) }
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Box(Modifier.weight(1f).fillMaxWidth()) { if (showEvents) eventsPanel() else statePanel() }
                     }
                 }
-            }
-        }
+            })
+    }
         if (confirm) AlertDialog(onDismissRequest = { confirm = false }, modifier = Modifier.expressiveModalEntrance(),
             title = { Text("¿Borrar registros?") }, text = { Text("Se borrarán los eventos locales y los ZIP generados por MegasCU. Las copias ya compartidas no se pueden recuperar. Si el registro sigue activo, se guardarán eventos nuevos.") },
-            confirmButton = { TextButton(onClick = { confirm = false; runAction("No se pudieron borrar todos los registros.") { Diagnostics.clear(context); summary = Diagnostics.summary(context) } }) { Text("Borrar", color = colors.error) } },
+            confirmButton = { TextButton(onClick = { confirm = false; runAction("No se pudieron borrar todos los registros.") { Diagnostics.clear(context); preview = null; report = Diagnostics.local(context); imported = false; summary = Diagnostics.summary(context) } }) { Text("Borrar", color = colors.error) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar") } })
-    }
 }
 
 @Composable

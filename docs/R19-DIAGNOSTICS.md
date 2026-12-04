@@ -2,6 +2,8 @@
 
 Base: `72ea0244d50c5ff20ec319a6be0055aa89455303`. Android `0.11.0`, versionCode `267`, unchanged. No changes to release/tag/Gradle/USSD/ETECSA protocols or R18.1 update eligibility, signature or checksum policy. The APK download entry point adds instrumentation around the original implementation only.
 
+> Historical R19 contract. R19.2 supersedes the public entry points and default opt-out: see [R19.2-EXPRESSIVE-ADAPTIVE.md](R19.2-EXPRESSIVE-ADAPTIVE.md). The retention, schema and explicit export approval continue to apply.
+
 ## Approved design
 
 - User: full-screen Diagnostics Center, theme roles, ExpressiveSwitch/ExpressiveButton, storage hero, connected period selector, empty/error states.

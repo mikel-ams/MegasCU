@@ -461,7 +461,7 @@ fun SettingsBottomSheet(
     SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
     var isDeveloperMode by remember { mutableStateOf(prefs.getBoolean("developer_mode_enabled", false)) }
-    var showDeveloperSheet by remember { mutableStateOf(false) }
+    var showDeveloperSheet by rememberSaveable { mutableStateOf(false) }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val settingsCardColor = MaterialTheme.colorScheme.r133Card
@@ -473,7 +473,7 @@ fun SettingsBottomSheet(
     var searchFocusPending by remember { mutableStateOf(false) }
     var searchAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var settingsOrigin by remember { mutableStateOf(Offset.Zero) }
-    var recentSearches by remember { mutableStateOf(R15SearchHistory.read(prefs)) }
+    var recentSearches by remember { mutableStateOf(R15SearchHistory.read(prefs).filterNot { normalizeSettingsText(it) == normalizeSettingsText("Diagnóstico y soporte") }) }
     fun rememberSearch(value: String) {
         recentSearches = R15SearchHistory.add(recentSearches, value)
         R15SearchHistory.write(prefs, recentSearches)
@@ -540,6 +540,7 @@ fun SettingsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = { searchFocusPending = false; searchActive = false; onDismiss() },
         sheetState = sheetState,
+        sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified,
         modifier = Modifier
             .fillMaxHeight()
             .then(
@@ -566,7 +567,9 @@ fun SettingsBottomSheet(
             navigateBack()
         }
         BackHandler(enabled = category != null || searching, onBack = backFromSheet)
-        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()
+        val paneState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        val settingsContent: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().clipToBounds()
             .onGloballyPositioned { settingsOrigin = it.positionInRoot() }) {
         Column(
             modifier = Modifier
@@ -1898,107 +1901,22 @@ fun SettingsBottomSheet(
                             }
                         )
                     }
-                if (showDeveloperSheet) {
-                    var devPage by rememberSaveable { mutableStateOf(R191DevPage.HUB) }
+                if (showDeveloperSheet && activePage) {
+                    var selectedDevPage by rememberSaveable { mutableStateOf(R191DevPage.HUB) }
                     var confirmDisableDev by rememberSaveable { mutableStateOf(false) }
                     fun leaveDevPage() {
-                        if (devPage == R191DevPage.HUB) showDeveloperSheet = false else devPage = R191DevPage.HUB
+                        if (selectedDevPage == R191DevPage.HUB) showDeveloperSheet = false else selectedDevPage = R191DevPage.HUB
                     }
                     val scope = rememberCoroutineScope()
                     var isWcagPaletteActive by remember { mutableStateOf(prefs.getBoolean("pref_use_wcag_palette", false)) }
-                    val devView = androidx.compose.ui.platform.LocalView.current
-                    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                    SideEffect {
-                        var parent = devView.parent
-                        while (parent != null) {
-                            if (parent is androidx.compose.ui.window.DialogWindowProvider) {
-                                val window = parent.window
-                                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-                                window.statusBarColor = android.graphics.Color.TRANSPARENT
-                                androidx.core.view.WindowCompat.getInsetsController(window, devView).isAppearanceLightStatusBars = !isDarkTheme
-                                break
-                            }
-                            parent = parent.parent
-                        }
-                    }
-
                     Dialog(
                         onDismissRequest = { leaveDevPage() },
-                        properties = DialogProperties(
-                            usePlatformDefaultWidth = false,
-                            decorFitsSystemWindows = false
-                        )
+                        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)
                     ) {
-                        Surface(
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.r133Page
-                        ) {
-                            Scaffold(
-                                containerColor = MaterialTheme.colorScheme.r133Page,
-                                topBar = {
-                                    TopAppBar(
-                                        title = {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Surface(
-                                                    shape = CircleShape,
-                                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                                    modifier = Modifier.size(38.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.BugReport,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(12.dp))
-                                                Column {
-                                                    Text(
-                                                        text = devPage.title,
-                                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 2
-                                                    )
-                                                    Text(
-                                                        text = if (devPage == R191DevPage.HUB) "Herramientas M3 Expressive" else "Desarrollo",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        navigationIcon = {
-                                            IconButton(onClick = { leaveDevPage() }) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                                    contentDescription = "Regresar"
-                                                )
-                                            }
-                                        },
-                                        actions = {
-                                            ExpressiveFilledTonalIconButton(
-                                                onClick = { confirmDisableDev = true },
-                                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                                )
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.PowerSettingsNew,
-                                                    contentDescription = "Desactivar modo prueba",
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        },
-                                        colors = TopAppBarDefaults.topAppBarColors(
-                                            containerColor = MaterialTheme.colorScheme.r133Page
-                                        )
-                                    )
-                                },
-                                contentWindowInsets = WindowInsets.statusBars
-                            ) { innerPadding ->
-                                var showDiagnosticTools by rememberSaveable { mutableStateOf(false) }
-                                if (showDiagnosticTools) DiagnosticsDialog(onDismiss = { showDiagnosticTools = false }, developer = true)
+                        R192DialogBars()
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.r133Page,
+                            contentColor = r133ReadableForeground(MaterialTheme.colorScheme.r133Page, MaterialTheme.colorScheme.onSurface)) {
+                            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                                 if (confirmDisableDev) AlertDialog(
                                     onDismissRequest = { confirmDisableDev = false },
                                     title = { Text("¿Desactivar desarrollo?") },
@@ -2012,21 +1930,16 @@ fun SettingsBottomSheet(
                                     }) { Text("Desactivar") } },
                                     dismissButton = { TextButton(onClick = { confirmDisableDev = false }) { Text("Cancelar") } }
                                 )
+                                R192DeveloperNavigation(selected = selectedDevPage,
+                                    simulation = prefs.getBoolean("pref_force_emulator_mode", false),
+                                    onSelect = { selectedDevPage = it }, onBack = { leaveDevPage() },
+                                    onClose = { showDeveloperSheet = false }, onDisable = { confirmDisableDev = true }) { devPage ->
+                                if (devPage == R191DevPage.DIAGNOSTICS) {
+                                    DiagnosticsWorkspace(onBack = { leaveDevPage() }, active = selectedDevPage == devPage)
+                                } else {
                                 val devScroll = key(devPage) { rememberScrollState() }
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(innerPadding)
-                                        .navigationBarsPadding()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                        .verticalScroll(devScroll)
-                                ) {
-                                    if (devPage == R191DevPage.HUB) {
-                                        R191DeveloperHub(prefs.getBoolean("pref_force_emulator_mode", false)) { destination ->
-                                            if (destination == R191DevPage.DIAGNOSTICS) showDiagnosticTools = true
-                                            else devPage = destination
-                                        }
-                                    } else R191DeveloperSection(devPage)
+                                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).verticalScroll(devScroll)) {
+                                    R191DeveloperSection(devPage)
                                     if (devPage == R191DevPage.ETECSA) R17EtecsaDeveloperOption(prefs)
                                     if (devPage == R191DevPage.THEME) {
                             Surface(
@@ -3024,36 +2937,14 @@ fun SettingsBottomSheet(
                                 }
                             }
                                     } // Laboratorios
-                                    if (devPage == R191DevPage.HUB) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            ExpressiveFilledTonalButton(
-                                onClick = { confirmDisableDev = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PowerSettingsNew,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Desactivar Opciones de Desarrollador",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                )
-                            }
-
-                                    } // HUB
                                     Spacer(Modifier.height(16.dp))
-                            }
-                        }
-                    }
+                                } // detail Column
+                                } // non-diagnostic detail
+                                } // developer navigation
+                            } // safe drawing
+                        } // Surface
+                    } // Dialog
                 }
-            }
 
                     if (category == SettingsCategory.Updates) {
             val isUpdateAvailableHeader = (lastCheckedResult?.isUpdateAvailable == true) || 
@@ -3066,94 +2957,19 @@ fun SettingsBottomSheet(
                      currentName = BuildConfig.VERSION_NAME
                  ))
 
-            Box(
-                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp)
-            ) {
-                Text(
-                    text = "Gestor de Actualizaciones",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = if (isUpdateAvailableHeader) 12.dp else 0.dp)
-                )
-                if (isUpdateAvailableHeader) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(top = 2.dp)
-                            .size(7.dp)
-                            .background(Color(0xFFE53935), CircleShape)
-                    )
-                }
-            }
-
+            Text("Gestor de Actualizaciones", modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = r133ReadableForeground(MaterialTheme.colorScheme.r133Page, MaterialTheme.colorScheme.primary))
             Card(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Gestor de Actualizaciones", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SystemUpdate,
-                                    contentDescription = "Actualizaciones",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Versión Instalada:",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Última comprobación:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = lastCheckTimeStr,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
+                    R192UpdateHero(checking = isCheckingUpdate, available = isUpdateAvailableHeader,
+                        lastResult = lastCheckedResult, lastCheck = lastCheckTimeStr)
                     Spacer(modifier = Modifier.height(12.dp))
-
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Switch for automatic 24h background checks
@@ -3269,9 +3085,6 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
                     }
                     if (category == SettingsCategory.Data) {
-            var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-            DiagnosticEntry("Diagnóstico y soporte", modifier = Modifier.searchAnchor("Diagnóstico y soporte", RoundedCornerShape(24.dp))) { showDiagnostics = true }
-            if (showDiagnostics) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
             Card(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Compartir MegasCU", RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
@@ -3506,6 +3319,37 @@ fun SettingsBottomSheet(
                 }
             }
         }
+        } // settingsContent
+        R192AdaptivePanes(Modifier.fillMaxWidth().weight(1f),
+            primary = {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ExpressiveDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text("Configuración", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    SettingsCategory.entries.forEach { destination ->
+                        val selected = destination == category
+                        val colors = MaterialTheme.colorScheme
+                        Surface(onClick = { searchActive = false; query = ""; openCategory(destination) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(20.dp),
+                            color = if (selected) colors.primaryContainer else colors.r133Card,
+                            contentColor = if (selected) colors.onPrimaryContainer else r133ReadableForeground(colors.r133Card, colors.onSurface)) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(destination.icon, null, Modifier.size(22.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(destination.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                    Text(destination.description, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    if (isDeveloperMode) {
+                        TextButton(onClick = { categoryName = null; searchActive = false; showDeveloperSheet = true }) { Text("Opciones de desarrollador") }
+                    }
+                }
+            },
+            secondary = { paneState.SaveableStateProvider("settings-body") { settingsContent() } },
+            compact = { paneState.SaveableStateProvider("settings-body") { settingsContent() } })
 }
     // Compose after Settings so the existing history sheet opens on top and Back restores the category.
     if (showSettingsChangelog) {
@@ -3705,7 +3549,6 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Updates, "Historial de cambios", "registro changelog versiones anteriores novedades"),
     SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),
     SettingsSearchEntry(SettingsCategory.Updates, "Buscar actualización al abrir la app", "inicio"),
-    SettingsSearchEntry(SettingsCategory.Data, "Diagnóstico y soporte", "diagnostico registro informe zip privacidad asistencia errores soporte"),
     SettingsSearchEntry(SettingsCategory.Data, "Compartir MegasCU", "compartir apk exportar"),
     SettingsSearchEntry(SettingsCategory.Data, "Borrar Datos de la App", "limpiar registros restablecer")
 )

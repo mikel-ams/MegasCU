@@ -69,7 +69,8 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
-                    "Diagnóstico y soporte: Centro privado a pantalla completa, vista previa del informe ZIP y visor cronológico. Retención local de hasta 90 días, limpieza periódica y validación de importaciones.",
+                    "Pantallas amplias y plegables: Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.",
+                    "Registro técnico local: Activo por defecto sin envío automático; conserva la preferencia explícita anterior y se puede desactivar desde Desarrollo.",
                     "Aplicaciones ETECSA: Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.",
                     "Avisos ETECSA: Modal interno de nuevas versiones verificadas, pendiente hasta la decisión del usuario, sin interrumpir otros flujos.",
                     "Inicio personalizable: Estilos Pure, Focus y Bento.",
@@ -77,7 +78,7 @@ object ChangelogRepository {
                     "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde, dos por fila y ancho adaptado al texto e historial oculto si está vacío.",
+                    "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde, distribución fluida según el espacio y el texto e historial oculto si está vacío.",
                     "Tarjeta ETECSA: Filas conectadas Expressive y chip de actualización.",
                     "Versionado: SemVer 2.0.0 y build independiente; compatibilidad con los tags históricos.",
                     "Interfaz Expressive: Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.",
@@ -85,7 +86,8 @@ object ChangelogRepository {
                     "Calendario y consumo: Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.",
                     "Planes, consultas y Consejos: Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.",
                     "Widgets y accesos directos: Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.",
-                    "Acerca de y PIN: Pantalla completa con acceso al historial e iconos por importe en Donaciones. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados."
+                    "Acerca de y PIN: Pantalla completa con historial, botones de redes con contraste, nuevo icono de Telegram y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.",
+                    "Gestor de actualizaciones: Cabecera tonal con versión, build, estado y última comprobación."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
                     "Consultas USSD: Tiempo de espera de 20 segundos, separación de 1,2 segundos y pausa tras fallos de red; reintentos limitados a consultas de lectura.",

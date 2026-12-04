@@ -10,7 +10,8 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 ## [0.11.0] - 2026-11-29 — Estable · Build 267 (candidata)
 
 ### Añadido
-- **Diagnóstico y soporte:** Centro privado de diagnóstico a pantalla completa, vista previa del informe ZIP y visor cronológico de soporte. Retención local de hasta 90 días, limpieza periódica y validación de importaciones.
+- **Pantallas amplias y plegables:** Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.
+- **Registro técnico local:** Activo por defecto sin envío automático; conserva la preferencia explícita anterior y se puede desactivar desde Desarrollo.
 - **Aplicaciones ETECSA:** Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.
 - **Avisos ETECSA:** Modal interno de nuevas versiones verificadas, con aviso pendiente hasta la decisión del usuario, sin interrumpir autenticación, USSD ni otros avisos prioritarios.
 - **Inicio personalizable:** Estilos Pure, Focus y Bento.
@@ -18,7 +19,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
 
 ### Cambiado
-- **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde, dos por fila y ancho adaptado al texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
+- **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
 - **Tarjeta ETECSA:** Superficie de Consumo y registros, filas conectadas Expressive, icono de gestor y chip de actualización; descarga e instalación manuales.
 - **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
 - **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.
@@ -26,7 +27,8 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Calendario y consumo:** Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.
 - **Planes, consultas y Consejos:** Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.
 - **Widgets y accesos directos:** Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.
-- **Acerca de y PIN:** Pantalla completa con acceso al historial e iconos por importe en Donaciones. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.
+- **Acerca de y PIN:** Pantalla completa con historial, botones de redes con contraste y nuevo icono de Telegram, y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.
+- **Gestor de actualizaciones:** Cabecera tonal con versión, build, estado y última comprobación.
 
 ### Corregido
 - **Consultas USSD:** Tiempo de espera de 20 segundos, separación de 1,2 segundos y pausa tras fallos de red; reintentos limitados a consultas de lectura.

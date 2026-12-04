@@ -599,7 +599,7 @@ fun ConsumoYRegistrosCard(
     usageHistory: List<UsageHistoryEntity>,
     planStatus: PlanStatusEntity? = null
 ) {
-    var isExpanded by remember { mutableStateOf(true) }
+    var isExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
@@ -640,8 +640,8 @@ fun ConsumoYRegistrosCard(
         }
     }
 
-    var selectedBarIndex by remember { mutableStateOf<Int?>(null) }
-    var isRegistrosExpanded by remember { mutableStateOf(false) }
+    var selectedBarIndex by androidx.compose.runtime.saveable.rememberSaveable(planStatus?.id, planStatus?.subscriptionId) { mutableStateOf<Int?>(null) }
+    var isRegistrosExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val recordsRotation by androidx.compose.animation.core.animateFloatAsState(
         if (isRegistrosExpanded) 180f else 0f, tween(ExpressiveMotion.Fade), label = "recordsArrow")
     val recordsRadius by androidx.compose.animation.core.animateDpAsState(

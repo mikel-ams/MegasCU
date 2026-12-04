@@ -58,7 +58,8 @@ internal object Diagnostics {
     @Synchronized fun start(ctx: Context) {
         if (context != null) return
         val app = ctx.applicationContext
-        _enabled.value = prefs(app).getBoolean("enabled", false)
+        // A missing preference uses the R19.2 local-only default; an explicit opt-out remains false.
+        _enabled.value = prefs(app).getBoolean("enabled", true)
         context = app
         scope.launch {
             try { maintain(app) } catch (e: CancellationException) { throw e }

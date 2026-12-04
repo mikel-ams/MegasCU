@@ -43,8 +43,11 @@ import compose.icons.fontawesomeicons.Brands
 import compose.icons.fontawesomeicons.brands.Facebook
 import compose.icons.fontawesomeicons.brands.Github
 import compose.icons.fontawesomeicons.brands.Instagram
-import compose.icons.fontawesomeicons.brands.Telegram
 import compose.icons.fontawesomeicons.brands.Whatsapp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import kotlinx.coroutines.delay
 
 private fun openR132Link(context: Context, url: String) {
@@ -90,9 +93,8 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 scrolledContainerColor = colors.r133Page, titleContentColor = pageForeground,
                 navigationIconContentColor = pageForeground),
             navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") } }) }) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(aboutScroll).verticalScroll(aboutScroll).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        val intro: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 R132AboutCard(containerOverride = colors.r16AboutApp) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.pointerInput(superSaiyan) { detectTapGestures(onPress = {
@@ -116,8 +118,12 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             if (devMode) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.BugReport, "Modo desarrollador") }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            R132SocialButton("Telegram", FontAwesomeIcons.Brands.Telegram, Modifier.weight(1f)) { openR132Link(context, "https://t.me/megascu_app") }
-                            R132SocialButton("GitHub", FontAwesomeIcons.Brands.Github, Modifier.weight(1f)) { openR132Link(context, repo) }
+                            R132SocialButton("Telegram", Modifier.weight(1f), icon = {
+                                Icon(painterResource(R.drawable.ic_telegram_modern), null, Modifier.size(20.dp))
+                            }) { openR132Link(context, "https://t.me/megascu_app") }
+                            R132SocialButton("GitHub", Modifier.weight(1f), icon = {
+                                Icon(FontAwesomeIcons.Brands.Github, null, Modifier.size(20.dp))
+                            }) { openR132Link(context, repo) }
                         }
                     }
                 }
@@ -141,26 +147,35 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             color = r133ReadableForeground(colors.r16AboutDeveloper, colors.onSurfaceVariant))
                     }
                 }
+            }
+        }
+        val support: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("SOPORTE", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge,
                         color = r133ReadableForeground(colors.r133Page, colors.primary), fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        var showDiagnostics by rememberSaveable { mutableStateOf(false) }
                         R132SupportRow(Icons.Rounded.History, "Historial de cambios", 0, onOpenChangelog)
                         R132SupportRow(Icons.Rounded.FavoriteBorder, "Donar", 1) { showDonations = true }
                         R132SupportRow(Icons.Rounded.StarBorder, "Dar una estrella en GitHub", 2) { openR132Link(context, repo) }
-                        R132SupportRow(Icons.Rounded.Lock, "Diagnóstico y soporte", 3) { showDiagnostics = true }
-                        R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios", 4) { openR132Link(context, "https://t.me/megascu_app") }
-                        R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 5) { showLicenses = true }
-                        if (showDiagnostics && destinationActive) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
+                        R132SupportRow(Icons.Rounded.Feedback, "Enviar comentarios", 3) { openR132Link(context, "https://t.me/megascu_app") }
+                        R132SupportRow(Icons.Rounded.Info, "Licencias de código abierto", 4) { showLicenses = true }
                     }
                 }
-            }
         }
+        R192AdaptivePanes(Modifier.fillMaxSize().padding(insets),
+            primary = { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { intro() } },
+            secondary = {
+                if (showDonations && destinationActive) R132DonationSheet(repo, onDismiss = { showDonations = false }, embedded = true)
+                else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { support() }
+            },
+            compact = {
+                Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(aboutScroll).verticalScroll(aboutScroll).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)) { intro(); support() }
+                if (showDonations && destinationActive) R132DonationSheet(repo, onDismiss = { showDonations = false })
+            })
     }
     }
     }
-    if (active && !showLicenses && showDonations) R132DonationSheet(repo = repo, onDismiss = { showDonations = false })
 }
 
 @Composable
@@ -174,14 +189,14 @@ private fun R132AboutCard(highlighted: Boolean = false, containerOverride: Color
 }
 
 @Composable
-private fun R132SocialButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun R132SocialButton(label: String, modifier: Modifier, icon: @Composable () -> Unit, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val oldForeground = r133ReadableForeground(colors.r16AboutAction, colors.onPrimaryContainer)
+    val foreground = if (colors.r133Page.luminance() < 0.45f) Color.Black else Color.White
+    val background = r192ContrastBackground(colors.primary, foreground)
     FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = oldForeground,
-            contentColor = colors.r16AboutAction),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = background, contentColor = foreground),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
-        Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label, textAlign = TextAlign.Center)
+        icon(); Spacer(Modifier.width(8.dp)); Text(label, textAlign = TextAlign.Center)
     }
 }
 
@@ -199,7 +214,7 @@ private fun R132SocialIcon(label: String, icon: ImageVector, onClick: () -> Unit
 private fun R132SupportRow(icon: ImageVector, label: String, index: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val top = if (index == 0) 24.dp else 5.dp
-    val bottom = if (index == 5) 24.dp else 5.dp
+    val bottom = if (index == 4) 24.dp else 5.dp
     val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     val rowHeight = 60.dp * scale
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().height(rowHeight),
@@ -217,14 +232,15 @@ private fun R132SupportRow(icon: ImageVector, label: String, index: Int, onClick
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
+private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boolean = false) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface,
-        shape = r17SheetShape, dragHandle = { ExpressiveDragHandle() }) {
+    BackHandler(enabled = embedded && selected == null, onBack = onDismiss)
+    val donationBody: @Composable () -> Unit = {
         val donationScroll = rememberScrollState()
-        Column(Modifier.fillMaxWidth().widthIn(max = 680.dp).r15AlphaEdges(donationScroll).verticalScroll(donationScroll).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(donationScroll).verticalScroll(donationScroll)
+            .then(if (embedded) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(72.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = colors.onPrimary, modifier = Modifier.size(34.dp)) } }
@@ -240,22 +256,18 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
                 }
             }
             R132DonationOption(500, "Invítame a una pizza", Icons.Rounded.LocalPizza, true, Modifier.fillMaxWidth()) { selected = 500 }
-            listOf(listOf(250, 1000), listOf(1500, 2000)).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { amount ->
-                        val (label, icon) = when (amount) {
-                            250 -> "Un pequeño apoyo" to Icons.Rounded.FavoriteBorder
-                            1000 -> "Regálame un refresco" to Icons.Rounded.LocalDrink
-                            1500 -> "Invítame a una merienda" to Icons.Rounded.Fastfood
-                            else -> "Invítame a comer algo rico" to Icons.Rounded.Restaurant
-                        }
-                        R132DonationOption(amount, label, icon, false, Modifier.weight(1f)) { selected = amount }
-                    }
-                }
-            }
+            R192DonationGrid(onSelect = { selected = it })
             Text("Las cantidades son sugerencias. Transfermóvil se abrirá para que completes la operación manualmente; MegasCU no realiza cobros ni confirma transferencias.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
+    if (embedded) Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
+            Text("Donaciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { donationBody() }
+    } else ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface,
+        shape = r17SheetShape, dragHandle = { ExpressiveDragHandle() }) { donationBody() }
     selected?.let { amount ->
         AlertDialog(onDismissRequest = { selected = null }, title = { Text("Apoyar con $amount CUP") },
             text = { Text("Se abrirá Transfermóvil. Comprueba los datos del destinatario y el importe antes de confirmar en esa aplicación. Si no tienes los datos de donación, consulta al desarrollador por sus canales oficiales.") },
@@ -267,13 +279,42 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit) {
 @Composable
 private fun R132DonationOption(amount: Int, label: String, icon: ImageVector, featured: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val container = if (featured) colors.primaryContainer else colors.r133Card
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(24.dp),
-        color = if (featured) colors.primaryContainer else colors.r133Card, contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface) {
+        color = container, contentColor = r133ReadableForeground(container, if (featured) colors.onPrimaryContainer else colors.onSurface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, null, tint = colors.primary, modifier = Modifier.size(28.dp))
+            Icon(icon, null, tint = r133ReadableForeground(container, colors.primary), modifier = Modifier.size(28.dp))
             if (featured) Text("SUGERENCIA PREFERIDA", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (!featured) Spacer(Modifier.weight(1f))
             Text("$amount CUP", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+/** Measure all four options at their actual column width, then give every card the maximum height. */
+@Composable
+private fun R192DonationGrid(onSelect: (Int) -> Unit) {
+    val options = listOf(Triple(250, "Un pequeño apoyo", Icons.Rounded.FavoriteBorder),
+        Triple(1000, "Regálame un refresco", Icons.Rounded.LocalDrink),
+        Triple(1500, "Invítame a una merienda", Icons.Rounded.Fastfood),
+        Triple(2000, "Invítame a comer algo rico", Icons.Rounded.Restaurant))
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val gap = 10.dp.roundToPx()
+        val columns = if (constraints.maxWidth >= 280.dp.roundToPx()) 2 else 1
+        val width = ((constraints.maxWidth - gap * (columns - 1)) / columns).coerceAtLeast(1)
+        fun measureOption(i: Int, probe: Boolean, height: Int? = null): androidx.compose.ui.layout.Placeable {
+            val (amount, label, icon) = options[i]
+            val measurable = subcompose("${if (probe) "probe" else "card"}-$i") {
+                R132DonationOption(amount, label, icon, false, Modifier.fillMaxWidth()) { onSelect(amount) }
+            }.single()
+            return measurable.measure(if (height == null) Constraints.fixedWidth(width) else Constraints.fixed(width, height))
+        }
+        val height = options.indices.maxOf { measureOption(it, true).height }
+        val cards = options.indices.map { measureOption(it, false, height) }
+        val rows = (options.size + columns - 1) / columns
+        layout(constraints.maxWidth, constraints.constrainHeight(rows * height + (rows - 1) * gap)) {
+            cards.forEachIndexed { i, card -> card.placeRelative((i % columns) * (width + gap), (i / columns) * (height + gap)) }
         }
     }
 }

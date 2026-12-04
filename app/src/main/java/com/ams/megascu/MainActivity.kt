@@ -537,16 +537,16 @@ fun MegasMainApp(
     val missingSimAlertSlot by viewModel.missingSimAlertSlot.collectAsStateWithLifecycle()
 
     val selectedSimSlot by viewModel.selectedSimSlot.collectAsStateWithLifecycle()
-    var showPlanesSheet by remember { mutableStateOf(false) }
-    var showGuideSheet by remember { mutableStateOf(false) }
+    var showPlanesSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showGuideSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showUssdTutorial by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
+    var showSettingsSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showSecuritySettings by remember { mutableStateOf(false) }
     var showSecurityPinGate by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
-    var showChangelogSheet by remember { mutableStateOf(false) }
+    var showAbout by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showChangelogSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showMatrixTerminal by remember { mutableStateOf(false) }
-    var showQuickActionSelector by remember { mutableStateOf(false) }
+    var showQuickActionSelector by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showStableReleaseDialog by remember { mutableStateOf(false) }
     var showWhatsNewDialog by remember { mutableStateOf(false) }
     val pullRefreshState = rememberPullToRefreshState()
@@ -800,6 +800,7 @@ fun MegasMainApp(
                 LocalGuidedAnchors provides guidedAnchors,
                 LocalGuidedCoach provides coachActive
             ) {
+            val homeRefreshContainer: @Composable (@Composable () -> Unit) -> Unit = { content ->
             PullToRefreshBox(
                 isRefreshing = isPullRefreshing,
                 onRefresh = refresh@{
@@ -840,10 +841,9 @@ fun MegasMainApp(
                         )
                     }
                 }
-            ) {
-                Scaffold(
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    topBar = {
+            ) { content() }
+            }
+            val homeTopBar: @Composable () -> Unit = {
                     val isDynamicColorActive = useDynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     val iconBgColor = if (isDynamicColorActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
                     val iconTintColor = if (isDynamicColorActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary
@@ -1013,8 +1013,8 @@ fun MegasMainApp(
                             containerColor = Color.Transparent
                         )
                     )
-                },
-                bottomBar = {
+                }
+                val homeBottomBar: @Composable () -> Unit = {
                     if (!isSimpleMode) {
                         MegasBottomBar(
                             onOpenPlanes = { showPlanesSheet = true },
@@ -1029,8 +1029,8 @@ fun MegasMainApp(
                             onShowAbout = { showAbout = true }
                         )
                     }
-                },
-                floatingActionButton = {
+                }
+                val homeSimpleFab: @Composable () -> Unit = {
                     if (isSimpleMode) {
                         SimpleModeRefreshFab(
                             onClick = refreshHome,
@@ -1040,27 +1040,8 @@ fun MegasMainApp(
                             refreshIndicatorType = refreshIndicatorType
                         )
                     }
-                },
-                containerColor = MaterialTheme.colorScheme.background
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier.fillMaxSize().hideFromGuidedCoach(),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 680.dp)
-                    ) {
-                        if (isSimpleMode) {
-                        // MODO SIMPLE: Solo bloque principal con tipografía grande y sin distracciones
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp)
-                                .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 24.dp)
-                        ) {
+                }
+                val homeSimpleResources: @Composable () -> Unit = {
                             com.ams.megascu.ui.components.SimplePriorityStatusCard(
                                 planStatus = planStatus,
                                 selectedSimSlot = selectedSimSlot,
@@ -1071,8 +1052,8 @@ fun MegasMainApp(
                                 onRefresh = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } },
                                 onOpenPlanes = { showPlanesSheet = true }
                             )
-
-                            // Loading Bar
+                }
+                val homeSimpleLoading: @Composable () -> Unit = {
                             AnimatedVisibility(visible = isRefreshing || ussdState is UssdUiState.Executing) {
                                 Column(
                                     modifier = Modifier
@@ -1110,14 +1091,8 @@ fun MegasMainApp(
                                     )
                                 }
                             }
-                        }
-                    } else {
-                        // MODO EXPERTO: Vista completa con gráficos y consultas
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = 4.dp)
-                        ) {
+                }
+                val homeExpertResources: @Composable () -> Unit = {
                             PriorityStatusCard(
                                 planStatus = planStatus,
                                 disableBlurEffects = disableBlurEffects,
@@ -1129,9 +1104,8 @@ fun MegasMainApp(
                                 onCalendarProgress = { calendarSheetProgress = it },
                                 onCardClick = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } }
                             )
-                        }
-
-                        // Loading Bar under Main Card when loading/refreshing
+                }
+                val homeExpertLoading: @Composable () -> Unit = {
                         AnimatedVisibility(visible = isRefreshing || ussdState is UssdUiState.Executing) {
                             Column(
                                 modifier = Modifier
@@ -1170,18 +1144,8 @@ fun MegasMainApp(
                                 )
                             }
                         }
-
-                        Box(modifier = Modifier.weight(1f)) {
-                            val r15HomeScroll = rememberScrollState()
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .r15AlphaEdges(r15HomeScroll)
-                                    .verticalScroll(r15HomeScroll)
-                                    .padding(horizontal = 16.dp)
-                            ) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                
+                }
+                val homeConsumption: @Composable () -> Unit = {
                                 UsageHistoryChart(
                                     usageHistory = usageHistory,
                                     planStatus = planStatus,
@@ -1191,10 +1155,8 @@ fun MegasMainApp(
                                     useAlternativeEstimator = useAlternativeUsageEstimator,
                                     onToggleAlternativeEstimator = { viewModel.setUseAlternativeUsageEstimator(it) }
                                 )
-
-                                Spacer(modifier = Modifier.height(24.dp))
-                                
-                                // Consultas Section
+                }
+                val homeOperations: @Composable () -> Unit = {
                                 ConsultasSection(
                                     modifier = Modifier.guidedAnchor(GuidedTarget.Queries, 24),
                                     planStatus = planStatus,
@@ -1231,14 +1193,23 @@ fun MegasMainApp(
                                     Spacer(Modifier.height(24.dp))
                                     EtecsaAppsCard(prefs, onOpenApp = { r18EtecsaRequestId = it })
                                 }
-                                Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
-                            }
-                            
-                        }
-                    }
                 }
-                }
-            }
+                R192HomeCommandCenter(
+                    simple = isSimpleMode,
+                    // Guided tours depend on the compact anchors and a single scroll path.
+                    allowSplit = !tourActive && !coachActive,
+                    busy = isAnyUssdRunning,
+                    refreshContainer = homeRefreshContainer,
+                    topBar = homeTopBar,
+                    bottomBar = homeBottomBar,
+                    simpleFab = homeSimpleFab,
+                    resources = { if (isSimpleMode) homeSimpleResources() else homeExpertResources() },
+                    loading = { if (isSimpleMode) homeSimpleLoading() else homeExpertLoading() },
+                    consumption = homeConsumption,
+                    operations = homeOperations,
+                    onOpenPlans = { showPlanesSheet = true },
+                    onRefresh = refreshHome
+                )
             }
         }
         }

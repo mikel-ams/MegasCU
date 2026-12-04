@@ -164,7 +164,7 @@ fun ConsultasSection(
         )
     }
 
-    var showAll by remember { mutableStateOf(false) }
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val expansionRotation by animateFloatAsState(if (showAll) 180f else 0f, tween(ExpressiveMotion.Fade), label = "queriesExpand")
 
     Column(modifier = modifier.fillMaxWidth()) {
