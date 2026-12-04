@@ -53,7 +53,8 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
             return UssdResult.Error(UssdErrorType.INVALID_RESPONSE, "La SIM cambió durante la consulta. Vuelve a actualizar.", UssdFailureReason.SIM_CHANGED)
         val result = try {
             executor.executeUssdSuspend(code, simSlot, allowDialFallback = false,
-                expectedSubscriptionId = subscriptionBefore, enforceSubscriptionIdentity = true)
+                expectedSubscriptionId = subscriptionBefore, enforceSubscriptionIdentity = true,
+                backgroundSync = source == UssdSource.BACKGROUND)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { return UssdResult.Error(UssdErrorType.UNKNOWN, "No se pudo ejecutar la consulta.", UssdFailureReason.TRANSMISSION) }
         if (result !is UssdResult.Success) return result
@@ -69,7 +70,8 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
         return try {
             val repository = (context.applicationContext as MegasApplication).repository
             repository.saveParsedData(parsed, result.response, simSlot = simSlot, recordDataSample = code == "*222*328#",
-                expectedSubscriptionId = subscriptionBefore, enforceSubscriptionIdentity = true)
+                expectedSubscriptionId = subscriptionBefore, enforceSubscriptionIdentity = true,
+                deferWidgetAndAlertUpdates = source == UssdSource.BACKGROUND)
             result
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { UssdResult.Error(UssdErrorType.UNKNOWN, "No se pudo guardar la consulta.", UssdFailureReason.STORAGE) }
@@ -79,6 +81,7 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
         val report = UssdBatchReport()
         val initial = SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
         for (code in codes.distinct()) {
+            if (source == UssdSource.BACKGROUND && !AutomaticUssdSync.backgroundAllowed(context)) break
             // A batch is bound to its original SIM. Do not mix resources from swapped cards.
             val result = if (initial != SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot))
                 UssdResult.Error(UssdErrorType.INVALID_RESPONSE, "La SIM cambió durante la actualización.", UssdFailureReason.SIM_CHANGED)

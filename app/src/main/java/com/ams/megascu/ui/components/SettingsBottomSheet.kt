@@ -112,7 +112,7 @@ fun SettingsBottomSheet(
     detectedSims: List<com.ams.megascu.data.ussd.SimOperatorDetails> = emptyList(),
     themeMode: String = "SYSTEM",
     isAmoledMode: Boolean = false,
-    syncIntervalHours: Int = 6,
+    syncIntervalHours: Int = com.ams.megascu.data.ussd.AutomaticUssdSync.DEFAULT_HOURS,
     lowDataThresholdMb: Long = 200L,
     onToggleSmsAlerts: (Boolean) -> Unit,
     onToggleDailyLimitAlerts: (Boolean) -> Unit = {},
@@ -1380,7 +1380,8 @@ fun SettingsBottomSheet(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = "Frecuencia de actualización en segundo plano (cada $syncIntervalHours hrs)",
+                                                text = if (syncIntervalHours == 0) "Solo al abrir · máximo una vez cada 2 h"
+                                                else "Cada $syncIntervalHours h. Se pausa con el ahorro de batería de Android.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                                             )
@@ -1392,17 +1393,30 @@ fun SettingsBottomSheet(
 
                                 val intervalOptions = listOf(
                                     SegmentOption(1, "1h"),
+                                    SegmentOption(2, "2h"),
                                     SegmentOption(3, "3h"),
                                     SegmentOption(6, "6h"),
                                     SegmentOption(12, "12h"),
                                     SegmentOption(24, "24h")
                                 )
                                 ConnectedSegmentedGroup(
-                                    items = intervalOptions,
+                                    items = intervalOptions.take(3),
                                     selectedValue = syncIntervalHours,
-                                    onItemSelected = { hours ->
-                                        onSelectSyncInterval(hours)
-                                    },
+                                    onItemSelected = onSelectSyncInterval,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ConnectedSegmentedGroup(
+                                    items = intervalOptions.drop(3),
+                                    selectedValue = syncIntervalHours,
+                                    onItemSelected = onSelectSyncInterval,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ConnectedSegmentedGroup(
+                                    items = listOf(SegmentOption(0, "Solo al abrir")),
+                                    selectedValue = syncIntervalHours,
+                                    onItemSelected = onSelectSyncInterval,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }

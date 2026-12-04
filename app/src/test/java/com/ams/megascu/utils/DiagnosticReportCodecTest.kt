@@ -54,6 +54,18 @@ class DiagnosticReportCodecTest {
         val valid = row(event = "DAILY_THRESHOLD").put("usageBytes", 100).put("limitBytes", 200).put("thresholdPercent", 85)
         assertEquals(85, DiagnosticReportCodec.parse(valid.toString()).getInt("thresholdPercent"))
     }
+    @Test fun validatesOptionalPowerMeasurements() {
+        val result = row(event = "UPDATE_CHECK_DONE")
+            .put("operation", "12345678-1234-1234-1234-123456789abc")
+            .put("durationMs", 600).put("processCpuMs", 25).put("deviceDischargeUah", 120)
+        assertEquals(120L, DiagnosticReportCodec.parse(result.toString()).getLong("deviceDischargeUah"))
+        val withoutCounter = JSONObject(result.toString()).apply { remove("deviceDischargeUah") }
+        assertFalse(DiagnosticReportCodec.parse(withoutCounter.toString()).has("deviceDischargeUah"))
+        for ((key, value) in listOf("processCpuMs" to -1, "deviceDischargeUah" to 0, "event" to "UPDATE_CHECK")) {
+            assertTrue(runCatching { DiagnosticReportCodec.parse(JSONObject(result.toString()).put(key, value).toString()) }.isFailure)
+        }
+    }
+
     @Test fun readsNewest200ByTimestampAndIgnoresSummaryText() = runBlocking {
         val rows = (1L..220L).map { row(time = it) }.reversed().toTypedArray()
         val result = DiagnosticReportCodec.read(zip(events(*rows), "resumen.txt" to "texto no confiable".toByteArray()).inputStream())

@@ -59,6 +59,13 @@ internal object DiagnosticReportCodec {
             require(obj.integer("usageBytes") >= 0 && obj.integer("limitBytes") >= 0)
             require(obj.integer("thresholdPercent") in 1..100)
         }
+        if (keys.any { it in DiagnosticPolicy.powerFields }) {
+            require("durationMs" in keys && event in setOf(Diagnostics.Event.USSD_OK, Diagnostics.Event.USSD_ERROR,
+                Diagnostics.Event.CANCELLED, Diagnostics.Event.UPDATE_CHECK_DONE, Diagnostics.Event.UPDATE_CHECK_CANCELLED, Diagnostics.Event.UPDATE_ERROR,
+                Diagnostics.Event.UPDATE_FOUND))
+            require(obj.integer("processCpuMs") >= 0)
+            if ("deviceDischargeUah" in keys) require(obj.integer("deviceDischargeUah") > 0)
+        }
         return obj
     }
 

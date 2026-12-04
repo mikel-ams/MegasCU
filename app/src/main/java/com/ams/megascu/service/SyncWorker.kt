@@ -1,6 +1,8 @@
 package com.ams.megascu.service
 
 import android.content.Context
+import com.ams.megascu.data.ussd.AutomaticUssdSync
+import com.ams.megascu.data.ussd.UssdSource
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.ams.megascu.data.db.MegasDatabase
@@ -17,7 +19,7 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.BACKGROUND)
+        if (!AutomaticUssdSync.backgroundAllowed(applicationContext)) return@withContext Result.success()
         try {
             val db = MegasDatabase.getDatabase(applicationContext)
             val planDao = db.planDao()
@@ -50,20 +52,33 @@ class SyncWorker(
             }
 
             var hasFailures = false
+            var ran = false
+            var saved = false
             for (simSlot in slotsToSync) {
                 if (isStopped) return@withContext Result.failure()
-                val report = UssdStatusSync(applicationContext, ussdExecutor, com.ams.megascu.data.ussd.UssdSource.BACKGROUND).run(listOf("*222#", "*222*328#"), simSlot)
+                if (!AutomaticUssdSync.claim(applicationContext, simSlot, foreground = false)) continue
+                if (!ran) com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.BACKGROUND)
+                ran = true
+                val report = UssdStatusSync(applicationContext, ussdExecutor, UssdSource.BACKGROUND).run(listOf("*222#", "*222*328#"), simSlot)
+                saved = saved || report.successful > 0
                 if (!report.isComplete) hasFailures = true
             }
 
             if (isStopped) return@withContext Result.failure()
 
-            // Actualizar Widgets y alertas
-            try {
-                MegasWidgetProvider.updateAllWidgets(applicationContext)
-            } catch (e: Exception) {
-                android.util.Log.e("MegasCU", "Unhandled exception", e)
+            if (!ran) return@withContext Result.success()
+
+            // The round persists each reply but only renders widgets once.
+            if (saved) {
+                try {
+                    MegasWidgetProvider.updateAllWidgets(applicationContext)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.e("MegasCU", "Widget refresh failed after USSD sync", e)
+                }
             }
+            if (!AutomaticUssdSync.backgroundAllowed(applicationContext)) return@withContext Result.success()
 
             // Verificar alertas de expiración y límites para cada SIM sincronizada
             val lowDataThresholdMb = prefs.getLong("low_data_threshold_mb", 200L)

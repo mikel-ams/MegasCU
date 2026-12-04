@@ -28,7 +28,7 @@ internal object UssdReliability {
 
 // These enums are the entire exported vocabulary. No raw USSD, SIM or response fields.
 internal enum class UssdQueryType { BALANCE, DATA_BALANCE, BONUS, MINUTES, SMS, RECHARGE_STATUS, OTHER }
-enum class UssdSource { MANUAL, BACKGROUND, WIDGET }
+enum class UssdSource { MANUAL, BACKGROUND, WIDGET, FOREGROUND }
 enum class UssdFailureReason { UNKNOWN, BUSY, INVALID_CODE, PERMISSION, NO_SIM, SIM_CHANGED, OTHER_OPERATOR,
     TIMEOUT, EMPTY_RESPONSE, UNRECOGNIZED_RESPONSE, CARRIER_REJECTED, SERVICE_UNAVAILABLE,
     MODEM_FAILURE, TRANSMISSION, UNSUPPORTED_ANDROID, STORAGE }

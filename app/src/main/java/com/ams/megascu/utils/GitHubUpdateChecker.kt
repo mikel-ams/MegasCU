@@ -65,7 +65,6 @@ object GitHubUpdateChecker {
         context: Context,
         repoOwnerAndName: String? = null
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
-        Diagnostics.record(Diagnostics.Event.UPDATE_CHECK)
         checkGate.run locked@{
             val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             val targetRepo = when {
@@ -85,8 +84,10 @@ object GitHubUpdateChecker {
                 )
             }
 
-            migrateUpdatePreferences(prefs)
+            val operation = Diagnostics.begin(Diagnostics.Event.UPDATE_CHECK)
+            var outcome = Diagnostics.Event.UPDATE_ERROR
             try {
+                migrateUpdatePreferences(prefs)
                 val inputs = collectReleasePages(MAX_RELEASES, MAX_PAGES) { page ->
                     parseReleaseInputs(readText("$apiUrl&page=$page", "application/vnd.github+json"))
                 }
@@ -105,6 +106,7 @@ object GitHubUpdateChecker {
                         ReleaseOutcome.INCOMPATIBLE -> "No hay releases compatibles con el canal instalado."
                         else -> null
                     }
+                    if (message == null) outcome = Diagnostics.Event.UPDATE_CHECK_DONE
                     return@locked UpdateCheckResult(isSuccess = message == null,
                         hasReleasesFound = selection.outcome != ReleaseOutcome.EMPTY, errorMessage = message)
                 }
@@ -130,20 +132,23 @@ object GitHubUpdateChecker {
                     putString(PREF_UPDATE_SHA256, checksum)
                     putString(PREF_UPDATE_ASSET_REVISION, identity.assetRevision)
                 }.apply()
-                Diagnostics.record(Diagnostics.Event.UPDATE_FOUND)
+                outcome = Diagnostics.Event.UPDATE_FOUND
                 UpdateCheckResult(isSuccess = true, isUpdateAvailable = true, isPrerelease = r.prerelease == true,
                     latestVersionName = identity.name, latestVersionCode = identity.code,
                     releaseTitle = r.title.ifBlank { r.tag }, changelog = r.body, apkDownloadUrl = identity.url,
                     releaseHtmlUrl = r.htmlUrl, publishedAt = formatPublishedDate(r.publishedAt),
                     apkSizeMb = apk.size / (1024f * 1024f), sha256Checksum = checksum, assetRevision = identity.assetRevision)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) {
-                Diagnostics.record(Diagnostics.Event.UPDATE_ERROR)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                outcome = Diagnostics.Event.UPDATE_CHECK_CANCELLED
+                throw e
+            } catch (e: Exception) {
                 android.util.Log.w("GitHubUpdateChecker", "No se pudo comprobar GitHub", e)
                 UpdateCheckResult(
                     isSuccess = false,
                     errorMessage = "No se pudo conectar con GitHub. Verifica tu conexión a internet (${e.localizedMessage ?: "error de red"})."
                 )
+            } finally {
+                Diagnostics.finish(operation, outcome)
             }
         }
     }

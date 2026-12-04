@@ -10,6 +10,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import com.ams.megascu.data.ussd.AutomaticUssdSync
 import androidx.work.WorkManager
 import com.ams.megascu.data.ussd.ParsedPlanData
 import com.ams.megascu.data.ussd.SimOperatorUtils
@@ -74,7 +75,7 @@ class MegasRepository(
     private val _dualSimEnabled = MutableStateFlow(prefs.getBoolean("pref_dual_sim_enabled", false))
     val dualSimEnabled: StateFlow<Boolean> = _dualSimEnabled
 
-    private val _syncIntervalHours = MutableStateFlow(prefs.getInt(PREF_SYNC_INTERVAL_HOURS, 6))
+    private val _syncIntervalHours = MutableStateFlow(AutomaticUssdSync.interval(context))
     val syncIntervalHours: StateFlow<Int> = _syncIntervalHours
 
     private val _lowDataThresholdMb = MutableStateFlow(prefs.getLong(PREF_LOW_DATA_THRESHOLD, 200L))
@@ -297,7 +298,7 @@ class MegasRepository(
         _coachMarkCompleted.value = false
         _quickActionCode.value = ""
         _quickActionLabel.value = ""
-        _syncIntervalHours.value = 6
+        _syncIntervalHours.value = AutomaticUssdSync.DEFAULT_HOURS
         _dataThresholdAlertEnabled.value = true
         _dataThresholdPercent.value = 80
         _expirationAlertDays.value = 5
@@ -345,9 +346,10 @@ class MegasRepository(
 
 
     fun setSyncIntervalHours(hours: Int) {
-        prefs.edit().putInt(PREF_SYNC_INTERVAL_HOURS, hours).apply()
-        _syncIntervalHours.value = hours
-        scheduleSyncWorker(hours)
+        val interval = AutomaticUssdSync.normalize(hours)
+        prefs.edit().putInt(AutomaticUssdSync.INTERVAL_KEY, interval).apply()
+        _syncIntervalHours.value = interval
+        scheduleSyncWorker(interval)
     }
 
     fun setLowDataThresholdMb(thresholdMb: Long) {
@@ -400,8 +402,12 @@ class MegasRepository(
         return if (minDiffMs != Long.MAX_VALUE) minDiffMs.coerceAtLeast(60_000L) else (hours * 3600_000L).coerceAtLeast(60_000L)
     }
 
-    fun scheduleSyncWorker(hours: Int) {
+    private fun scheduleSyncWorker(hours: Int) {
         try {
+            if (hours == 0) {
+                WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME_SYNC)
+                return
+            }
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
@@ -451,7 +457,8 @@ class MegasRepository(
     suspend fun saveParsedData(
         parsed: ParsedPlanData, rawResponse: String, simSlot: Int = 1,
         recordDataSample: Boolean = false, expectedSubscriptionId: Int? = null,
-        enforceSubscriptionIdentity: Boolean = false
+        enforceSubscriptionIdentity: Boolean = false,
+        deferWidgetAndAlertUpdates: Boolean = false
     ) {
         // The merged plan and its observation must commit together.
         database.withTransaction {
@@ -522,9 +529,12 @@ class MegasRepository(
             }
         }
 
+        if (deferWidgetAndAlertUpdates) return
         try {
             com.ams.megascu.widget.MegasWidgetProvider.updateAllWidgets(context)
             com.ams.megascu.service.DailyLimitAlertManager.checkAndNotify(context)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             android.util.Log.e("MegasCU", "Unhandled exception", e)
         }
@@ -578,7 +588,6 @@ class MegasRepository(
         private const val PREF_ONBOARDING_COMPLETE = "onboarding_complete_rc"
         private const val PREF_DARK_THEME = "dark_theme"
         private const val PREF_THEME_MODE = "theme_mode"
-        private const val PREF_SYNC_INTERVAL_HOURS = "sync_interval_hours"
         private const val PREF_LOW_DATA_THRESHOLD = "low_data_threshold_mb"
         private const val WORK_NAME_SYNC = "etecsa_background_sync"
     }

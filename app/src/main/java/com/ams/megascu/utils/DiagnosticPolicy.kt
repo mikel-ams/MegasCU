@@ -10,7 +10,8 @@ internal object DiagnosticPolicy {
     val periods = listOf(7, 30, 90)
     val requiredFields = setOf("time", "event", "session", "version", "build")
     val ussdFields = setOf("queryType", "source", "retryAttempt", "timeoutMs", "errorType", "failureReason")
-    val optionalFields = setOf("usageBytes", "limitBytes", "thresholdPercent", "operation", "durationMs") + ussdFields
+    val powerFields = setOf("processCpuMs", "deviceDischargeUah")
+    val optionalFields = setOf("usageBytes", "limitBytes", "thresholdPercent", "operation", "durationMs") + ussdFields + powerFields
     // Remove the entire boundary day rather than retain records older than 90 days.
     // This can shorten retention by less than one day.
     fun oldestDay(now: Long): Long = Math.floorDiv(now - 90 * DAY + DAY - 1, DAY)

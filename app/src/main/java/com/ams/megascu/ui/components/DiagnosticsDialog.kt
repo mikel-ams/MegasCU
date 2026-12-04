@@ -308,6 +308,8 @@ private fun diagnosticLabel(event: String): DiagnosticLabel = when (event) {
     "DAILY_ALERT" -> DiagnosticLabel("Aviso de consumo solicitado", "Alertas", Icons.Rounded.Notifications)
     "EXPIRATION_ALERT" -> DiagnosticLabel("Aviso de vencimiento solicitado", "Alertas", Icons.Rounded.Notifications)
     "IN_APP_ALERT" -> DiagnosticLabel("Error mostrado en la app", "Alertas", Icons.Rounded.Error, true)
+    "UPDATE_CHECK_CANCELLED" -> DiagnosticLabel("Comprobación cancelada", "Actualizaciones", Icons.Rounded.Close)
+    "UPDATE_CHECK_DONE" -> DiagnosticLabel("Comprobación terminada", "Actualizaciones", Icons.Rounded.Refresh)
     "UPDATE_CHECK" -> DiagnosticLabel("Comprobación de actualización", "Actualizaciones", Icons.Rounded.Refresh)
     "UPDATE_FOUND" -> DiagnosticLabel("Actualización detectada", "Actualizaciones", Icons.Rounded.Info)
     "UPDATE_NOTIFICATION" -> DiagnosticLabel("Notificación de actualización", "Actualizaciones", Icons.Rounded.Notifications)
@@ -363,6 +365,12 @@ private fun DiagnosticTimeline(rows: List<JSONObject>, imported: Boolean, busy: 
                             DiagnosticValue("Identificador", row.getString("event"))
                             DiagnosticValue("Versión y build", "${row.getString("version")} · ${row.getLong("build")}")
                             if (row.has("durationMs")) DiagnosticValue("Duración", "${row.getLong("durationMs")} ms")
+                            if (row.has("processCpuMs")) {
+                                DiagnosticValue("CPU del proceso", "${row.getLong("processCpuMs")} ms")
+                                val discharge = if (row.has("deviceDischargeUah"))
+                                    "${row.getLong("deviceDischargeUah") / 1000.0} mAh" else "Sin lectura de descarga"
+                                DiagnosticValue("Descarga del teléfono", discharge)
+                            }
                             if (row.has("queryType")) {
                                 DiagnosticValue("Consulta", when (row.getString("queryType")) {
                                     "BALANCE" -> "Saldo"; "DATA_BALANCE" -> "Datos móviles"; "BONUS" -> "Bonos"
@@ -370,7 +378,8 @@ private fun DiagnosticTimeline(rows: List<JSONObject>, imported: Boolean, busy: 
                                     else -> "Otra operación"
                                 })
                                 DiagnosticValue("Origen", when (row.getString("source")) {
-                                    "BACKGROUND" -> "Segundo plano"; "WIDGET" -> "Widget"; else -> "Manual"
+                                    "BACKGROUND" -> "Segundo plano"; "WIDGET" -> "Widget"
+                                    "FOREGROUND" -> "Al abrir"; else -> "Manual"
                                 })
                                 DiagnosticValue("Intento", if (row.getInt("retryAttempt") == 0) "Inicial" else "Reintento 1")
                                 DiagnosticValue("Tiempo límite de red", "${row.getLong("timeoutMs")} ms")

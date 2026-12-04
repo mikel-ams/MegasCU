@@ -725,6 +725,11 @@ fun MegasMainApp(
     val refreshAnchor = guidedAnchors.entries[GuidedTarget.Refresh]?.takeIf { it.bounds.width > 0 && it.bounds.height > 0 }
     val coachActive = onboardingComplete && !coachMarkCompleted && !showUssdTutorial &&
         !educationBlocked && refreshAnchor != null
+    val allowOpenSync = hasPhonePermission && !externalModalBlocked && !showUssdTutorial &&
+        coachMarkCompleted && onboardingComplete && guidedLifecycle == Lifecycle.State.RESUMED
+    LaunchedEffect(allowOpenSync, selectedSimSlot) {
+        if (allowOpenSync) viewModel.refreshWhenBackgroundPaused(selectedSimSlot)
+    }
     val r18EtecsaCanPresent = !r18EtecsaHardBlocked && guidedLifecycle == Lifecycle.State.RESUMED &&
         !coachActive && !isRefreshing && pendingAction == null && !r18EtecsaChecking
     LaunchedEffect(r18EtecsaVisible, r18EtecsaHardBlocked, r18EtecsaCanPresent, r18EtecsaRequestId,

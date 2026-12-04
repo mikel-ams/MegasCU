@@ -1,5 +1,8 @@
 package com.ams.megascu.ui.viewmodel
 
+import com.ams.megascu.data.ussd.AutomaticUssdSync
+import com.ams.megascu.data.ussd.UssdSource
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -487,6 +490,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var refreshJob: kotlinx.coroutines.Job? = null
 
+    internal suspend fun refreshWhenBackgroundPaused(simSlot: Int) {
+        if (_isRefreshing.value || _isIndividualQueryRunning.value || ussdExecutor.isBusy()) return
+        if (!AutomaticUssdSync.foregroundOnly(app)) return
+        _isRefreshing.value = true
+        try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val emulator = ussdExecutor.isEmulator()
+                if (!emulator && !com.ams.megascu.data.ussd.SimOperatorUtils
+                        .checkSimOperator(app, simSlot, false).isCubacel) return@withContext
+                if (AutomaticUssdSync.claim(app, simSlot, foreground = true)) {
+                    UssdStatusSync(app, ussdExecutor, UssdSource.FOREGROUND).run(UssdBatchReport.STATUS_CODES, simSlot)
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("MegasCU", "No se pudo actualizar al abrir", e)
+        } finally {
+            _isRefreshing.value = false
+        }
+    }
+
     fun refreshAllStatus(simSlot: Int = _selectedSimSlot.value) {
         com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.DATA_REFRESH)
         if (!checkSimOperatorCompatibility(simSlot)) {
@@ -506,6 +531,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val sync = UssdStatusSync(app, ussdExecutor)
                 val report = sync.run(UssdBatchReport.STATUS_CODES, simSlot)
+                if (report.isComplete) AutomaticUssdSync.noteManualRefresh(app, simSlot)
                 showRefreshResult(report, simSlot)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

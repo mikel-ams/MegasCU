@@ -272,7 +272,8 @@ class UssdExecutor(private val context: Context) {
         simSlot: Int = 1,
         allowDialFallback: Boolean = false,
         expectedSubscriptionId: Int? = null,
-        enforceSubscriptionIdentity: Boolean = false
+        enforceSubscriptionIdentity: Boolean = false,
+        backgroundSync: Boolean = false
     ): UssdResult {
         val cleanCode = ussdCode.trim()
         val isValidSyntax = cleanCode.isNotEmpty() &&
@@ -288,6 +289,10 @@ class UssdExecutor(private val context: Context) {
             "[ERR_CODE_105] El módem está ocupado. Vuelve a confirmar la operación.", UssdFailureReason.BUSY)
         var cooldown = UssdReliability.INTERVAL_MS
         try {
+            fun paused() = backgroundSync && !AutomaticUssdSync.backgroundAllowed(context)
+            fun pausedResult() = UssdResult.Error(UssdErrorType.BUSY,
+                "Sincronización en segundo plano pausada.", UssdFailureReason.BUSY)
+            if (paused()) return pausedResult()
             if (isEmulator()) return UssdResult.Success(simulateUssdResponse(cleanCode))
             fun changedSim() = initialSub != SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
             fun simChanged() = UssdResult.Error(UssdErrorType.INVALID_RESPONSE,
@@ -345,11 +350,10 @@ class UssdExecutor(private val context: Context) {
             val result: UssdResult = suspendCancellableCoroutine { continuation ->
                 val handler = Handler(Looper.getMainLooper())
                 val isHandled = AtomicBoolean(false)
+                val timeoutResult = UssdResult.Error(UssdErrorType.TIMEOUT,
+                    "[ERR_CODE_101] Tiempo de espera de la red Cubacel agotado (20s).", UssdFailureReason.TIMEOUT)
                 val timeoutRunnable = Runnable {
-                    if (isHandled.compareAndSet(false, true) && continuation.isActive) {
-                        continuation.resume(UssdResult.Error(UssdErrorType.TIMEOUT,
-                            "[ERR_CODE_101] Tiempo de espera de la red Cubacel agotado (20s).", UssdFailureReason.TIMEOUT))
-                    }
+                    if (isHandled.compareAndSet(false, true) && continuation.isActive) continuation.resume(timeoutResult)
                 }
                 fun complete(value: UssdResult) {
                     if (isHandled.compareAndSet(false, true)) {
@@ -357,20 +361,29 @@ class UssdExecutor(private val context: Context) {
                         if (continuation.isActive) continuation.resume(value)
                     }
                 }
-                handler.postDelayed(timeoutRunnable, timeoutMs)
                 continuation.invokeOnCancellation {
                     if (isHandled.compareAndSet(false, true)) handler.removeCallbacks(timeoutRunnable)
                 }
                 try {
                     if (!continuation.isActive) return@suspendCancellableCoroutine
                     if (changedSim()) { complete(simChanged()); return@suspendCancellableCoroutine }
+                    if (paused()) { complete(pausedResult()); return@suspendCancellableCoroutine }
+                    val sentAt = android.os.SystemClock.elapsedRealtime()
+                    handler.postDelayed(timeoutRunnable, timeoutMs)
+                    if (!continuation.isActive) {
+                        handler.removeCallbacks(timeoutRunnable)
+                        return@suspendCancellableCoroutine
+                    }
+                    fun pastDeadline() = android.os.SystemClock.elapsedRealtime() - sentAt >= timeoutMs
                     telephonyManager.sendUssdRequest(cleanCode, object : TelephonyManager.UssdResponseCallback() {
                         override fun onReceiveUssdResponse(telephonyManager: TelephonyManager?, request: String?, response: CharSequence?) {
+                            if (pastDeadline()) { complete(timeoutResult); return }
                             val value = response?.toString()?.trim()
                             complete(if (value.isNullOrEmpty()) UssdResult.Error(UssdErrorType.INVALID_RESPONSE,
                                 "[ERR_CODE_105] Respuesta USSD vacía.", UssdFailureReason.EMPTY_RESPONSE) else UssdResult.Success(value))
                         }
                         override fun onReceiveUssdResponseFailed(telephonyManager: TelephonyManager?, request: String?, failureCode: Int) {
+                            if (pastDeadline()) { complete(timeoutResult); return }
                             val rejected = failureCode == TelephonyManager.USSD_RETURN_FAILURE
                             val reason = when (failureCode) {
                                 TelephonyManager.USSD_RETURN_FAILURE -> UssdFailureReason.CARRIER_REJECTED

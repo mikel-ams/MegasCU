@@ -69,33 +69,30 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
+                    "Frecuencia de sincronización: Nuevas opciones de 2 horas y Solo al abrir en Ajustes.",
                     "Pantallas amplias y plegables: Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.",
-                    "Registro técnico local: Activo por defecto sin envío automático; conserva la preferencia explícita anterior y se puede desactivar desde Desarrollo.",
-                    "Aplicaciones ETECSA: Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.",
-                    "Avisos ETECSA: Modal interno de nuevas versiones verificadas, pendiente hasta la decisión del usuario, sin interrumpir otros flujos.",
                     "Inicio personalizable: Estilos Pure, Focus y Bento.",
                     "Guía interactiva: Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.",
                     "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde, distribución fluida según el espacio y el texto e historial oculto si está vacío.",
-                    "Tarjeta ETECSA: Filas conectadas Expressive y chip de actualización.",
-                    "Versionado: SemVer 2.0.0 y build independiente; compatibilidad con los tags históricos.",
+                    "Sincronización de saldo y datos: Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.",
+                    "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.",
+                    "Versionado: SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.",
                     "Interfaz Expressive: Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.",
                     "Bienvenida y Ajustes: Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.",
                     "Calendario y consumo: Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.",
                     "Planes, consultas y Consejos: Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.",
                     "Widgets y accesos directos: Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.",
-                    "Acerca de y PIN: Pantalla completa con historial, botones de redes con contraste, nuevo icono de Telegram y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.",
+                    "Acerca de y PIN: Pantalla completa con historial, botones de redes con contraste y nuevo icono de Telegram, y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.",
                     "Gestor de actualizaciones: Cabecera tonal con versión, build, estado y última comprobación."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
-                    "Consultas USSD: Tiempo de espera de 20 segundos, separación de 1,2 segundos y pausa tras fallos de red; reintentos limitados a consultas de lectura.",
-                    "Ajustes y soporte: Buscador compacto, sugerencias adaptables y segmentos uniformes en Acerca de.",
-                    "Descargas externas: Comprobación de enlaces, metadatos, versión y firma antes de ofrecer la instalación.",
+                    "Consultas USSD: El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.",
+                    "Ajustes y soporte: Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.",
                     "Compras: Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.",
                     "Restauración de widgets: Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.",
-                    "Actualizaciones: Selección por canal, build verificable y versión semántica; APK oficial inequívoco, comprobaciones coordinadas y revalidación de paquete, versión y firma fuera del hilo principal."
+                    "Actualizaciones: Selección por canal, build verificable y precedencia semántica; selección inequívoca del APK y comprobación de paquete, versión y firma. Comprobaciones coordinadas, sesiones de descarga independientes y revalidación fuera del hilo principal. Se conserva el indicador de descarga indeterminado."
                 ))
             )
         ),

@@ -10,17 +10,15 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 ## [0.11.0] - 2026-11-29 — Estable · Build 267 (candidata)
 
 ### Añadido
+- **Frecuencia de sincronización:** Nuevas opciones de 2 horas y Solo al abrir en Ajustes.
 - **Pantallas amplias y plegables:** Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.
-- **Registro técnico local:** Activo por defecto sin envío automático; conserva la preferencia explícita anterior y se puede desactivar desde Desarrollo.
-- **Aplicaciones ETECSA:** Catálogo opcional para consultar Transfermóvil y Servicios en Línea, con avisos de nuevas versiones y descarga manual sujeta a comprobaciones de seguridad.
-- **Avisos ETECSA:** Modal interno de nuevas versiones verificadas, con aviso pendiente hasta la decisión del usuario, sin interrumpir autenticación, USSD ni otros avisos prioritarios.
 - **Inicio personalizable:** Estilos Pure, Focus y Bento.
 - **Guía interactiva:** Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.
 - **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
 
 ### Cambiado
+- **Sincronización de saldo y datos:** Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.
 - **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
-- **Tarjeta ETECSA:** Superficie de Consumo y registros, filas conectadas Expressive, icono de gestor y chip de actualización; descarga e instalación manuales.
 - **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
 - **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.
 - **Bienvenida y Ajustes:** Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.
@@ -31,9 +29,8 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Gestor de actualizaciones:** Cabecera tonal con versión, build, estado y última comprobación.
 
 ### Corregido
-- **Consultas USSD:** Tiempo de espera de 20 segundos, separación de 1,2 segundos y pausa tras fallos de red; reintentos limitados a consultas de lectura.
+- **Consultas USSD:** El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.
 - **Ajustes y soporte:** Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.
-- **Descargas externas:** Comprobación de enlaces, metadatos, versión y firma antes de ofrecer la instalación.
 - **Compras:** Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.
 - **Restauración de widgets:** Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.
 - **Actualizaciones:** Selección por canal, build verificable y precedencia semántica; selección inequívoca del APK y comprobación de paquete, versión y firma. Comprobaciones coordinadas, sesiones de descarga independientes y revalidación fuera del hilo principal. Se conserva el indicador de descarga indeterminado.
