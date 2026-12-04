@@ -1212,7 +1212,6 @@ fun MegasMainApp(
                 )
             }
         }
-        }
 
         // Capa de oscurecimiento de fondo (atrás de hojas y diálogos)
         if (backgroundOverlayAlpha > 0.001f) {
