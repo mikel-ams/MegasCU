@@ -164,13 +164,14 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
     val rows by EtecsaEngine.rows.collectAsState()
     val authorized by EtecsaEngine.authorized.collectAsState()
     val checking by EtecsaEngine.checking.collectAsState()
+    val manualChecking by EtecsaEngine.manualChecking.collectAsState()
     val requestAlerts = rememberEtecsaAlertAuthorization()
     val nowMs = rememberR181EtecsaTime()
     val updateCount = rows.count { it.r18FreshUpdate(nowMs) }
     val subtitle = when {
         updateCount == 1 -> "1 actualización disponible"
         updateCount > 1 -> "$updateCount actualizaciones disponibles"
-        checking -> "Comprobando versiones…"
+        manualChecking -> "Comprobando versiones…"
         rows.size == EtecsaCatalog.apps.size && rows.all { r18Fresh(it.cache, nowMs) && it.installed.present && (it.comparison ?: -1) >= 0 } -> "Tus aplicaciones están al día"
         else -> "Descargas y avisos de nuevas versiones"
     }
@@ -207,7 +208,7 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                         EtecsaEngine.setAlerts(spec.id, !enabled)
                                         if (!enabled) requestAlerts()
                                     }, modifier = Modifier.size(48.dp)) {
-                                        Icon(if (enabled) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone,
+                                        Icon(if (enabled && authorized) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
                                             "Avisos de ${app.title}: ${when {
                                                 !enabled -> "desactivados"
                                                 !authorized -> "sin permiso de Android"
@@ -236,22 +237,20 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                             .clickable(role = Role.Button) { onOpenApp(spec.id) }, contentAlignment = Alignment.CenterStart) {
                                             Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer,
                                                 contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
-                                                Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                    Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(14.dp))
-                                                    Text("Nueva versión", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                                }
+                                                Text("Nueva versión", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     } else {
                                         Text(when {
-                                            checking -> "Comprobando…"
+                                            manualChecking -> "Comprobando…"
+                                            spec.id == EtecsaCatalog.services.id -> r193ServicesStatus(row, nowMs)
                                             row?.verified == true && !r18Fresh(row.cache, nowMs) -> "Datos guardados · Verificar"
                                             else -> row?.status ?: "Sin comprobar"
                                         },
                                             style = MaterialTheme.typography.labelSmall)
                                     }
-                                    if (row?.verified != true && row?.cache?.error != null) {
+                                    if (spec.id != EtecsaCatalog.services.id && row?.verified != true && row?.cache?.error != null) {
                                         Text("Consulta no verificada", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
@@ -279,10 +278,10 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                     if (last > 0L) Text("Última consulta: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}",
                         style = MaterialTheme.typography.labelSmall)
                 }
-                TextButton(onClick = { EtecsaEngine.requestRefresh() }, enabled = !checking) {
+                TextButton(onClick = { EtecsaEngine.requestRefresh(manual = true) }, enabled = !checking) {
                     Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (checking) "Comprobando…" else "Verificar ahora")
+                    Text(if (manualChecking) "Comprobando…" else "Verificar ahora")
                 }
             }
             if (!authorized && rows.any { it.alerts }) {
@@ -315,6 +314,7 @@ private fun EtecsaDiagnostics(requestAlerts: () -> Unit) {
     val rows by EtecsaEngine.rows.collectAsState()
     val authorized by EtecsaEngine.authorized.collectAsState()
     val checking by EtecsaEngine.checking.collectAsState()
+    val manualChecking by EtecsaEngine.manualChecking.collectAsState()
     val next = nextEtecsaDaily(ZonedDateTime.now(), EtecsaScheduler.completedDay())
     fun date(time: Long) = if (time <= 0) "Sin registro" else DateFormat.getDateTimeInstance().format(Date(time))
     val text = buildString {
@@ -336,7 +336,7 @@ private fun EtecsaDiagnostics(requestAlerts: () -> Unit) {
     }
     Text("Diagnóstico de actualizaciones", style = MaterialTheme.typography.titleSmall)
     Text(text.trim(), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = { EtecsaEngine.requestRefresh() }, enabled = !checking) { Text(if (checking) "Comprobando…" else "Verificar ahora") }
+    TextButton(onClick = { EtecsaEngine.requestRefresh(manual = true) }, enabled = !checking) { Text(if (manualChecking) "Comprobando…" else "Verificar ahora") }
     TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Copiar diagnóstico") }
     TextButton(onClick = { EtecsaEngine.clearCache() }, enabled = !checking) { Text("Limpiar caché ETECSA") }
     TextButton(onClick = requestAlerts) { Text("Autorizar avisos") }

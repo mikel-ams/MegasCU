@@ -87,6 +87,8 @@ internal object EtecsaEngine {
     val authorized = _authorized.asStateFlow()
     private val _checking = MutableStateFlow(false)
     val checking = _checking.asStateFlow()
+    private val _manualChecking = MutableStateFlow(false)
+    val manualChecking = _manualChecking.asStateFlow()
     @Volatile private var initialized = false
     private var lastEnabled = false
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -146,9 +148,9 @@ internal object EtecsaEngine {
             } finally { mutex.unlock() }
         }
     }
-    @Synchronized fun requestRefresh() {
+    @Synchronized fun requestRefresh(manual: Boolean = false) {
         if (!enabled() || launchJob?.isActive == true) return
-        launchJob = app.appScope.launch { refresh() }
+        launchJob = app.appScope.launch { refresh(manual = manual) }
     }
     fun alerts(appId: String) = storage.getBoolean("alert_$appId", true)
     fun setAlerts(appId: String, value: Boolean) {
@@ -170,10 +172,11 @@ internal object EtecsaEngine {
         }
     }
     // false = busy or failed; daily worker may retry. No time-based cooldown at launch.
-    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun refresh(manual: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         if (!enabled() || !mutex.tryLock()) return@withContext false
         _checking.value = true
         try {
+            _manualChecking.value = manual
             publish()
             var success = true
             for (spec in EtecsaCatalog.apps) {
@@ -201,7 +204,11 @@ internal object EtecsaEngine {
                 publish()
             }
             success
-        } finally { _checking.value = false; mutex.unlock() }
+        } finally {
+            _manualChecking.value = false
+            _checking.value = false
+            mutex.unlock()
+        }
     }
 }
 internal object EtecsaNotices {

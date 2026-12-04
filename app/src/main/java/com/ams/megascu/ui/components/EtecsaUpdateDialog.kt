@@ -122,7 +122,7 @@ internal fun EtecsaUpdateDialog(spec: EtecsaApp, prefs: SharedPreferences, visib
                     contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val installed = when {
-                            presented?.installed?.known != true -> "No verificable"
+                            presented?.installed?.known != true -> if (spec.id == EtecsaCatalog.services.id) "Desconocida" else "No verificable"
                             !presented.installed.present -> "No instalada"
                             else -> presented.installed.version?.let { "v${it.trimStart('v', 'V')}" } ?: "Desconocida"
                         }
@@ -151,10 +151,12 @@ internal fun EtecsaUpdateDialog(spec: EtecsaApp, prefs: SharedPreferences, visib
                     Text("Firma APK comprobada y compatible con la identidad de confianza disponible. Android realizará la validación final.",
                         style = MaterialTheme.typography.bodySmall)
                 } else if (!native) {
-                    Text("No se ha confirmado una versión reciente o falta una identidad de firma confiable. Abre la página oficial para continuar.",
+                    Text(if (spec.id == EtecsaCatalog.services.id) "Descarga desde la página oficial de ETECSA."
+                        else "No se ha confirmado una versión reciente o falta una identidad de firma confiable. Abre la página oficial para continuar.",
                         style = MaterialTheme.typography.bodySmall)
                 } else {
-                    Text("La descarga se comprobará con la firma instalada. Esta comprobación local no certifica el origen oficial de la firma.",
+                    Text(if (spec.id == EtecsaCatalog.services.id) "Se comprobará la compatibilidad de la firma con la aplicación instalada antes de ofrecer la instalación."
+                        else "La descarga se comprobará con la firma instalada. Esta comprobación local no certifica el origen oficial de la firma.",
                         style = MaterialTheme.typography.bodySmall)
                 }
                 error?.let {
