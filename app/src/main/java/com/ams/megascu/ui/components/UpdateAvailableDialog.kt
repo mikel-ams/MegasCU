@@ -254,7 +254,7 @@ fun UpdateAvailableDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isSimulation) "SIMULADOR DE ACTUALIZACIÓN" else if (updateResult.isPrerelease) "VERSIÓN PRELIMINAR DETECTADA" else "NUEVA VERSIÓN DETECTADA",
+                            text = if (isSimulation) "SIMULADOR DE ACTUALIZACIÓN" else "NUEVA VERSIÓN · ${com.ams.megascu.utils.UpdateChannel.versionLabel(updateResult.latestVersionName).uppercase()}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp
@@ -506,7 +506,7 @@ fun UpdateAvailableDialog(
 
                             ExpressiveTextButton(
                                 onClick = {
-                                    if (!isSimulation) {
+                                    if (!isSimulation && GitHubUpdateChecker.isCurrentResult(context, updateResult)) {
                                         val prefs = context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
                                         GitHubUpdateChecker.dismiss(prefs, updateResult)
                                     }

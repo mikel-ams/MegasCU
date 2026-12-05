@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ams.megascu.BuildConfig
 import com.ams.megascu.utils.UpdateCheckResult
+import com.ams.megascu.utils.UpdateChannel
 
 @Composable
 internal fun R192InstalledVersionCard(modifier: Modifier = Modifier) {
@@ -26,11 +27,20 @@ internal fun R192InstalledVersionCard(modifier: Modifier = Modifier) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(26.dp)) }
                 }
             }
-            Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
-            Surface(shape = CircleShape, color = colors.r133Raised,
-                contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
-                Text("Build ${BuildConfig.VERSION_CODE}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelLarge)
+            Text(BuildConfig.VERSION_NAME, style = if (BuildConfig.VERSION_NAME.length > 10) MaterialTheme.typography.headlineLarge
+                else MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(shape = CircleShape, color = colors.r133Raised,
+                    contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
+                    Text("Build ${BuildConfig.VERSION_CODE}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge)
+                }
+                if (BuildConfig.INTERNAL_BUILD) {
+                    Surface(shape = CircleShape, color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
+                        Text("DEV · Compilación interna", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                } else Text("Versión ${UpdateChannel.versionLabel(BuildConfig.VERSION_NAME)}", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -41,11 +51,12 @@ internal fun R192UpdateStatus(checking: Boolean, available: Boolean, lastResult:
     val colors = MaterialTheme.colorScheme
     val failed = !checking && lastResult?.isSuccess == false
     val state = when {
-        checking -> "Comprobando repositorio…"
+        checking -> "Comprobando GitHub…"
         failed -> if (available) "Actualización detectada · última comprobación fallida" else "No se pudo completar la comprobación"
         available -> "Nueva versión disponible"
-        lastResult?.isSuccess == true && lastResult.hasReleasesFound -> "Sin actualización disponible"
-        lastResult?.isSuccess == true -> "No se encontraron releases elegibles"
+        lastResult?.waitingForStable == true -> "Esperando una versión estable compatible"
+        lastResult?.isSuccess == true && lastResult.hasReleasesFound -> "Estás al día en tu canal"
+        lastResult?.isSuccess == true -> "No hay versiones públicas disponibles"
         else -> "Estado pendiente de comprobar"
     }
     val statusColor = if (failed) colors.errorContainer else colors.r133Raised

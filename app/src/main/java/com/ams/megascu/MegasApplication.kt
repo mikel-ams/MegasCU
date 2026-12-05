@@ -37,6 +37,10 @@ class MegasApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.INTERNAL_BUILD) runCatching {
+            androidx.core.app.NotificationManagerCompat.from(this)
+                .cancel(com.ams.megascu.service.UpdateNotificationHelper.NOTIFICATION_ID)
+        }
         try {
             com.ams.megascu.utils.Diagnostics.start(this)
         } catch (_: Exception) {

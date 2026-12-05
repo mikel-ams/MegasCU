@@ -569,9 +569,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _hasPendingUpdateBadge = MutableStateFlow(false)
     val hasPendingUpdateBadge: StateFlow<Boolean> = _hasPendingUpdateBadge
+    private val updatePrefs = app.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE)
+    private val updatePreferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == GitHubUpdateChecker.PREF_UPDATE_CHANNEL) _updateCheckResult.value = null
+        if (key == null || key == GitHubUpdateChecker.PREF_UPDATE_CHANNEL || key == GitHubUpdateChecker.PREF_UPDATE_AVAILABLE ||
+            key == GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE) refreshPendingUpdateBadge()
+    }
 
     init {
         refreshPendingUpdateBadge()
+        updatePrefs.registerOnSharedPreferenceChangeListener(updatePreferenceListener)
+    }
+
+    override fun onCleared() {
+        updatePrefs.unregisterOnSharedPreferenceChangeListener(updatePreferenceListener)
+        super.onCleared()
     }
 
     fun refreshPendingUpdateBadge() {
@@ -643,7 +655,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissUpdateDialog() {
         val currentResult = _updateCheckResult.value
-        if (currentResult != null && currentResult.isUpdateAvailable) {
+        if (currentResult != null && GitHubUpdateChecker.isCurrentResult(app, currentResult)) {
             val prefs = app.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE)
             GitHubUpdateChecker.dismiss(prefs, currentResult)
         }

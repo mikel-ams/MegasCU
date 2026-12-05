@@ -604,7 +604,7 @@ fun MegasMainApp(
         }
     }
     var useWavyProgress by remember {
-        val dev = prefs.getBoolean("developer_mode_enabled", false)
+        val dev = com.ams.megascu.utils.DeveloperPreferences.enabled(prefs)
         val wavy = prefs.getBoolean("pref_use_wavy_progress", false)
         mutableStateOf(dev && wavy)
     }
@@ -612,8 +612,8 @@ fun MegasMainApp(
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key == "pref_use_wavy_progress" || key == "developer_mode_enabled") {
-                val dev = p.getBoolean("developer_mode_enabled", false)
+            if (key == "pref_use_wavy_progress" || key == com.ams.megascu.utils.DeveloperPreferences.key) {
+                val dev = com.ams.megascu.utils.DeveloperPreferences.enabled(p)
                 val wavy = p.getBoolean("pref_use_wavy_progress", false)
                 useWavyProgress = dev && wavy
             } else if (key == "pref_refresh_indicator_type") {

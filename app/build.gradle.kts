@@ -20,6 +20,18 @@ android {
     versionCode = 267
     versionName = "0.11.0"
 
+    // Release workflow overrides are recorded in build.json; local builds keep the committed defaults.
+    val releaseVersion = providers.environmentVariable("MEGASCU_RELEASE_VERSION").orNull
+    val releaseCode = providers.environmentVariable("MEGASCU_RELEASE_CODE").orNull
+    require((releaseVersion == null) == (releaseCode == null)) { "Incomplete release version override" }
+    if (releaseVersion != null && releaseCode != null) {
+      versionName = releaseVersion
+      versionCode = releaseCode.toInt().also { require(it > 0) }
+    }
+    val internalBuild = providers.environmentVariable("MEGASCU_INTERNAL_BUILD").orNull == "true"
+    require(!internalBuild || (releaseVersion != null && releaseCode != null && releaseVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+-dev\\.[0-9]+")))) { "Invalid internal version" }
+    require(internalBuild || releaseVersion?.contains("-dev.") != true) { "DEV cannot be built as public" }
+    buildConfigField("boolean", "INTERNAL_BUILD", internalBuild.toString())
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

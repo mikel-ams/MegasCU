@@ -16,7 +16,7 @@ internal data class ReleaseChoice(val release: ReleaseInput, val selected: Megas
 }
 internal enum class ReleaseOutcome { UPDATE, CURRENT, EMPTY, INVALID, INCOMPATIBLE }
 internal data class ReleaseSelection(val outcome: ReleaseOutcome, val chosen: ReleaseChoice?,
-    val eligible: Set<ReleaseIdentity>, val invalid: Int)
+    val eligible: Set<ReleaseIdentity>, val invalid: Int, val history: List<ReleaseChoice> = emptyList())
 internal object ReleaseSelector {
     private fun trustedAsset(repo: String, tag: String, asset: MegasReleaseContract.Asset): Boolean = runCatching {
         val u = URI(asset.url)
@@ -30,13 +30,14 @@ internal object ReleaseSelector {
             (u.port == -1 || u.port == 443) && u.rawQuery == null && u.fragment == null &&
             u.path == "/$repo/releases/tag/${r.tag}"
     }.getOrDefault(false)
-    fun select(releases: List<ReleaseInput>, repo: String, installed: MegasReleaseContract.Identity): ReleaseSelection {
+    fun select(releases: List<ReleaseInput>, repo: String, installed: MegasReleaseContract.Identity,
+        channel: UpdateChannel = UpdateChannel.forInstalled(installed.version)): ReleaseSelection {
         var invalid = 0
         var published = 0
         var invalidFuture = false
         fun couldBeNewer(r: ReleaseInput): Boolean {
             val v = MegasReleaseContract.version(r.tag) ?: return true
-            if (!MegasReleaseContract.channelAllows(v.version, installed.version)) return false
+            if (!channel.allows(v.version)) return false
             val build = v.build ?: MegasReleaseContract.fromTitle(r.title)?.build
             return v.version > installed.version || (v.version.compareTo(installed.version) == 0 && (build ?: Int.MAX_VALUE) > (installed.build ?: 0))
         }
@@ -56,9 +57,10 @@ internal object ReleaseSelector {
         val unique = valid.groupBy { it.identity.code }.filterValues { it.size == 1 }.values.flatten()
         invalid += valid.size - unique.size
         if (valid.groupBy { it.identity.code }.any { (_, group) -> group.size > 1 && group.any { couldBeNewer(it.release) } }) invalidFuture = true
-        val eligible = unique.filter { MegasReleaseContract.eligible(it.selected.identity, installed) }
-        val chosen = eligible.maxWithOrNull(compareBy<ReleaseChoice> { it.selected.identity.version }.thenBy { it.identity.code })
-        val compatibleCurrent = unique.any { MegasReleaseContract.channelAllows(it.selected.identity.version, installed.version) &&
+        val eligible = unique.filter { MegasReleaseContract.eligible(it.selected.identity, installed, channel) }
+        val order = compareBy<ReleaseChoice> { it.selected.identity.version }.thenBy { it.identity.code }
+        val chosen = eligible.maxWithOrNull(order)
+        val compatibleCurrent = unique.any { channel.allows(it.selected.identity.version) &&
             it.identity.code <= (installed.build ?: 0) && it.selected.identity.version <= installed.version }
         val outcome = when {
             chosen != null -> ReleaseOutcome.UPDATE
@@ -68,7 +70,11 @@ internal object ReleaseSelector {
             unique.isNotEmpty() -> ReleaseOutcome.INCOMPATIBLE
             else -> ReleaseOutcome.INVALID
         }
-        return ReleaseSelection(outcome, chosen, eligible.map { it.identity }.toSet(), invalid)
+        // History is not an installation entitlement; keep stable entries even in a beta-heavy catalogue.
+        val sorted = unique.sortedWith(order.reversed())
+        val history = sorted.filter { it.selected.identity.version.pre.isEmpty() }.take(40) +
+            sorted.filter { it.selected.identity.version.pre.isNotEmpty() }.take(40)
+        return ReleaseSelection(outcome, chosen, eligible.map { it.identity }.toSet(), invalid, history.sortedWith(order.reversed()))
     }
 }
 

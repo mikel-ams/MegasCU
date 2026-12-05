@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.luminance
 import com.ams.megascu.BuildConfig
 import com.ams.megascu.utils.GitHubUpdateChecker
 import com.ams.megascu.utils.UpdateCheckResult
+import com.ams.megascu.utils.UpdateChannel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,13 +167,29 @@ fun SettingsBottomSheet(
     val coroutineScope = rememberCoroutineScope()
     var preparingApk by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var isChangingUpdateChannel by remember { mutableStateOf(false) }
     var autoUpdateCheck by remember { mutableStateOf(prefs.getBoolean(GitHubUpdateChecker.PREF_AUTO_UPDATE_CHECK, true)) }
     var checkUpdatesOnLaunch by remember { mutableStateOf(prefs.getBoolean(GitHubUpdateChecker.PREF_CHECK_UPDATES_ON_LAUNCH, true)) }
-    var lastCheckTimeStr by remember { mutableStateOf(GitHubUpdateChecker.getFormattedLastCheck(context)) }
+    var updateRevision by remember { mutableStateOf(0) }
     var updateResultToShow by remember { mutableStateOf<UpdateCheckResult?>(null) }
     var lastCheckedResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
-    var showUpToDateDialog by remember { mutableStateOf(false) }
-    var updateErrorMessage by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key.startsWith("pref_update_") || key == GitHubUpdateChecker.PREF_LAST_UPDATE_CHECK_TIME) updateRevision++
+            if (key == null || key == GitHubUpdateChecker.PREF_UPDATE_CHANNEL) {
+                lastCheckedResult = null
+                updateResultToShow = null
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val updateChannel = remember(updateRevision) { GitHubUpdateChecker.channel(context) }
+    val cachedUpdate = remember(updateRevision) { GitHubUpdateChecker.cachedResult(context) }
+    val lastCheckTimeStr = remember(updateRevision) { GitHubUpdateChecker.getFormattedLastCheck(context) }
+    val updateHistory = remember(updateRevision, updateChannel) { GitHubUpdateChecker.releaseHistory(context, updateChannel) }
+    val persistedUpdateStatus = remember(updateRevision) { GitHubUpdateChecker.lastStatus(context) }
+    val updateStatus = lastCheckedResult?.takeIf { !it.isSuccess } ?: persistedUpdateStatus ?: lastCheckedResult
     var showMaterialIconsSheet by remember { mutableStateOf(false) }
     var showWcagInspectorSheet by remember { mutableStateOf(false) }
     var showLoadingIndicatorsLab by remember { mutableStateOf(false) }
@@ -181,26 +198,31 @@ fun SettingsBottomSheet(
     var showSettingsChangelog by remember { mutableStateOf(false) }
 
     fun performUpdateCheck() {
+        if (isCheckingUpdate || isChangingUpdateChannel) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         isCheckingUpdate = true
-        updateErrorMessage = null
         coroutineScope.launch {
-            val result = GitHubUpdateChecker.checkForUpdates(context)
-            isCheckingUpdate = false
-            val effectiveResult = if (result.isUpdateAvailable && !GitHubUpdateChecker.isCurrentResult(context, result))
-                GitHubUpdateChecker.cachedResult(context) ?: UpdateCheckResult(isSuccess = false, errorMessage = "La comprobación cambió. Verifica de nuevo.")
-            else result
-            lastCheckedResult = effectiveResult
-            lastCheckTimeStr = GitHubUpdateChecker.getFormattedLastCheck(context)
-            if (effectiveResult.isSuccess) {
-                if (effectiveResult.isUpdateAvailable) {
-                    updateResultToShow = effectiveResult
-                } else {
-                    showUpToDateDialog = true
-                }
-            } else {
-                updateErrorMessage = effectiveResult.errorMessage
-            }
+            try {
+                val result = GitHubUpdateChecker.checkForUpdates(context)
+                lastCheckedResult = if (result.isUpdateAvailable && !GitHubUpdateChecker.isCurrentResult(context, result))
+                    GitHubUpdateChecker.cachedResult(context) ?: UpdateCheckResult(isSuccess = false, errorMessage = "La comprobación cambió. Verifica de nuevo.")
+                else result
+                updateRevision++
+            } finally { isCheckingUpdate = false }
+        }
+    }
+
+    fun selectUpdateChannel(value: UpdateChannel) {
+        if (isCheckingUpdate || isChangingUpdateChannel || value == updateChannel) return
+        isChangingUpdateChannel = true
+        coroutineScope.launch {
+            try {
+                GitHubUpdateChecker.changeChannel(context, value)
+                lastCheckedResult = null
+                updateResultToShow = null
+                updateRevision++
+            } finally { isChangingUpdateChannel = false }
+            performUpdateCheck()
         }
     }
 
@@ -333,67 +355,6 @@ fun SettingsBottomSheet(
         )
     }
 
-    if (showUpToDateDialog) {
-        val hasReleases = lastCheckedResult?.hasReleasesFound ?: true
-        AlertDialog(
-            onDismissRequest = { showUpToDateDialog = false },
-            modifier = Modifier.expressiveModalEntrance(),
-            icon = {
-                Icon(
-                    imageVector = if (hasReleases) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            },
-            title = {
-                Text(if (hasReleases) "¡Estás al día!" else "Sin versiones en GitHub")
-            },
-            text = {
-                Text(
-                    text = if (hasReleases) {
-                        "Tienes instalada la versión más reciente de MegasCU v${BuildConfig.VERSION_NAME}. No hay nuevas actualizaciones en GitHub."
-                    } else {
-                        "El repositorio '${GitHubUpdateChecker.DEFAULT_REPO}' no cuenta con publicaciones públicas en GitHub actualmente. Tienes instalada la versión v${BuildConfig.VERSION_NAME}."
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                ExpressiveButton(onClick = { showUpToDateDialog = false }) {
-                    Text("Entendido")
-                }
-            }
-        )
-    }
-
-    if (updateErrorMessage != null) {
-        AlertDialog(
-            onDismissRequest = { updateErrorMessage = null },
-            modifier = Modifier.expressiveModalEntrance(),
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.ErrorOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(32.dp)
-                )
-            },
-            title = { Text("Comprobación de actualización") },
-            text = {
-                Text(
-                    text = updateErrorMessage ?: "Ocurrió un error al consultar GitHub.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                ExpressiveButton(onClick = { updateErrorMessage = null }) {
-                    Text("Cerrar")
-                }
-            }
-        )
-    }
-
     if (showSimulatedUpdateDialog) {
         UpdateAvailableDialog(
             updateResult = UpdateCheckResult(
@@ -460,7 +421,8 @@ fun SettingsBottomSheet(
     )
     SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
-    var isDeveloperMode by remember { mutableStateOf(prefs.getBoolean("developer_mode_enabled", false)) }
+    val developerPreferenceKey = com.ams.megascu.utils.DeveloperPreferences.key
+    var isDeveloperMode by remember { mutableStateOf(com.ams.megascu.utils.DeveloperPreferences.enabled(prefs)) }
     var showDeveloperSheet by rememberSaveable { mutableStateOf(false) }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -1942,7 +1904,7 @@ fun SettingsBottomSheet(
                                         confirmDisableDev = false
                                         isDeveloperMode = false
                                         showDeveloperSheet = false
-                                        prefs.edit().putBoolean("developer_mode_enabled", false).apply()
+                                        prefs.edit().putBoolean(developerPreferenceKey, false).apply()
                                         Toast.makeText(context, "Modo de prueba desactivado", Toast.LENGTH_SHORT).show()
                                     }) { Text("Desactivar") } },
                                     dismissButton = { TextButton(onClick = { confirmDisableDev = false }) { Text("Cancelar") } }
@@ -2964,32 +2926,31 @@ fun SettingsBottomSheet(
                 }
 
                     if (category == SettingsCategory.Updates) {
-            val isUpdateAvailableHeader = (lastCheckedResult?.isUpdateAvailable == true) || 
-                (prefs.getBoolean(GitHubUpdateChecker.PREF_UPDATE_AVAILABLE, false) && 
-                 GitHubUpdateChecker.isVersionNewer(
-                     remoteTag = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: "",
-                     remoteReleaseName = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: "",
-                     remoteCode = prefs.getInt(GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE, 0),
-                     currentCode = BuildConfig.VERSION_CODE,
-                     currentName = BuildConfig.VERSION_NAME
-                 ))
-
+            val busy = isCheckingUpdate || isChangingUpdateChannel
             R192InstalledVersionCard(Modifier.searchAnchor("Versión instalada", RoundedCornerShape(30.dp)))
-            Text("Gestor de Actualizaciones", modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                color = r133ReadableForeground(MaterialTheme.colorScheme.r133Page, MaterialTheme.colorScheme.primary))
+            if (BuildConfig.INTERNAL_BUILD) {
+                R20UpdateSectionTitle("Compilación interna")
+                Text("Actualizaciones públicas pausadas. Descarga la siguiente APK desde GitHub Actions.",
+                    modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+            } else {
+            R20UpdateSectionTitle("Estado de actualización")
+            R20UpdateStatusCard(
+                modifier = Modifier.searchAnchor("Gestor de Actualizaciones", RoundedCornerShape(24.dp)),
+                checking = busy, result = updateStatus, candidate = cachedUpdate,
+                lastCheck = lastCheckTimeStr,
+                onCheck = { performUpdateCheck() },
+                onOpen = { GitHubUpdateChecker.cachedResult(context)?.let { updateResultToShow = it } }
+            )
+            R20UpdateSectionTitle("Canal de actualizaciones")
+            R20UpdateChannelCard(updateChannel, !busy, ::selectUpdateChannel,
+                Modifier.searchAnchor("Canal de actualizaciones", RoundedCornerShape(24.dp)))
+            R20UpdateSectionTitle("Preferencias")
             Card(
-                modifier = Modifier.fillMaxWidth().searchAnchor("Gestor de Actualizaciones", RoundedCornerShape(24.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    R192UpdateStatus(checking = isCheckingUpdate, available = isUpdateAvailableHeader,
-                        lastResult = lastCheckedResult, lastCheck = lastCheckTimeStr)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Spacer(modifier = Modifier.height(12.dp))
-
                     // Switch for automatic 24h background checks
                     Row(
                         modifier = Modifier.fillMaxWidth().searchAnchor("Comprobación automática (cada 24h)", RoundedCornerShape(8.dp)),
@@ -3049,53 +3010,11 @@ fun SettingsBottomSheet(
                             }
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    val isUpdateAvailable = (lastCheckedResult?.isUpdateAvailable == true) || 
-                        (prefs.getBoolean(GitHubUpdateChecker.PREF_UPDATE_AVAILABLE, false) && 
-                         GitHubUpdateChecker.isVersionNewer(
-                             remoteTag = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: "",
-                             remoteReleaseName = prefs.getString(GitHubUpdateChecker.PREF_UPDATE_VERSION_NAME, "") ?: "",
-                             remoteCode = prefs.getInt(GitHubUpdateChecker.PREF_UPDATE_VERSION_CODE, 0),
-                             currentCode = BuildConfig.VERSION_CODE,
-                             currentName = BuildConfig.VERSION_NAME
-                         ))
-
-                    // Button to check for updates now
-                    ExpressiveButton(
-                        onClick = { 
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val cached = GitHubUpdateChecker.cachedResult(context)
-                            if (cached != null) updateResultToShow = cached else performUpdateCheck()
-                        },
-                        enabled = !isCheckingUpdate,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isUpdateAvailable) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        if (isCheckingUpdate) {
-                            CircularWavyProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                trackThickness = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Comprobando repositorio...")
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isUpdateAvailable) "Actualización disponible" else "Buscar Actualización")
-                        }
-                    }
                 }
             }
-
+            R20UpdateSectionTitle("Historial")
+            R20ReleaseHistoryCard(updateChannel, updateHistory, Modifier.searchAnchor("Historial de GitHub", RoundedCornerShape(24.dp)))
+            }
             SettingsHistoryCard(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Historial de cambios", RoundedCornerShape(24.dp)),
                 onOpen = { showSettingsChangelog = true }
@@ -3566,6 +3485,8 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
     SettingsSearchEntry(SettingsCategory.Updates, "Versión instalada", "build compilación versión actual"),
     SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización manual github"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Canal de actualizaciones", "estable beta rc versiones preliminares"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Historial de GitHub", "release versiones por canal"),
     SettingsSearchEntry(SettingsCategory.Updates, "Historial de cambios", "registro changelog versiones anteriores novedades"),
     SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),
     SettingsSearchEntry(SettingsCategory.Updates, "Buscar actualización al abrir la app", "inicio"),

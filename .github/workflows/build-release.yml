@@ -1,14 +1,46 @@
-name: Build signed APK
+name: Publish MegasCU
 
 on:
+  workflow_call:
+    inputs:
+      internal:
+        type: boolean
+        required: true
+      version:
+        type: string
+        required: false
+      release_notes:
+        type: string
+        required: false
   workflow_dispatch:
     inputs:
+      version:
+        description: 'Versión pública (ej. 0.12.0-beta.1); vacío solo para borrador legado'
+        required: false
+        type: string
+      release_notes:
+        description: 'Notas de la nueva versión (opcional)'
+        required: false
+        type: string
+      publish:
+        description: 'Publicar al finalizar; desactivado = conservar borrador'
+        required: false
+        default: false
+        type: boolean
+      recovery_run:
+        description: 'ID de la ejecución con el artefacto original, para reanudar una subida'
+        required: false
+        type: string
+      source_commit:
+        description: 'SHA completo de la prueba interna aprobada (opcional)'
+        required: false
+        type: string
       release_tag:
-        description: 'Tag SemVer del borrador autorizado (vacío = solo artefacto)'
+        description: 'Modo anterior: tag del borrador autorizado'
         required: false
         type: string
       expected_commit:
-        description: 'SHA completo aprobado del borrador; obligatorio al adjuntar'
+        description: 'Modo anterior: SHA aprobado del borrador'
         required: false
         type: string
 
@@ -24,11 +56,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Check out source
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+          ref: ${{ inputs.source_commit || github.sha }}
 
       - name: Set up Java 21
         uses: actions/setup-java@v5
@@ -39,6 +73,36 @@ jobs:
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
+
+      - name: Test publication contract
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Reserve global build and prepare distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_INPUT: ${{ inputs.version }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          LEGACY_TAG: ${{ inputs.release_tag }}
+          LEGACY_COMMIT: ${{ inputs.expected_commit }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+          RECOVERY_RUN: ${{ inputs.recovery_run }}
+          INTERNAL_REQUEST: ${{ inputs.internal }}
+        run: python3 scripts/automated_release.py dispatch
+
+      - name: Restore the original APK for a partial upload
+        if: ${{ inputs.recovery_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_RUN: ${{ inputs.recovery_run }}
+        run: |
+          set -euo pipefail
+          version="${MEGASCU_RELEASE_VERSION:-$(sed -n 's/^ *versionName = "\([^"]*\)"$/\1/p' app/build.gradle.kts)}"
+          code="${MEGASCU_RELEASE_CODE:-$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)}"
+          name="MegasCU_${version}_${code}"
+          recovery="$RUNNER_TEMP/megascu-recovery"
+          gh run download "$RECOVERY_RUN" --repo "$GITHUB_REPOSITORY" --name "$name-$MEGASCU_SOURCE_COMMIT" -D "$recovery"
+          mkdir -p app/build/outputs/apk/release
+          cp "$recovery/$name.apk" app/build/outputs/apk/release/
 
       - name: Decode signing keystore
         env:
@@ -53,6 +117,7 @@ jobs:
           test -s "$RUNNER_TEMP/megascu-signing/release-key.jks" || { echo 'Empty keystore'; exit 1; }
 
       - name: Build signed release APK
+        if: ${{ inputs.recovery_run == '' }}
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/megascu-signing/release-key.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -63,13 +128,14 @@ jobs:
       - name: Validate APK, signature, version and commit
         id: meta
         env:
+          RECOVERY_RUN: ${{ inputs.recovery_run }}
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/megascu-signing/release-key.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$MEGASCU_SOURCE_COMMIT"
           mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           apk="${apks[0]}"
@@ -89,17 +155,27 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$previous" > "$RUNNER_TEMP/apk-public-signing.txt"
           public_signer=$(python3 scripts/release_contract.py cert-digest "$RUNNER_TEMP/apk-public-signing.txt")
           test "$actual" = "$public_signer" || { echo 'Signing identity differs from public build 266'; exit 1; }
-          python3 scripts/release_contract.py prepare "$apk" "$RUNNER_TEMP/apk-badging.txt" app/build.gradle.kts dist "$GITHUB_SHA" "$GITHUB_OUTPUT"
+          python3 scripts/release_contract.py prepare "$apk" "$RUNNER_TEMP/apk-badging.txt" app/build.gradle.kts dist "$MEGASCU_SOURCE_COMMIT" "$GITHUB_OUTPUT"
+          if [ -n "$RECOVERY_RUN" ]; then cmp dist/build.json "$RUNNER_TEMP/megascu-recovery/build.json"; fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.meta.outputs.artifact }}-${{ github.sha }}
+          name: ${{ steps.meta.outputs.artifact }}-${{ env.MEGASCU_SOURCE_COMMIT }}
           path: dist/*
+          retention-days: ${{ inputs.internal && 7 || 0 }}
           if-no-files-found: error
 
-      - name: Attach only to approved draft
-        if: ${{ inputs.release_tag != '' }}
+      - name: Summarize internal build
+        if: ${{ inputs.internal }}
+        env:
+          INTERNAL_NOTES: ${{ inputs.release_notes }}
+        run: |
+          printf '## MegasCU Internal\n\nVersion: `%s` · Build `%s`\n\nCommit: `%s`\n\nDescarga la APK en Artifacts (7 días). No se crea release.\n' "$MEGASCU_RELEASE_VERSION" "$MEGASCU_RELEASE_CODE" "$MEGASCU_SOURCE_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          printf '\nPrueba: %s\n' "$INTERNAL_NOTES" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach only to approved draft (legacy)
+        if: ${{ !inputs.internal && inputs.version == '' && inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_TAG: ${{ inputs.release_tag }}
@@ -107,6 +183,15 @@ jobs:
           APK_VERSION: ${{ steps.meta.outputs.version }}
           APK_CODE: ${{ steps.meta.outputs.code }}
         run: python3 scripts/release_contract.py attach
+
+      - name: Attach verified APK and prepare publication
+        if: ${{ !inputs.internal && inputs.version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_VERSION: ${{ steps.meta.outputs.version }}
+          APK_CODE: ${{ steps.meta.outputs.code }}
+          PUBLISH_REQUEST: ${{ inputs.publish }}
+        run: python3 scripts/automated_release.py finish
 
       - name: Remove temporary signing material
         if: always()

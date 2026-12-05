@@ -46,8 +46,14 @@ def prepare(apk, badging, gradle, out, commit, outputs):
     require(package == 'com.ams.megascu' and 'application-debuggable' not in badging, 'invalid package or debug APK')
     prerelease = validate(version, code)
     src = Path(gradle).read_text()
-    require(re.findall(r'^\s*versionName\s*=\s*"([^"]+)"\s*$', src, re.M) == [version], 'Gradle/APK version mismatch')
-    require(re.findall(r'^\s*versionCode\s*=\s*([0-9]+)\s*$', src, re.M) == [code], 'Gradle/APK build mismatch')
+    override_version = os.environ.get('MEGASCU_RELEASE_VERSION')
+    override_code = os.environ.get('MEGASCU_RELEASE_CODE')
+    require((override_version is None) == (override_code is None), 'incomplete release override')
+    if override_version is not None:
+        require(override_version == version and override_code == code, 'workflow/APK version mismatch')
+    else:
+        require(re.findall(r'^\s*versionName\s*=\s*"([^"]+)"\s*$', src, re.M) == [version], 'Gradle/APK version mismatch')
+        require(re.findall(r'^\s*versionCode\s*=\s*([0-9]+)\s*$', src, re.M) == [code], 'Gradle/APK build mismatch')
     require(re.fullmatch(r'[a-f0-9]{40}', commit) is not None, 'invalid commit')
     out = Path(out); out.mkdir(exist_ok=True)
     name = f'MegasCU_{version}_{code}.apk'
@@ -56,8 +62,11 @@ def prepare(apk, badging, gradle, out, commit, outputs):
     shutil.copyfile(apk, dest)
     digest = hashlib.sha256(dest.read_bytes()).hexdigest()
     (out / (name + '.sha256')).write_text(f'{digest}  {name}\n')
-    (out / 'build.json').write_text(json.dumps(dict(versionName=version, versionCode=int(code), tag='v'+version,
-        commit=commit, package=package, apk=name, channel='Preliminary' if prerelease else 'Stable', sha256=digest), indent=2)+'\n')
+    internal = os.environ.get('MEGASCU_INTERNAL_BUILD') == 'true'
+    require(internal == bool(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+', version)), 'internal identity mismatch')
+    (out / 'build.json').write_text(json.dumps(dict(versionName=version, versionCode=int(code), tag=None if internal else 'v'+version,
+        commit=commit, package=package, apk=name, channel='Internal' if internal else ('Preliminary' if prerelease else 'Stable'),
+        internal=internal, sha256=digest), indent=2)+'\n')
     with open(outputs, 'a') as f:
         f.write(f'version={version}\ncode={code}\nartifact={dest.stem}\n')
 
@@ -123,9 +132,10 @@ def upload_missing(fetch, upload, release_id, expected):
 
 
 def attach():
-    repo = os.environ['GITHUB_REPOSITORY']; commit = os.environ['GITHUB_SHA']
+    repo = os.environ['GITHUB_REPOSITORY']; commit = os.environ.get('MEGASCU_SOURCE_COMMIT') or os.environ['GITHUB_SHA']
     tag = os.environ['REQUESTED_TAG']; version = os.environ['APK_VERSION']; code = os.environ['APK_CODE']
     prerelease = validate(version, code)
+    require(os.environ.get('MEGASCU_INTERNAL_BUILD') != 'true' and not re.search(r'-dev(?:\.|$)', version, re.I), 'DEV cannot be published')
     require(tag == 'v'+version and os.environ['EXPECTED_COMMIT'] == commit and re.fullmatch(r'[a-f0-9]{40}', commit), 'tag/commit not approved')
     require(subprocess.check_output(['git','rev-parse','HEAD'], text=True).strip() == commit, 'checkout differs')
     # A draft does not need a Git tag. Existing refs must resolve to exactly this commit.
@@ -137,6 +147,8 @@ def attach():
     draft = verify_draft(releases(repo), tag, title, commit, prerelease, code)
     release_id = draft['id']; apk = f'MegasCU_{version}_{code}.apk'
     filenames = [apk, apk+'.sha256']
+    if os.environ.get('MEGASCU_RELEASE_VERSION') is not None:
+        filenames.append('build.json')
     meta = json.loads(Path('dist/build.json').read_text())
     require(meta.get('commit') == commit and meta.get('apk') == apk and meta.get('versionName') == version and
             meta.get('versionCode') == int(code) and meta.get('tag') == tag and meta.get('package') == 'com.ams.megascu', 'artifact identity mismatch')

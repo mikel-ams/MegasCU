@@ -1,0 +1,26 @@
+name: Build Internal APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión base (ej. 0.12.0); vacío = versión del código'
+        required: false
+        type: string
+      release_notes:
+        description: 'Descripción de la prueba (opcional)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  internal:
+    uses: ./.github/workflows/build-release.yml
+    with:
+      internal: true
+      version: ${{ inputs.version }}
+      release_notes: ${{ inputs.release_notes }}
+    secrets: inherit

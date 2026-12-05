@@ -8,11 +8,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.BufferedInputStream
 import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 object ApkDownloadManager {
 
@@ -28,8 +24,14 @@ object ApkDownloadManager {
             if (downloadDir.exists() && downloadDir.isDirectory) {
                 downloadDir.listFiles()?.forEach { file ->
                     if (file.name.endsWith(".apk", ignoreCase = true) &&
-                        file.canonicalPath !in activePaths && !sessions.containsKey(file.canonicalPath)) {
-                        file.delete()
+                        !sessions.containsKey(file.canonicalPath) && activePaths.add(file.canonicalPath)) {
+                        try { file.delete() } finally { activePaths.remove(file.canonicalPath) }
+                    }
+                    if (file.name.matches(Regex("update_[0-9]+\\.part(?:\\.meta)?"))) {
+                        val part = File(downloadDir, file.name.removeSuffix(".meta"))
+                        if (System.currentTimeMillis() - file.lastModified() > 86_400_000L && activePaths.add(part.canonicalPath)) {
+                            try { ResumableUpdateTransfer.discard(part) } finally { activePaths.remove(part.canonicalPath) }
+                        }
                     }
                 }
             }
@@ -81,9 +83,6 @@ object ApkDownloadManager {
         expectedAssetRevision: String?,
         onProgress: (bytesDownloaded: Long, totalBytes: Long, progress: Float) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
-        var destinationFile: File? = null
-
         val cached = GitHubUpdateChecker.cachedResult(context)
         if (cached == null || cached.latestVersionName != versionName || cached.latestVersionCode != expectedVersionCode ||
             cached.apkDownloadUrl != downloadUrl || cached.sha256Checksum != expectedSha256 ||
@@ -92,138 +91,48 @@ object ApkDownloadManager {
         }
         val identity = ReleaseIdentity(versionName, expectedVersionCode, downloadUrl, cached.assetRevision)
         val session = DownloadSession(identity, expectedSha256)
-        // 1. Verificación previa de seguridad de la URL inicial
-        if (!ApkSecurityValidator.isValidReleaseUrl(downloadUrl)) {
-            return@withContext Result.failure(
-                SecurityException("La URL de descarga no cumple con las directivas de seguridad HTTPS y dominios autorizados de GitHub.")
-            )
+        if (!ApkSecurityValidator.isValidReleaseUrl(downloadUrl) || !GitHubUpdateChecker.isAuthorizedSession(context, identity)) {
+            return@withContext Result.failure(SecurityException("La release no está autorizada"))
         }
-
+        val downloadDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir, "updates")
+        if (!downloadDir.isDirectory && !downloadDir.mkdirs() && !downloadDir.isDirectory) {
+            return@withContext Result.failure(java.io.IOException("No se pudo preparar el almacenamiento"))
+        }
+        val part = File(downloadDir, "update_${expectedVersionCode}.part")
+        val lock = part.canonicalPath
+        if (!activePaths.add(lock)) return@withContext Result.failure(IllegalStateException("Ya hay una descarga de esta actualización"))
+        val sanitized = versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val destinationFile = File(downloadDir, "MegasCU_${sanitized}_${expectedVersionCode}_${java.util.UUID.randomUUID()}.apk")
+        val destinationLock = destinationFile.canonicalPath
+        activePaths.add(destinationLock)
         try {
-            var currentUrl = downloadUrl
-            var redirects = 0
-            var connected = false
-
-            while (redirects < 5 && !connected) {
-                if (!ApkSecurityValidator.isValidReleaseUrl(currentUrl)) {
-                    return@withContext Result.failure(
-                        SecurityException("Redirección rechazada: la URL de destino no es un host seguro de GitHub.")
-                    )
-                }
-
-                val url = URL(currentUrl)
-                connection = (url.openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    connectTimeout = 20000
-                    readTimeout = 25000
-                    setRequestProperty("User-Agent", "MegasCU-Updater/${com.ams.megascu.BuildConfig.VERSION_NAME}")
-                    setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
-                }
-
-                val status = connection.responseCode
-                if (status == HttpURLConnection.HTTP_MOVED_TEMP ||
-                    status == HttpURLConnection.HTTP_MOVED_PERM ||
-                    status == HttpURLConnection.HTTP_SEE_OTHER ||
-                    status == 307 || status == 308
-                ) {
-                    val location = connection.getHeaderField("Location")
-                    connection.disconnect()
-                    if (!location.isNullOrBlank()) {
-                        currentUrl = location
-                        redirects++
-                    } else {
-                        break
-                    }
-                } else if (status in 200..299) {
-                    connected = true
-                } else {
-                    return@withContext Result.failure(
-                        Exception("Error del servidor al descargar la APK (HTTP $status)")
-                    )
-                }
-            }
-
-            if (connection == null || !connected) {
-                return@withContext Result.failure(Exception("No se pudo conectar con el servidor de descargas."))
-            }
-
-            val remoteLength = connection.contentLengthLong.let { if (it > 0) it else connection.contentLength.toLong() }
-            if (remoteLength > ApkSecurityValidator.MAX_APK_SIZE_BYTES) {
-                return@withContext Result.failure(
-                    SecurityException("El tamaño del paquete excede el límite máximo permitido de seguridad (150 MB).")
-                )
-            }
-
-            val totalBytes = remoteLength
-
-            val sanitizedVersion = versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val downloadDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir, "updates").apply {
-                if (!exists()) mkdirs()
-            }
-            destinationFile = File(downloadDir, "MegasCU_${sanitizedVersion}_${expectedVersionCode}_${java.util.UUID.randomUUID()}.apk")
-
-            activePaths.add(destinationFile.canonicalPath)
-            val buffer = ByteArray(32 * 1024)
-            var totalDownloaded = 0L
-            BufferedInputStream(connection.inputStream, 32 * 1024).use { input ->
-                FileOutputStream(destinationFile).use { output ->
-                    while (true) {
-                        if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false)
-                            throw kotlinx.coroutines.CancellationException()
-                        val bytesRead = input.read(buffer)
-                        if (bytesRead < 0) break
-                        totalDownloaded += bytesRead
-                        require(totalDownloaded <= ApkSecurityValidator.MAX_APK_SIZE_BYTES) { "La descarga excedió el límite de 150 MB." }
-                        output.write(buffer, 0, bytesRead)
-                        val progress = if (totalBytes > 0) (totalDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else -1f
-                        onProgress(totalDownloaded, totalBytes, progress)
-                    }
-                    output.flush()
-                }
-            }
-
-            onProgress(totalDownloaded, totalBytes, -2f)
-
-            // Firma, paquete y versión; SHA-256 calculado, no comparado.
-            if (totalBytes > 0 && totalDownloaded != totalBytes) {
-                destinationFile.delete()
-                return@withContext Result.failure(SecurityException("Descarga incompleta"))
-            }
-            val validation = ApkSecurityValidator.verifyApk(
-                context = context,
-                apkFile = destinationFile,
-                expectedSha256 = expectedSha256,
-                expectedVersionName = versionName,
-                expectedVersionCode = expectedVersionCode
-            )
-
-            if (!validation.isValid) {
-                destinationFile.delete()
-                return@withContext Result.failure(
-                    SecurityException(validation.errorMessage ?: "Fallo de validación de integridad y firma del APK descargado.")
-                )
-            }
-
-            if (!GitHubUpdateChecker.isAuthorizedSession(context, identity)) {
-                destinationFile.delete()
-                return@withContext Result.failure(SecurityException("La release ya no está autorizada"))
-            }
+            ResumableUpdateTransfer.download(part, identity, cached.apkSizeBytes, ApkSecurityValidator.MAX_APK_SIZE_BYTES,
+                "MegasCU-Updater/${com.ams.megascu.BuildConfig.VERSION_NAME}", ApkSecurityValidator::isValidReleaseUrl,
+                authorized = { GitHubUpdateChecker.isAuthorizedSession(context, identity) }, onProgress = onProgress)
+            // The .part file never reaches PackageInstaller. Validate only the complete APK.
+            if (!part.renameTo(destinationFile)) throw java.io.IOException("No se pudo finalizar la descarga")
+            ResumableUpdateTransfer.discard(part)
+            onProgress(destinationFile.length(), destinationFile.length(), -2f)
+            val validation = ApkSecurityValidator.verifyApk(context = context, apkFile = destinationFile,
+                expectedSha256 = expectedSha256, expectedVersionName = versionName, expectedVersionCode = expectedVersionCode)
+            if (!validation.isValid) throw SecurityException(validation.errorMessage ?: "No se pudo verificar la firma de la APK")
+            if (!GitHubUpdateChecker.isAuthorizedSession(context, identity)) throw SecurityException("La release ya no está autorizada")
             if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw kotlinx.coroutines.CancellationException()
-            sessions[destinationFile.canonicalPath] = session
-            Log.i(TAG, "APK: firma y versión verificadas; SHA-256 calculado (sin comparación): ${validation.actualSha256}")
+            sessions[destinationLock] = session
             Result.success(destinationFile)
         } catch (e: kotlinx.coroutines.CancellationException) {
-            destinationFile?.delete()
+            // Explicit Cancel discards the partial file; network failures can be resumed.
+            ResumableUpdateTransfer.discard(part)
+            destinationFile.delete()
             throw e
         } catch (e: Exception) {
+            if (e !is java.io.IOException || !GitHubUpdateChecker.isAuthorizedSession(context, identity)) ResumableUpdateTransfer.discard(part)
+            destinationFile.delete()
             Log.e(TAG, "Error downloading update APK", e)
-            destinationFile?.delete()
             Result.failure(e)
         } finally {
-            destinationFile?.let { file -> runCatching { activePaths.remove(file.canonicalPath) } }
-            try {
-                connection?.disconnect()
-            } catch (e: Exception) { Log.w(TAG, "No se pudo cerrar la conexión HTTP", e) }
+            activePaths.remove(lock)
+            activePaths.remove(destinationLock)
         }
     }
 

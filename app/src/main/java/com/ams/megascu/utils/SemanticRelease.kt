@@ -109,16 +109,19 @@ internal object MegasReleaseContract {
         }.map { it.groupValues[1].lowercase() }.distinct().toList()
         return matches.singleOrNull()
     }
-    fun channelAllows(remote: SemanticRelease, installed: SemanticRelease): Boolean = remote.pre.isEmpty() || installed.pre.isNotEmpty()
-    fun eligible(remote: Identity, installed: Identity): Boolean =
+    // Keep the old default for callers/tests which do not provide a stored channel.
+    fun channelAllows(remote: SemanticRelease, installed: SemanticRelease): Boolean =
+        UpdateChannel.forInstalled(installed).allows(remote)
+    fun eligible(remote: Identity, installed: Identity, channel: UpdateChannel = UpdateChannel.forInstalled(installed.version)): Boolean =
         remote.build != null && installed.build != null && remote.build > installed.build &&
-            remote.version >= installed.version && channelAllows(remote.version, installed.version)
-    fun apkMatches(actualName: String, actualCode: Long, expectedName: String, expectedCode: Int, currentName: String, currentCode: Int): Boolean {
+            remote.version >= installed.version && channel.allows(remote.version)
+    fun apkMatches(actualName: String, actualCode: Long, expectedName: String, expectedCode: Int, currentName: String, currentCode: Int,
+        channel: UpdateChannel = UpdateChannel.fromPreference(null, currentName)): Boolean {
         val a = version(actualName) ?: return false
         val e = version(expectedName) ?: return false
         val c = version(currentName) ?: return false
         return actualCode == expectedCode.toLong() && a.version.compareTo(e.version) == 0 &&
             (a.build == null || a.build == expectedCode) && (e.build == null || e.build == expectedCode) &&
-            eligible(Identity(e.version, expectedCode), Identity(c.version, currentCode))
+            eligible(Identity(e.version, expectedCode), Identity(c.version, currentCode), channel)
     }
 }

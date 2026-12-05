@@ -231,7 +231,7 @@ object ApkSecurityValidator {
         if (expectedVersionName != null || expectedVersionCode != null) {
             if (expectedVersionName == null || expectedVersionCode == null ||
                 !MegasReleaseContract.apkMatches(apkVersionName, apkVersionCode, expectedVersionName,
-                    expectedVersionCode, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
+                    expectedVersionCode, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, GitHubUpdateChecker.channel(context))) {
                 return ApkValidationResult(isValid = false, isPackageNameValid = true,
                     actualSha256 = actualSha256, expectedSha256 = cleanExpectedSha256,
                     packageVersionName = apkVersionName, packageVersionCode = apkVersionCode,

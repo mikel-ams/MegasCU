@@ -69,6 +69,7 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
+                    "Canales de actualización: Elige entre Estable y Beta y consulta el historial de GitHub desde Ajustes.",
                     "Frecuencia de sincronización: Nuevas opciones de 2 horas y Solo al abrir en Ajustes.",
                     "Pantallas amplias y plegables: Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.",
                     "Inicio personalizable: Estilos Pure, Focus y Bento.",
@@ -76,6 +77,7 @@ object ChangelogRepository {
                     "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
+                    "Gestor de actualizaciones: Muestra la versión instalada, el canal y el estado de la comprobación.",
                     "Sincronización de saldo y datos: Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.",
                     "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.",
                     "Versionado: SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.",
@@ -88,6 +90,7 @@ object ChangelogRepository {
                     "Gestor de actualizaciones: Cabecera tonal con versión, build, estado y última comprobación."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
+                    "Descargas de actualizaciones: Una descarga interrumpida puede retomarse cuando GitHub confirma que el archivo es el mismo.",
                     "Consultas USSD: El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.",
                     "Ajustes y soporte: Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.",
                     "Compras: Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.",

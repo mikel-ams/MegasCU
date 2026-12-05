@@ -63,7 +63,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     val colors = MaterialTheme.colorScheme
     val repo = "https://github.com/${GitHubUpdateChecker.DEFAULT_REPO}"
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE) }
-    var devMode by remember { mutableStateOf(prefs.getBoolean("developer_mode_enabled", false)) }
+    var devMode by remember { mutableStateOf(com.ams.megascu.utils.DeveloperPreferences.enabled(prefs)) }
     var taps by remember { mutableIntStateOf(0) }
     var lastTap by remember { mutableLongStateOf(0L) }
     var playLogo by remember { mutableStateOf(false) }
@@ -108,7 +108,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             if (!devMode) {
                                 val now = System.currentTimeMillis(); if (now - lastTap > 2000L) taps = 0
                                 lastTap = now; taps++
-                                if (taps >= 7) { devMode = true; prefs.edit().putBoolean("developer_mode_enabled", true).apply(); taps = 0
+                                if (taps >= 7) { devMode = true; prefs.edit().putBoolean(com.ams.megascu.utils.DeveloperPreferences.key, true).apply(); taps = 0
                                     Toast.makeText(context, "Modo de Pruebas Activado. Revisa la Configuración.", Toast.LENGTH_LONG).show()
                                 } else if (taps >= 3) Toast.makeText(context, "Faltan ${7 - taps} toques", Toast.LENGTH_SHORT).show()
                             }
