@@ -580,7 +580,7 @@ fun SettingsBottomSheet(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            // Keep the native handle in the underlying layout; the transforming surface covers it.
+            // Keep the shared handle in the underlying layout; the transforming surface covers it.
             ExpressiveDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally).statusBarsPadding()
                 .semantics { dismiss { coroutineScope.launch { sheetState.hide(); onDismiss() }; true } })
             val navigationTransition = updateTransition(categoryName, label = "settingsNavigation")
@@ -1622,6 +1622,9 @@ fun SettingsBottomSheet(
                             }
                         }
                     }
+                    if (category == SettingsCategory.Connectivity) {
+                        R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Aplicaciones ETECSA", RoundedCornerShape(24.dp)))
+                    }
                     if (category == SettingsCategory.Security) {
             // Seguridad y Control Parental (Tarjeta independiente)
             val secInteraction = remember { MutableInteractionSource() }
@@ -1954,7 +1957,7 @@ fun SettingsBottomSheet(
                                 val devScroll = key(devPage) { rememberScrollState() }
                                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).verticalScroll(devScroll)) {
                                     R191DeveloperSection(devPage)
-                                    if (devPage == R191DevPage.ETECSA) R17EtecsaDeveloperOption(prefs)
+                                    if (devPage == R191DevPage.ETECSA) R17EtecsaOptions(prefs, showDiagnostics = true)
                                     if (devPage == R191DevPage.THEME) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2971,6 +2974,7 @@ fun SettingsBottomSheet(
                      currentName = BuildConfig.VERSION_NAME
                  ))
 
+            R192InstalledVersionCard(Modifier.searchAnchor("Versión instalada", RoundedCornerShape(30.dp)))
             Text("Gestor de Actualizaciones", modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 color = r133ReadableForeground(MaterialTheme.colorScheme.r133Page, MaterialTheme.colorScheme.primary))
@@ -2980,7 +2984,7 @@ fun SettingsBottomSheet(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.r133Card)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    R192UpdateHero(checking = isCheckingUpdate, available = isUpdateAvailableHeader,
+                    R192UpdateStatus(checking = isCheckingUpdate, available = isUpdateAvailableHeader,
                         lastResult = lastCheckedResult, lastCheck = lastCheckTimeStr)
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -3375,7 +3379,7 @@ fun SettingsBottomSheet(
 private enum class SettingsCategory(val label: String, val description: String, val icon: ImageVector) {
     Appearance("Interfaz y apariencia", "Tema, accesibilidad y tarjeta principal", Icons.Rounded.Palette),
     Alerts("Alertas e indicadores", "Vencimientos, consumo y estadísticas", Icons.Rounded.NotificationsActive),
-    Connectivity("Conectividad", "Red móvil y tarjetas SIM", Icons.Rounded.SimCard),
+    Connectivity("Conectividad", "Red móvil, tarjetas SIM y aplicaciones ETECSA", Icons.Rounded.SimCard),
     Security("Seguridad", "PIN, biometría y protección", Icons.Rounded.Security),
     Permissions("Permisos y accesos", "Concede los accesos necesarios", Icons.Rounded.AdminPanelSettings),
     Updates("Actualizaciones", "Versiones y comprobaciones", Icons.Rounded.SystemUpdate),
@@ -3557,9 +3561,11 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Alerts, "Estimador Alternativo de Consumo", "permiso historial ussd"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Barra de Límite Diario", "progreso"),
     SettingsSearchEntry(SettingsCategory.Connectivity, "Soporte Doble SIM", "conectividad sim red móvil"),
+    SettingsSearchEntry(SettingsCategory.Connectivity, "Aplicaciones ETECSA", "transfermóvil servicios en línea catálogo iconos avisos"),
     SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
-    SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización versión instalada manual github"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Versión instalada", "build compilación versión actual"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización manual github"),
     SettingsSearchEntry(SettingsCategory.Updates, "Historial de cambios", "registro changelog versiones anteriores novedades"),
     SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),
     SettingsSearchEntry(SettingsCategory.Updates, "Buscar actualización al abrir la app", "inicio"),

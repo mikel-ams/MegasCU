@@ -4,11 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class R17RefinementTest {
-    @Test fun developerFeatureNeedsBothFlags() {
-        assertFalse(r17EtecsaVisible(false, false))
-        assertFalse(r17EtecsaVisible(false, true))
-        assertFalse(r17EtecsaVisible(true, false))
-        assertTrue(r17EtecsaVisible(true, true))
+    @Test fun catalogueDefaultsToEnabledAndRespectsExplicitPreferences() {
+        val preferences = mutableMapOf<String, Boolean>()
+        fun enabled() = r17EtecsaVisible { key, default -> preferences[key] ?: default }
+        assertTrue(enabled())
+        preferences["developer_mode_enabled"] = false
+        assertTrue(enabled())
+        preferences[R17EtecsaPreference] = false
+        assertFalse(enabled())
+        preferences["developer_mode_enabled"] = true
+        assertFalse(enabled())
+        preferences[R17EtecsaPreference] = true
+        assertTrue(enabled())
+        preferences.remove(R17EtecsaPreference)
+        assertTrue(enabled())
     }
     @Test fun fivePulsesThenFade() {
         repeat(5) { i ->

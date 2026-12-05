@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.ams.megascu.MainActivity
 import com.ams.megascu.MegasApplication
 import com.ams.megascu.ui.components.R17EtecsaPreference
+import com.ams.megascu.ui.components.r17EtecsaVisible
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,7 +93,7 @@ internal object EtecsaEngine {
     @Volatile private var initialized = false
     private var lastEnabled = false
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == R17EtecsaPreference || key == "developer_mode_enabled") {
+        if (key == null || key == R17EtecsaPreference) {
             val enabled = enabled()
             if (enabled != lastEnabled) {
                 lastEnabled = enabled
@@ -125,7 +126,7 @@ internal object EtecsaEngine {
             }
         }, packages, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
-    fun enabled() = initialized && settings.getBoolean("developer_mode_enabled", false) && settings.getBoolean(R17EtecsaPreference, false)
+    fun enabled() = initialized && r17EtecsaVisible(settings::getBoolean)
     fun onForeground() { if (enabled()) { EtecsaScheduler.ensure(app); requestRefresh() } }
     fun refreshLocal() {
         if (!enabled()) return

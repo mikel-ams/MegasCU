@@ -1,6 +1,7 @@
 package com.ams.megascu.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -14,7 +15,29 @@ import com.ams.megascu.BuildConfig
 import com.ams.megascu.utils.UpdateCheckResult
 
 @Composable
-internal fun R192UpdateHero(checking: Boolean, available: Boolean, lastResult: UpdateCheckResult?, lastCheck: String) {
+internal fun R192InstalledVersionCard(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = colors.primaryContainer,
+        contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Versión instalada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Surface(Modifier.size(48.dp), shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(26.dp)) }
+                }
+            }
+            Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
+            Surface(shape = CircleShape, color = colors.r133Raised,
+                contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
+                Text("Build ${BuildConfig.VERSION_CODE}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun R192UpdateStatus(checking: Boolean, available: Boolean, lastResult: UpdateCheckResult?, lastCheck: String) {
     val colors = MaterialTheme.colorScheme
     val failed = !checking && lastResult?.isSuccess == false
     val state = when {
@@ -25,29 +48,16 @@ internal fun R192UpdateHero(checking: Boolean, available: Boolean, lastResult: U
         lastResult?.isSuccess == true -> "No se encontraron releases elegibles"
         else -> "Estado pendiente de comprobar"
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.primaryContainer,
-        contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = colors.primary, contentColor = colors.onPrimary) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(26.dp)) }
-                }
-                Text("Versión instalada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            Text(BuildConfig.VERSION_NAME, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
-            Text("Build ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.labelLarge)
-            val statusColor = if (failed) colors.errorContainer else colors.r133Raised
-            Surface(shape = RoundedCornerShape(16.dp), color = statusColor,
-                contentColor = r133ReadableForeground(statusColor, if (failed) colors.onErrorContainer else colors.onSurface)) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Icon(when { failed -> Icons.Rounded.Error; available -> Icons.Rounded.CloudDownload
-                        lastResult?.isSuccess == true && lastResult.hasReleasesFound -> Icons.Rounded.CheckCircle
-                        else -> Icons.Rounded.Info }, null, Modifier.size(20.dp))
-                    Text(state, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                }
-            }
+    val statusColor = if (failed) colors.errorContainer else colors.r133Raised
+    Surface(shape = RoundedCornerShape(16.dp), color = statusColor,
+        contentColor = r133ReadableForeground(statusColor, if (failed) colors.onErrorContainer else colors.onSurface)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Icon(when { failed -> Icons.Rounded.Error; available -> Icons.Rounded.CloudDownload
+                lastResult?.isSuccess == true && lastResult.hasReleasesFound -> Icons.Rounded.CheckCircle
+                else -> Icons.Rounded.Info }, null, Modifier.size(20.dp))
+            Text(state, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically,

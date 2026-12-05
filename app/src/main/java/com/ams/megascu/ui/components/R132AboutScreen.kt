@@ -239,8 +239,10 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
     BackHandler(enabled = embedded && selected == null, onBack = onDismiss)
     val donationBody: @Composable () -> Unit = {
         val donationScroll = rememberScrollState()
-        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(donationScroll).verticalScroll(donationScroll)
-            .then(if (embedded) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth()
+            .then(if (embedded) Modifier else Modifier.navigationBarsPadding())
+            .r15AlphaEdges(donationScroll).verticalScroll(donationScroll)
+            .padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(72.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = colors.onPrimary, modifier = Modifier.size(34.dp)) } }
@@ -266,8 +268,25 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
             Text("Donaciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { donationBody() }
-    } else ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface,
-        shape = r17SheetShape, dragHandle = { ExpressiveDragHandle() }) { donationBody() }
+    } else {
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        )
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            modifier = Modifier.r17FullSheetHeight(),
+            containerColor = colors.surface,
+            contentColor = colors.onSurface,
+            tonalElevation = 0.dp,
+            shape = r17SheetShape,
+            dragHandle = { ExpressiveDragHandle() },
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { donationBody() }
+        }
+    }
     selected?.let { amount ->
         AlertDialog(onDismissRequest = { selected = null }, title = { Text("Apoyar con $amount CUP") },
             text = { Text("Se abrirá Transfermóvil. Comprueba los datos del destinatario y el importe antes de confirmar en esa aplicación. Si no tienes los datos de donación, consulta al desarrollador por sus canales oficiales.") },

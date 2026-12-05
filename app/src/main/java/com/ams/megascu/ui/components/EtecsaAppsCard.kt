@@ -82,11 +82,11 @@ private fun R17EtecsaBrandIcon(app: R17EtecsaApp, style: R17EtecsaIconStyle, mod
 
 @Composable
 internal fun rememberR17EtecsaVisible(prefs: SharedPreferences): Boolean {
-    fun read() = r17EtecsaVisible(prefs.getBoolean("developer_mode_enabled", false), prefs.getBoolean(R17EtecsaPreference, false))
+    fun read() = r17EtecsaVisible(prefs::getBoolean)
     var visible by remember(prefs) { mutableStateOf(read()) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == R17EtecsaPreference || key == "developer_mode_enabled") visible = read()
+            if (key == null || key == R17EtecsaPreference) visible = read()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         visible = read()
@@ -96,24 +96,21 @@ internal fun rememberR17EtecsaVisible(prefs: SharedPreferences): Boolean {
 }
 
 @Composable
-internal fun R17EtecsaDeveloperOption(prefs: SharedPreferences) {
-    var enabled by remember(prefs) { mutableStateOf(prefs.getBoolean(R17EtecsaPreference, false)) }
+internal fun R17EtecsaOptions(prefs: SharedPreferences, modifier: Modifier = Modifier, showDiagnostics: Boolean = false) {
+    val enabled = rememberR17EtecsaVisible(prefs)
     val requestAlerts = rememberEtecsaAlertAuthorization()
     val iconStyle = rememberR17EtecsaIconStyle(prefs)
     val colors = MaterialTheme.colorScheme
-    Text("Funciones experimentales", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-        color = colors.primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.r133Card,
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.r133Card,
         contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 R18EtecsaSectionIcon()
                 Column(Modifier.weight(1f)) {
                     Text("Aplicaciones ETECSA", fontWeight = FontWeight.Bold)
-                    Text("Mostrar el catálogo experimental en Inicio.", style = MaterialTheme.typography.bodySmall)
+                    Text("Mostrar el catálogo en Inicio.", style = MaterialTheme.typography.bodySmall)
                 }
                 ExpressiveSwitch(checked = enabled, onCheckedChange = {
-                    enabled = it
                     prefs.edit().putBoolean(R17EtecsaPreference, it).apply()
                     if (it) requestAlerts()
                 })
@@ -142,8 +139,10 @@ internal fun R17EtecsaDeveloperOption(prefs: SharedPreferences) {
                 }
                 Text(if (iconStyle == R17EtecsaIconStyle.Color) "Identidad cromática de cada aplicación." else "Iconos adaptados al tema de MegasCU.",
                     style = MaterialTheme.typography.bodySmall)
-                HorizontalDivider()
-                EtecsaDiagnostics(requestAlerts)
+                if (showDiagnostics) {
+                    HorizontalDivider()
+                    EtecsaDiagnostics(requestAlerts)
+                }
             }
         }
     }
@@ -160,7 +159,7 @@ private fun R18EtecsaSectionIcon() {
     }
 }
 
-/** Experimental, gated by the developer flag. NautaGo remains a non-actionable placeholder. */
+/** Optional catalogue, enabled by default. NautaGo remains a non-actionable placeholder. */
 @Composable
 internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
     val iconStyle = rememberR17EtecsaIconStyle(prefs)

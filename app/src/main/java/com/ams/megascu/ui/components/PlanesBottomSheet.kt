@@ -242,9 +242,7 @@ fun PlanesBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier
-            .statusBarsPadding()
-            .padding(top = 40.dp),
+        modifier = Modifier.r17FullSheetHeight(),
         shape = r17SheetShape,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,

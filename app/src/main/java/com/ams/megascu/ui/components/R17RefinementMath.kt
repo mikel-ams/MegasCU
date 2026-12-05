@@ -4,7 +4,8 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 internal const val R17EtecsaPreference = "pref_show_etecsa_apps"
-internal fun r17EtecsaVisible(developerMode: Boolean, enabled: Boolean): Boolean = developerMode && enabled
+internal fun r17EtecsaVisible(readPreference: (String, Boolean) -> Boolean): Boolean =
+    readPreference(R17EtecsaPreference, true)
 
 /** Five 500 ms pulses, then a 350 ms fade. No size changes or repeated layout. */
 internal fun r17HighlightAlpha(elapsedMs: Float): Float {

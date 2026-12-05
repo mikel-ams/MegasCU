@@ -22,7 +22,7 @@ internal enum class R191DevPage(val title: String, val subtitle: String, val ico
     ALERTS("Alertas y segundo plano", "Notificaciones, compras y widgets", Icons.Rounded.Notifications),
     LABS("Laboratorios de interfaz", "Iconos, indicadores y vistas previas", Icons.Rounded.RocketLaunch),
     DIAGNOSTICS("Diagnóstico y soporte", "Registro local e importación ZIP", Icons.Rounded.History),
-    ETECSA("Aplicaciones ETECSA", "Tarjeta experimental de Inicio", Icons.Rounded.DashboardCustomize)
+    ETECSA("Aplicaciones ETECSA", "Configuración y diagnóstico del catálogo", Icons.Rounded.DashboardCustomize)
 }
 
 @Composable
