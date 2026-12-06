@@ -65,37 +65,25 @@ object ChangelogRepository {
     private val defaultFallback = listOf(
         ChangelogVersion(
             version = "0.11.0",
-            date = "2026-11-29",
+            date = "2026-12-06",
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
-                    "Canales de actualización: Elige entre Estable y Beta y consulta el historial de GitHub desde Ajustes.",
-                    "Frecuencia de sincronización: Nuevas opciones de 2 horas y Solo al abrir en Ajustes.",
-                    "Pantallas amplias y plegables: Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.",
-                    "Inicio personalizable: Estilos Pure, Focus y Bento.",
-                    "Guía interactiva: Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.",
-                    "Licencias y apoyo: Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de."
+                    "Inicio a tu manera: Elige Pure, Focus o Bento para ver tu tarjeta principal como prefieras.",
+                    "Guía interactiva: Descubre las funciones de MegasCU con una nueva bienvenida y un recorrido por Inicio.",
+                    "Aplicaciones ETECSA: Consulta su catálogo y recibe avisos de nuevas versiones.",
+                    "Más opciones: Elige entre actualizaciones Estables o Beta y consulta las licencias desde Acerca de."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Gestor de actualizaciones: Muestra la versión instalada, el canal y el estado de la comprobación en una cabecera tonal. Las preferencias de comprobación tienen iconos y el canal Beta se activa con confirmación.",
-                    "Sincronización de saldo y datos: Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.",
-                    "Búsqueda en Ajustes: Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.",
-                    "Versionado: SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.",
-                    "Interfaz Expressive: Ajustes de microinteracciones, cabeceras de ventanas, respuesta táctil de la barra inferior y presentación de Acerca de y Home.",
-                    "Bienvenida y Ajustes: Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.",
-                    "Calendario y consumo: Calendario de pantalla completa con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.",
-                    "Planes, consultas y Consejos: Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.",
-                    "Widgets y accesos directos: Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.",
-                    "Acerca de y PIN: Pantalla completa con historial, botones de redes con contraste y nuevo icono de Telegram, y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados."
+                    "Interfaz renovada: Inicio, Ajustes, Calendario, Planes y Consejos son más claros y fluidos.",
+                    "Calendario más útil: Distingue las fechas confirmadas de las estimadas y muestra mejor los próximos vencimientos.",
+                    "Sincronización flexible: Ajusta las consultas a tus necesidades; el ahorro de batería pausa las automáticas."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
-                    "Ventanas modales: El fondo se desenfoca progresivamente al abrir hojas, avisos y confirmaciones anidadas, respetando la opción de desactivar el desenfoque y los sombreados de cada ventana.",
-                    "Descargas de actualizaciones: Una descarga interrumpida puede retomarse cuando GitHub confirma que el archivo es el mismo.",
-                    "Consultas USSD: El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.",
-                    "Ajustes y soporte: Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.",
-                    "Compras: Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.",
-                    "Restauración de widgets: Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.",
-                    "Actualizaciones: Selección por canal, build verificable y precedencia semántica; selección inequívoca del APK y comprobación de paquete, versión y firma. Comprobaciones coordinadas, sesiones de descarga independientes y revalidación fuera del hilo principal. Se conserva el indicador de descarga indeterminado."
+                    "Consultas y compras: Mejor gestión de las esperas USSD y nueva confirmación si cambia la SIM.",
+                    "Widgets: Recuperan la información local después de actualizar la aplicación.",
+                    "Actualizaciones: Verificación más segura de versiones y APK, y recuperación de descargas interrumpidas.",
+                    "Ventanas: El desenfoque acompaña su movimiento y respeta tus preferencias."
                 ))
             )
         ),

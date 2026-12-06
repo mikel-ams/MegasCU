@@ -7,36 +7,33 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ---
 
-## [0.11.0] - 2026-11-29 — Estable · Build 267 (candidata)
+## [0.11.0] - 2026-12-06 — Estable · Build 270
 
 ### Añadido
-- **Canales de actualización:** Elige entre Estable y Beta y consulta el historial de GitHub desde Ajustes.
-- **Frecuencia de sincronización:** Nuevas opciones de 2 horas y Solo al abrir en Ajustes.
-- **Pantallas amplias y plegables:** Inicio con recursos y consumo en un panel y operaciones en el otro; navegación adaptable en Ajustes y Acerca de, con separación en dispositivos con bisagra.
-- **Inicio personalizable:** Estilos Pure, Focus y Bento.
-- **Guía interactiva:** Recorrido por los controles reales de Inicio y pista sobre el botón de actualización.
-- **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
+
+- **Inicio a tu gusto:** tres estilos de tarjeta principal, Pure, Focus y Bento, con Pure como opción predeterminada.
+- **Guía sobre la aplicación real:** bienvenida de seis pantallas y recorrido interactivo por los controles de Inicio.
+- **Aplicaciones ETECSA:** catálogo en Inicio, consulta de versiones y avisos de nuevas actualizaciones.
+- **Más control de las actualizaciones:** elección entre los canales Estable y Beta e historial de versiones de GitHub desde Ajustes.
+- **Opciones de sincronización:** intervalos de 2 horas y «Solo al abrir», además de la actualización habitual.
+- **Acerca de MegasCU:** acceso a licencias sin conexión y formas voluntarias de apoyar el desarrollo.
 
 ### Cambiado
-- **Gestor de actualizaciones:** Muestra la versión instalada, el canal y el estado de la comprobación en una cabecera tonal. Las preferencias de comprobación tienen iconos y el canal Beta se activa con confirmación.
-- **Sincronización de saldo y datos:** Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.
-- **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
-- **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
-- **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas, respuesta táctil de la barra inferior y presentación de Acerca de y Home.
-- **Bienvenida y Ajustes:** Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.
-- **Calendario y consumo:** Calendario de pantalla completa con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.
-- **Planes, consultas y Consejos:** Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.
-- **Widgets y accesos directos:** Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.
-- **Acerca de y PIN:** Pantalla completa con historial, botones de redes con contraste y nuevo icono de Telegram, y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.
+
+- **Interfaz Expressive:** se renovaron Inicio, Ajustes, Acerca de, Planes y Consejos con superficies del tema, mejor distribución y respuestas táctiles más claras.
+- **Ventanas y calendario:** hojas y diálogos con transiciones y desenfoque progresivo; calendario a altura completa con fechas confirmadas y estimadas claramente diferenciadas.
+- **Ajustes:** buscador y categorías reorganizados para encontrar cada opción y volver al control correspondiente.
+- **Consultas y planes:** presentación unificada de respuestas USSD, consultas rápidas refinadas y catálogo de planes organizado por tipo.
+- **Widgets y accesos directos:** vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.
+- **Sincronización en segundo plano:** saldo y datos se consultan cada hora por defecto; las consultas automáticas se pausan con el ahorro de batería y se retoman al abrir la aplicación.
 
 ### Corregido
-- **Ventanas modales:** El fondo se desenfoca progresivamente al abrir hojas, avisos y confirmaciones anidadas, respetando la opción de desactivar el desenfoque y los sombreados de cada ventana.
-- **Descargas de actualizaciones:** Una descarga interrumpida puede retomarse cuando GitHub confirma que el archivo es el mismo.
-- **Consultas USSD:** El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.
-- **Ajustes y soporte:** Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.
-- **Compras:** Confirmación del precio y estado del saldo antes de enviar. Si cambia la SIM durante la autenticación, se pide confirmar de nuevo.
-- **Restauración de widgets:** Recuperación desde datos locales al actualizar el APK y estado vacío cuando falta información válida para la SIM.
-- **Actualizaciones:** Selección por canal, build verificable y precedencia semántica; selección inequívoca del APK y comprobación de paquete, versión y firma. Comprobaciones coordinadas, sesiones de descarga independientes y revalidación fuera del hilo principal. Se conserva el indicador de descarga indeterminado.
+
+- **Consultas USSD:** el tiempo de espera comienza al enviar la petición; se descartan respuestas tardías y se evita repetir trabajo dentro de una misma ronda.
+- **Widgets:** se recupera la información local tras actualizar la APK y se muestra un estado vacío cuando no existen datos válidos para la SIM.
+- **Compras y SIM:** se confirma el precio y el saldo antes de enviar la compra, y se solicita nueva confirmación si cambia la SIM durante la autenticación.
+- **Actualizaciones desde GitHub:** comprobación del canal y de la versión, selección inequívoca de la APK, verificación de paquete y firma, y reanudación segura de descargas interrumpidas.
+- **Ventanas superpuestas:** el desenfoque sigue la apertura, el arrastre y el cierre de las hojas y respeta la opción de desactivarlo y el sombreado propio de cada ventana.
 
 ---
 

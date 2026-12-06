@@ -17,7 +17,7 @@ android {
     applicationId = "com.ams.megascu"
     minSdk = 30
     targetSdk = 36
-    versionCode = 267
+    versionCode = 270
     versionName = "0.11.0"
 
     // Release workflow overrides are recorded in build.json; local builds keep the committed defaults.
