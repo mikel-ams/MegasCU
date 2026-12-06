@@ -2,6 +2,7 @@ package com.ams.megascu.ui.components
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,6 +80,8 @@ internal fun R20UpdateChannelSwitch(selected: UpdateChannel, enabled: Boolean, o
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
             value = beta, enabled = enabled, role = Role.Switch,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
             onValueChange = { checked ->
                 if (enabled && checked != beta) {
                     if (checked) setConfirmingBeta(true) else onSelect(UpdateChannel.STABLE)
@@ -95,8 +98,8 @@ internal fun R20UpdateChannelSwitch(selected: UpdateChannel, enabled: Boolean, o
             Text(if (beta) "Incluye Beta, RC y versiones estables" else "Solo versiones estables",
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        // The parent provides the single accessible switch action; the thumb is visual only.
-        ExpressiveSwitch(checked = beta, onCheckedChange = null, enabled = enabled, showThumbIcons = false)
+        // The parent owns the accessible action without a press ripple; keep the thumb's state icons.
+        ExpressiveSwitch(checked = beta, onCheckedChange = null, enabled = enabled, showThumbIcons = true)
     }
     if (confirmingBeta) R21AlertDialog(onDismissRequest = { setConfirmingBeta(false) },
         icon = { Icon(Icons.Rounded.Science, null) }, title = { Text("Recibir versiones preliminares") },

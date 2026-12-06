@@ -69,7 +69,7 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Actualizaciones: El historial de GitHub aparece después del historial de cambios de la app y el interruptor Beta no muestra el icono de selección.",
+                    "Actualizaciones: El historial de GitHub aparece después del historial de cambios de la app y el interruptor Beta conserva las marcas de estado (cruz y check), sin resaltar la fila al pulsar.",
                     "Compartir APK: Explica cómo transferirla sin internet y muestra su tamaño."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(

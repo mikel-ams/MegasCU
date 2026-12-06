@@ -11,7 +11,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ### Cambiado
 
-- **Actualizaciones:** el historial de GitHub aparece debajo del historial de cambios de la aplicación y el selector Beta usa un interruptor sin icono de selección.
+- **Actualizaciones:** el historial de GitHub aparece debajo del historial de cambios de la aplicación y el interruptor Beta conserva las marcas de estado (cruz y check), sin resaltar la fila al pulsar.
 - **Compartir APK:** explica cómo transferirla sin internet y muestra el tamaño del paquete instalado.
 
 ### Corregido
