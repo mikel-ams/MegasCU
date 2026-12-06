@@ -196,6 +196,16 @@ fun SettingsBottomSheet(
     var showSimulatedUpdateDialog by remember { mutableStateOf(false) }
     var showSimulatedWhatsNewDialog by remember { mutableStateOf(false) }
     var showSettingsChangelog by remember { mutableStateOf(false) }
+    var showDeveloperSheet by rememberSaveable { mutableStateOf(false) }
+    var betaConfirmationVisible by remember { mutableStateOf(false) }
+    val localModalVisible = showExpirationConfirmDialog || showModeInfo || showClearDataConfirm ||
+        showSimulatedUpdateDialog || showSimulatedWhatsNewDialog || showSettingsChangelog ||
+        showMaterialIconsSheet || showWcagInspectorSheet || showLoadingIndicatorsLab ||
+        updateResultToShow != null || betaConfirmationVisible || showDeveloperSheet
+    val localModalBlur by animateFloatAsState(
+        targetValue = if (localModalVisible) 1f else 0f,
+        animationSpec = tween(280), label = "SettingsModalBlur"
+    )
 
     fun performUpdateCheck() {
         if (isCheckingUpdate || isChangingUpdateChannel) return
@@ -423,7 +433,6 @@ fun SettingsBottomSheet(
 
     val developerPreferenceKey = com.ams.megascu.utils.DeveloperPreferences.key
     var isDeveloperMode by remember { mutableStateOf(com.ams.megascu.utils.DeveloperPreferences.enabled(prefs)) }
-    var showDeveloperSheet by rememberSaveable { mutableStateOf(false) }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val settingsCardColor = MaterialTheme.colorScheme.r133Card
@@ -506,8 +515,8 @@ fun SettingsBottomSheet(
         modifier = Modifier
             .fillMaxHeight()
             .then(
-                if (!disableBlurEffects && obscuringSheetProgress > 0f) {
-                    Modifier.blur(24.dp * obscuringSheetProgress.coerceIn(0f, 1f))
+                if (!disableBlurEffects && maxOf(obscuringSheetProgress, localModalBlur) > 0f) {
+                    Modifier.blur(24.dp * maxOf(obscuringSheetProgress, localModalBlur).coerceIn(0f, 1f))
                 } else {
                     Modifier
                 }
@@ -2941,10 +2950,15 @@ fun SettingsBottomSheet(
                 onCheck = { performUpdateCheck() },
                 onOpen = { GitHubUpdateChecker.cachedResult(context)?.let { updateResultToShow = it } }
             )
-            R20UpdateSectionTitle("Canal de actualizaciones")
-            R20UpdateChannelCard(updateChannel, !busy, ::selectUpdateChannel,
-                Modifier.searchAnchor("Canal de actualizaciones", RoundedCornerShape(24.dp)))
-            R20UpdateSectionTitle("Preferencias")
+            R20UpdateSectionTitle("Historial")
+            R20ReleaseHistoryCard(updateChannel, updateHistory, Modifier.searchAnchor("Historial de GitHub", RoundedCornerShape(24.dp)))
+            }
+            SettingsHistoryCard(
+                modifier = Modifier.fillMaxWidth().searchAnchor("Historial de cambios", RoundedCornerShape(24.dp)),
+                onOpen = { showSettingsChangelog = true }
+            )
+            if (!BuildConfig.INTERNAL_BUILD) {
+            R20UpdateSectionTitle("Preferencias de actualización")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -2957,6 +2971,8 @@ fun SettingsBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Comprobación automática (cada 24h)",
@@ -2988,6 +3004,8 @@ fun SettingsBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Buscar actualización al abrir la app",
@@ -3010,15 +3028,16 @@ fun SettingsBottomSheet(
                             }
                         )
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    R20UpdateChannelSwitch(updateChannel, !busy, ::selectUpdateChannel,
+                        Modifier.searchAnchor("Recibir versiones Beta", RoundedCornerShape(8.dp),
+                            alternateTitle = "Canal de actualizaciones"),
+                        onConfirmationVisible = { betaConfirmationVisible = it })
                 }
             }
-            R20UpdateSectionTitle("Historial")
-            R20ReleaseHistoryCard(updateChannel, updateHistory, Modifier.searchAnchor("Historial de GitHub", RoundedCornerShape(24.dp)))
             }
-            SettingsHistoryCard(
-                modifier = Modifier.fillMaxWidth().searchAnchor("Historial de cambios", RoundedCornerShape(24.dp)),
-                onOpen = { showSettingsChangelog = true }
-            )
             Spacer(modifier = Modifier.height(16.dp))
                     }
                     if (category == SettingsCategory.Data) {
@@ -3485,7 +3504,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
     SettingsSearchEntry(SettingsCategory.Updates, "Versión instalada", "build compilación versión actual"),
     SettingsSearchEntry(SettingsCategory.Updates, "Gestor de Actualizaciones", "buscar actualización manual github"),
-    SettingsSearchEntry(SettingsCategory.Updates, "Canal de actualizaciones", "estable beta rc versiones preliminares"),
+    SettingsSearchEntry(SettingsCategory.Updates, "Recibir versiones Beta", "canal de actualizaciones estable beta rc versiones preliminares"),
     SettingsSearchEntry(SettingsCategory.Updates, "Historial de GitHub", "release versiones por canal"),
     SettingsSearchEntry(SettingsCategory.Updates, "Historial de cambios", "registro changelog versiones anteriores novedades"),
     SettingsSearchEntry(SettingsCategory.Updates, "Comprobación automática (cada 24h)", "segundo plano"),

@@ -3,8 +3,7 @@ package com.ams.megascu.ui.components
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -67,46 +66,44 @@ internal fun R20UpdateStatusCard(modifier: Modifier = Modifier, checking: Boolea
 }
 
 @Composable
-internal fun R20UpdateChannelCard(selected: UpdateChannel, enabled: Boolean, onSelect: (UpdateChannel) -> Unit,
-    modifier: Modifier = Modifier) {
+internal fun R20UpdateChannelSwitch(selected: UpdateChannel, enabled: Boolean, onSelect: (UpdateChannel) -> Unit,
+    modifier: Modifier = Modifier, onConfirmationVisible: (Boolean) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
+    val beta = selected == UpdateChannel.BETA
     var confirmingBeta by remember { mutableStateOf(false) }
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.r133Card,
-        contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
-        Column(Modifier.padding(12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            UpdateChannel.entries.forEachIndexed { index, item ->
-                val active = item == selected
-                val background = if (active) colors.primaryContainer else colors.r133Raised
-                Surface(shape = RoundedCornerShape(topStart = if (index == 0) 20.dp else 6.dp,
-                    topEnd = if (index == 0) 20.dp else 6.dp, bottomStart = if (index == 0) 6.dp else 20.dp,
-                    bottomEnd = if (index == 0) 6.dp else 20.dp), color = background,
-                    contentColor = r133ReadableForeground(background, if (active) colors.onPrimaryContainer else colors.onSurface)) {
-                    Row(Modifier.fillMaxWidth().selectable(selected = active, enabled = enabled, role = Role.RadioButton,
-                        onClick = {
-                            if (!active && item == UpdateChannel.BETA) confirmingBeta = true
-                            else if (!active) onSelect(item)
-                        }).heightIn(min = 64.dp).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(if (item == UpdateChannel.STABLE) Icons.Rounded.VerifiedUser else Icons.Rounded.Science,
-                            null, Modifier.size(24.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.label, fontWeight = FontWeight.Bold)
-                            Text(if (item == UpdateChannel.STABLE) "Solo versiones definitivas" else "Betas, RC y versiones estables",
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        RadioButton(selected = active, onClick = null, enabled = enabled)
-                    }
+    DisposableEffect(Unit) { onDispose { onConfirmationVisible(false) } }
+    fun setConfirmingBeta(visible: Boolean) {
+        confirmingBeta = visible
+        onConfirmationVisible(visible)
+    }
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+            value = beta, enabled = enabled, role = Role.Switch,
+            onValueChange = { checked ->
+                if (enabled && checked != beta) {
+                    if (checked) setConfirmingBeta(true) else onSelect(UpdateChannel.STABLE)
                 }
             }
-            if (selected == UpdateChannel.BETA) Text("Las versiones preliminares pueden contener errores.",
-                Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall)
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Rounded.Science, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Recibir versiones Beta", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface)
+            Text(if (beta) "Incluye Beta, RC y versiones estables" else "Solo versiones estables",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
+        // The parent provides the single accessible switch action; the thumb is visual only.
+        ExpressiveSwitch(checked = beta, onCheckedChange = null, enabled = enabled)
     }
-    if (confirmingBeta) AlertDialog(onDismissRequest = { confirmingBeta = false },
+    if (confirmingBeta) AlertDialog(onDismissRequest = { setConfirmingBeta(false) },
         icon = { Icon(Icons.Rounded.Science, null) }, title = { Text("Recibir versiones preliminares") },
         text = { Text("Las betas y RC pueden contener errores. Podrás volver al canal estable sin borrar tus datos; no se instalarán versiones anteriores.") },
-        confirmButton = { Button(onClick = { confirmingBeta = false; if (enabled) onSelect(UpdateChannel.BETA) }) { Text("Activar Beta") } },
-        dismissButton = { TextButton(onClick = { confirmingBeta = false }) { Text("Cancelar") } })
+        confirmButton = { Button(onClick = { setConfirmingBeta(false); if (enabled && !beta) onSelect(UpdateChannel.BETA) },
+            enabled = enabled && !beta) { Text("Activar Beta") } },
+        dismissButton = { TextButton(onClick = { setConfirmingBeta(false) }) { Text("Cancelar") } })
 }
 
 @Composable

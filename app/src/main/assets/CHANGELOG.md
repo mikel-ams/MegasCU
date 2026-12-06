@@ -18,7 +18,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Licencias y apoyo:** Licencias disponibles sin conexión y opciones voluntarias de apoyo desde Acerca de.
 
 ### Cambiado
-- **Gestor de actualizaciones:** Muestra la versión instalada, el canal y el estado de la comprobación.
+- **Gestor de actualizaciones:** Muestra la versión instalada, el canal y el estado de la comprobación en una cabecera tonal. Las preferencias de comprobación tienen iconos y el canal Beta se activa con confirmación.
 - **Sincronización de saldo y datos:** Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.
 - **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
 - **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
@@ -28,9 +28,9 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Planes, consultas y Consejos:** Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.
 - **Widgets y accesos directos:** Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.
 - **Acerca de y PIN:** Pantalla completa con historial, botones de redes con contraste y nuevo icono de Telegram, y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.
-- **Gestor de actualizaciones:** Cabecera tonal con versión, build, estado y última comprobación.
 
 ### Corregido
+- **Ventanas modales:** El contenido de fondo se desenfoca al abrir avisos y confirmaciones, respetando la opción de desactivar el desenfoque.
 - **Descargas de actualizaciones:** Una descarga interrumpida puede retomarse cuando GitHub confirma que el archivo es el mismo.
 - **Consultas USSD:** El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.
 - **Ajustes y soporte:** Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.

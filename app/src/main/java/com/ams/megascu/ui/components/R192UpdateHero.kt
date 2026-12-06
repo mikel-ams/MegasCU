@@ -9,9 +9,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ams.megascu.BuildConfig
+import com.ams.megascu.R
 import com.ams.megascu.utils.UpdateCheckResult
 import com.ams.megascu.utils.UpdateChannel
 
@@ -20,27 +23,44 @@ internal fun R192InstalledVersionCard(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = colors.primaryContainer,
         contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Versión instalada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Surface(Modifier.size(48.dp), shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(26.dp)) }
-                }
-            }
-            Text(BuildConfig.VERSION_NAME, style = if (BuildConfig.VERSION_NAME.length > 10) MaterialTheme.typography.headlineLarge
-                else MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(shape = CircleShape, color = colors.r133Raised,
-                    contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
-                    Text("Build ${BuildConfig.VERSION_CODE}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge)
-                }
-                if (BuildConfig.INTERNAL_BUILD) {
-                    Surface(shape = CircleShape, color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
-                        Text("DEV · Compilación interna", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Box {
+            // The launcher foreground includes adaptive-icon padding. Enlarge its original
+            // geometry without changing the size of the card or intercepting any input.
+            BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.BottomEnd) {
+                val markSize = minOf(124.dp, maxWidth * 0.38f, maxHeight * 0.75f)
+                Icon(
+                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    tint = colors.onPrimaryContainer.copy(alpha = 0.05f),
+                    modifier = Modifier.size(markSize).offset(x = 4.dp, y = 16.dp).graphicsLayer {
+                        scaleX = 2.4f
+                        scaleY = 2.4f
+                        rotationZ = -18f
                     }
-                } else Text("Versión ${UpdateChannel.versionLabel(BuildConfig.VERSION_NAME)}", style = MaterialTheme.typography.labelLarge)
+                )
+            }
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Versión instalada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Surface(Modifier.size(48.dp), shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(26.dp)) }
+                    }
+                }
+                Text(BuildConfig.VERSION_NAME, style = if (BuildConfig.VERSION_NAME.length > 10) MaterialTheme.typography.headlineLarge
+                    else MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(shape = CircleShape, color = colors.r133Raised,
+                        contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
+                        Text("Build ${BuildConfig.VERSION_CODE}", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (BuildConfig.INTERNAL_BUILD) {
+                        Surface(shape = CircleShape, color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
+                            Text("DEV · Compilación interna", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    } else Text("Versión ${UpdateChannel.versionLabel(BuildConfig.VERSION_NAME)}", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
