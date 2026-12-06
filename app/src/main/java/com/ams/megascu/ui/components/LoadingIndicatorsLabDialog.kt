@@ -129,7 +129,7 @@ fun LoadingIndicatorsLabDialog(
         Toast.makeText(context, "Configuración copiada. Pégala en el chat para aplicar estos valores.", Toast.LENGTH_LONG).show()
     }
 
-    Dialog(
+    R21Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {

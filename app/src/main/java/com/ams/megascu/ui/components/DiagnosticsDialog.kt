@@ -253,7 +253,7 @@ internal fun DiagnosticsWorkspace(onBack: () -> Unit, active: Boolean = true) {
                 }
             })
     }
-        if (confirm) AlertDialog(onDismissRequest = { confirm = false }, modifier = Modifier.expressiveModalEntrance(),
+        if (confirm) R21AlertDialog(onDismissRequest = { confirm = false }, modifier = Modifier.expressiveModalEntrance(),
             title = { Text("¿Borrar registros?") }, text = { Text("Se borrarán los eventos locales y los ZIP generados por MegasCU. Las copias ya compartidas no se pueden recuperar. Si el registro sigue activo, se guardarán eventos nuevos.") },
             confirmButton = { TextButton(onClick = { confirm = false; runAction("No se pudieron borrar todos los registros.") { Diagnostics.clear(context); preview = null; report = Diagnostics.local(context); imported = false; summary = Diagnostics.summary(context) } }) { Text("Borrar", color = colors.error) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar") } })

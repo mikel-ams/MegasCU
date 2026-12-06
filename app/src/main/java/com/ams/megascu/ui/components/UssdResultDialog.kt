@@ -64,7 +64,7 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
     androidx.compose.runtime.LaunchedEffect(error) {
         if (error != null) com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.IN_APP_ALERT)
     }
-    AlertDialog(
+    R21AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.expressiveModalEntrance().testTag("ussd_result_dialog"),
         shape = RoundedCornerShape(28.dp),

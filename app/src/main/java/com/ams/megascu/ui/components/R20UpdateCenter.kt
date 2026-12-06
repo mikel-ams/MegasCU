@@ -98,7 +98,7 @@ internal fun R20UpdateChannelSwitch(selected: UpdateChannel, enabled: Boolean, o
         // The parent provides the single accessible switch action; the thumb is visual only.
         ExpressiveSwitch(checked = beta, onCheckedChange = null, enabled = enabled)
     }
-    if (confirmingBeta) AlertDialog(onDismissRequest = { setConfirmingBeta(false) },
+    if (confirmingBeta) R21AlertDialog(onDismissRequest = { setConfirmingBeta(false) },
         icon = { Icon(Icons.Rounded.Science, null) }, title = { Text("Recibir versiones preliminares") },
         text = { Text("Las betas y RC pueden contener errores. Podrás volver al canal estable sin borrar tus datos; no se instalarán versiones anteriores.") },
         confirmButton = { Button(onClick = { setConfirmingBeta(false); if (enabled && !beta) onSelect(UpdateChannel.BETA) },

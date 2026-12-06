@@ -434,7 +434,7 @@ fun MaterialIconsBottomSheet(
 
     // Modal / Dialog Informativo de Dónde se usa el icono
     selectedIconForInfo?.let { iconEntry ->
-        AlertDialog(
+        R21AlertDialog(
             onDismissRequest = { selectedIconForInfo = null },
             modifier = Modifier.expressiveModalEntrance(),
             shape = RoundedCornerShape(24.dp),

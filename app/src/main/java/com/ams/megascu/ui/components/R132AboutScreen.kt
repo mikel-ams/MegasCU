@@ -273,7 +273,7 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         )
-        ModalBottomSheet(
+        R21ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
             modifier = Modifier.r17FullSheetHeight(),
@@ -288,7 +288,7 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
         }
     }
     selected?.let { amount ->
-        AlertDialog(onDismissRequest = { selected = null }, title = { Text("Apoyar con $amount CUP") },
+        R21AlertDialog(onDismissRequest = { selected = null }, title = { Text("Apoyar con $amount CUP") },
             text = { Text("Se abrirá Transfermóvil. Comprueba los datos del destinatario y el importe antes de confirmar en esa aplicación. Si no tienes los datos de donación, consulta al desarrollador por sus canales oficiales.") },
             confirmButton = { Button(onClick = { selected = null; PurchaseAlertHelper.launchTransfermovil(context) }) { Text("Abrir Transfermóvil") } },
             dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancelar") } })

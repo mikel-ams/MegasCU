@@ -14,64 +14,24 @@ import androidx.compose.ui.unit.dp
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun SheetProgressTracker(
+internal fun SheetProgressTracker(
     sheetState: androidx.compose.material3.SheetState,
+    geometry: R21SheetGeometry,
     onProgress: (Float) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val displayMetrics = remember(context) { context.resources.displayMetrics }
-    val windowHeightPx = displayMetrics.heightPixels.toFloat()
-    val cutoffThresholdPx = remember(density) { with(density) { 2.5.dp.toPx() } }
-
     val reportProgress by rememberUpdatedState(onProgress)
-    LaunchedEffect(sheetState) {
-        var expandedOffsetPx: Float? = null
+    LaunchedEffect(sheetState, geometry) {
         snapshotFlow {
-            SheetProgressSnapshot(
-                offset = runCatching { sheetState.requireOffset() }.getOrNull(),
-                currentValue = sheetState.currentValue,
-                targetValue = sheetState.targetValue,
-                isAnimationRunning = sheetState.isAnimationRunning
-            )
-        }.collect { snapshot ->
-            snapshot.offset?.let { offset ->
-                if (
-                    snapshot.currentValue == androidx.compose.material3.SheetValue.Expanded &&
-                    snapshot.targetValue == androidx.compose.material3.SheetValue.Expanded &&
-                    !snapshot.isAnimationRunning
-                ) {
-                    expandedOffsetPx = offset
-                }
-                val cutoffOffsetPx = windowHeightPx - cutoffThresholdPx
-                if (offset >= cutoffOffsetPx) {
-                    reportProgress(0f)
-                } else {
-                    val effectiveRange = expandedOffsetPx
-                        ?.let { cutoffOffsetPx - it }
-                        ?.coerceAtLeast(1f)
-                        ?: cutoffOffsetPx.coerceAtLeast(1f)
-                    val progress = ((cutoffOffsetPx - offset) / effectiveRange).coerceIn(0f, 1f)
-                    reportProgress(progress)
-                }
-            }
-        }
+            val offset = runCatching { sheetState.requireOffset() }.getOrNull()
+            val anchors = geometry.anchors()
+            if (offset == null || anchors == null) 0f
+            else R21MotionPolicy.sheetFraction(offset, anchors.first, anchors.second)
+        }.collect { reportProgress(it) }
     }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            reportProgress(0f)
-        }
-    }
+    // Do not reset the registry here: the host retains an exit fade if a sheet
+    // was removed programmatically before reaching its hidden anchor.
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-private data class SheetProgressSnapshot(
-    val offset: Float?,
-    val currentValue: androidx.compose.material3.SheetValue,
-    val targetValue: androidx.compose.material3.SheetValue,
-    val isAnimationRunning: Boolean
-)
 
 @Composable
 fun BouncySheetContainer(

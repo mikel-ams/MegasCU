@@ -172,7 +172,7 @@ fun UpdateAvailableDialog(
         }
     }
 
-    androidx.compose.ui.window.Dialog(
+    R21Dialog(
         onDismissRequest = {
             if (downloadStatus != DownloadStatus.DOWNLOADING) {
                 onDismiss()
@@ -200,14 +200,6 @@ fun UpdateAvailableDialog(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // Fondo Desenfocado (Blurred background scrim)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .blur(16.dp)
-            )
-
             val dialogShape = RoundedCornerShape(28.dp)
             Card(
                 modifier = Modifier
@@ -555,24 +547,7 @@ fun UpdateAvailableDialog(
 
                                 Spacer(modifier = Modifier.height(12.dp))
 
-                                // Material M3 Expressive Wavy Progress Bar
-                                if (downloadProgress >= 0f) {
-                                    LinearWavyProgressIndicator(
-                                        progress = downloadProgress.coerceIn(0f, 1f),
-                                        modifier = Modifier.fillMaxWidth().height(12.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                        strokeWidth = 4.dp,
-                                        amplitude = 0.6.dp,
-                                        waveLength = 20.dp
-                                    )
-                                } else {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier.fillMaxWidth().height(12.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                    )
-                                }
+                                R21UpdateProgress(downloadProgress.takeIf { it >= 0f })
 
                                 Spacer(modifier = Modifier.height(10.dp))
 

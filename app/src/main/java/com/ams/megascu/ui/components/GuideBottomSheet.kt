@@ -61,9 +61,8 @@ fun GuideBottomSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
     val tutorialScope = rememberCoroutineScope()
-    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
-    ModalBottomSheet(
+    R21ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.r17FullSheetHeight(),
@@ -73,6 +72,7 @@ fun GuideBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = { ExpressiveDragHandle() },
         scrimColor = Color.Transparent,
+        onProgress = onProgress,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(

@@ -86,7 +86,7 @@ internal fun EtecsaUpdateDialog(spec: EtecsaApp, prefs: SharedPreferences, visib
     }
 
     // Keep the operation composed while a higher-priority window temporarily hides this dialog.
-    if (visible) Dialog(onDismissRequest = close, properties = DialogProperties(
+    if (visible) R21Dialog(onDismissRequest = close, properties = DialogProperties(
         dismissOnBackPress = !installing, dismissOnClickOutside = !installing
     )) {
         Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth().expressiveModalEntrance(),
@@ -139,11 +139,10 @@ internal fun EtecsaUpdateDialog(spec: EtecsaApp, prefs: SharedPreferences, visib
                     }
                 }
                 if (refreshing) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    R21UpdateProgress(null)
                     Text("Comprobando enlace oficial…", style = MaterialTheme.typography.bodySmall)
                 } else if (downloading) {
-                    if (total > 0L) LinearProgressIndicator(progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    R21UpdateProgress(if (total > 0L) (bytes.toDouble() / total).toFloat() else null)
                     Text(if (total > 0L) "${(bytes.toDouble() / total * 100).toInt().coerceIn(0, 100)} % · ${bytes / 1024} KiB"
                         else "${bytes / 1024} KiB descargados", style = MaterialTheme.typography.bodySmall)
                     Text("El APK se verificará antes de ofrecer su instalación.", style = MaterialTheme.typography.bodySmall)

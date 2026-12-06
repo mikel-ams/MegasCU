@@ -58,7 +58,7 @@ fun StableReleaseDialog(
     val colors = MaterialTheme.colorScheme
 
     BackHandler(onBack = onDismiss)
-    Dialog(
+    R21Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
@@ -72,7 +72,6 @@ fun StableReleaseDialog(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).blur(16.dp))
             Card(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)

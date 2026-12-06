@@ -70,7 +70,7 @@ fun UsageAccessExplanationDialog(
         onDispose {}
     }
 
-    Dialog(
+    R21Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             dismissOnBackPress = true,

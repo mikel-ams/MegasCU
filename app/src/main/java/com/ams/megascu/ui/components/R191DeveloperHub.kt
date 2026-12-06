@@ -92,7 +92,7 @@ internal fun R191DeveloperSection(page: R191DevPage) {
 @Composable
 internal fun R191DeveloperWindow(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+    R21Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         R192DialogBars(colors.r133Page)
         Surface(Modifier.fillMaxSize(), color = colors.r133Page,

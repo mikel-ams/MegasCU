@@ -212,14 +212,10 @@ private fun ExpirationCalendarSheet(
     val scope = rememberCoroutineScope()
     val config = LocalConfiguration.current
     val tablet = config.screenWidthDp >= 600
-    val allowPartial = !tablet && config.screenHeightDp < 820
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
-        enabledValues = if (allowPartial) {
-            setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
-        } else setOf(SheetValue.Hidden, SheetValue.Expanded)
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
-    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
     var direction by remember { mutableIntStateOf(1) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val cellHeight = (18.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale + 18.dp).coerceAtLeast(50.dp)
@@ -235,10 +231,12 @@ private fun ExpirationCalendarSheet(
 
     val scrollState = rememberScrollState()
     val sheetColor = BottomSheetDefaults.ContainerColor
-    ModalBottomSheet(
+    R21ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        onProgress = onProgress,
         sheetMaxWidth = if (tablet) 860.dp else 640.dp,
+        modifier = Modifier.r17FullSheetHeight(),
         shape = r17SheetShape,
         containerColor = sheetColor,
         dragHandle = { ExpressiveDragHandle() },
@@ -246,7 +244,7 @@ private fun ExpirationCalendarSheet(
     ) {
         Column(
             Modifier.fillMaxWidth()
-                .heightIn(max = (config.screenHeightDp - 40).coerceAtLeast(240).dp)
+                .fillMaxHeight()
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -254,31 +252,6 @@ private fun ExpirationCalendarSheet(
                 Column(Modifier.weight(1f)) {
                     Text("Vencimientos", Modifier.semantics { heading() }, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("Tus servicios, bajo control", style = MaterialTheme.typography.bodyMedium)
-                }
-                if (allowPartial) {
-                    // Reserve the slot so the title does not reflow during the fade.
-                    val showExpand = sheetState.currentValue == SheetValue.PartiallyExpanded &&
-                        sheetState.targetValue != SheetValue.Expanded
-                    Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showExpand,
-                            enter = fadeIn(tween(280)),
-                            exit = fadeOut(tween(280))
-                        ) {
-                            val blurRadius by transition.animateDp(
-                                transitionSpec = { tween(280) },
-                                label = "calendarExpandBlur"
-                            ) { state ->
-                                if (disableBlurEffects || android.os.Build.VERSION.SDK_INT < 31 ||
-                                    state == EnterExitState.Visible) 0.dp else 8.dp
-                            }
-                            ExpressiveFilledTonalIconButton(
-                                modifier = Modifier.size(48.dp).blur(blurRadius),
-                                enabled = showExpand,
-                                onClick = { scope.launch { sheetState.expand() } }
-                            ) { Icon(Icons.Rounded.ExpandLess, "Expandir calendario") }
-                        }
-                    }
                 }
             }
                 Row(

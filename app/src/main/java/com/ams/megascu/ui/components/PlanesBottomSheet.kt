@@ -149,7 +149,7 @@ fun PlanesBottomSheet(
         val targetValid = target != null && target.first == simSlot && (isEmulator || (target.second != null && target.second == subscriptionFor(target.first)))
         val canAfford = priceVal != null && (currentBalance < 0 || currentBalance >= priceVal)
         
-        AlertDialog(
+        R21AlertDialog(
             onDismissRequest = { clearConfirmation() },
             modifier = Modifier.expressiveModalEntrance(),
             title = { Text(when {
@@ -237,9 +237,8 @@ fun PlanesBottomSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
-    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
-    ModalBottomSheet(
+    R21ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.r17FullSheetHeight(),
@@ -249,6 +248,7 @@ fun PlanesBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = { ExpressiveDragHandle() },
         scrimColor = Color.Black.copy(alpha = 0.35f),
+        onProgress = onProgress,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(

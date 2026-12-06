@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.random.Random
@@ -79,8 +80,8 @@ fun MegasBottomBar(
                 ) {
                     // Left - Comprar button
                     val comprarInteraction = remember { MutableInteractionSource() }
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        ExpressiveButton(
+                    Box(contentAlignment = Alignment.TopEnd, modifier = Modifier.r21NavSink(comprarInteraction)) {
+                        Button(
                             onClick = onOpenPlanes,
                             interactionSource = comprarInteraction,
                             shape = CircleShape,
@@ -149,6 +150,7 @@ fun MegasBottomBar(
                             interactionSource = refreshInteraction,
                             modifier = Modifier
                                 .testTag("bottom_nav_refresh_button")
+                                .r21NavSink(refreshInteraction)
                                 .size(52.dp)
                                 .guidedAnchor(GuidedTarget.Refresh, 26),
                             shape = CircleShape,
@@ -206,7 +208,7 @@ fun MegasBottomBar(
 
                     // Right - Consejos button
                     val consejosInteraction = remember { MutableInteractionSource() }
-                    ExpressiveButton(
+                    Button(
                         onClick = onOpenGuide,
                         interactionSource = consejosInteraction,
                         shape = CircleShape,
@@ -215,6 +217,7 @@ fun MegasBottomBar(
                             .height(48.dp)
                             .hideFromGuidedCoach()
                             .testTag("bottom_nav_guide_button")
+                            .r21NavSink(consejosInteraction)
                             .guidedAnchor(GuidedTarget.Guide, 24),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -243,5 +246,12 @@ fun MegasBottomBar(
     }
 }
 
-
-
+@Composable
+private fun Modifier.r21NavSink(interactionSource: MutableInteractionSource): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val sink by animateFloatAsState(
+        targetValue = if (pressed) R21MotionPolicy.PressSinkPx else 0f,
+        animationSpec = tween(100), label = "R21NavPressSink"
+    )
+    return graphicsLayer { translationY = sink }
+}

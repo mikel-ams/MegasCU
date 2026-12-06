@@ -22,15 +22,15 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **Sincronización de saldo y datos:** Una hora por defecto y pausa del USSD automático en segundo plano con el ahorro de batería de Android.
 - **Búsqueda en Ajustes:** Cancelar sin fondo, etiquetas compactas con borde y distribución fluida según el espacio y el texto, historial oculto cuando está vacío y botón de papelera. Conserva el acceso directo y el resaltado del ajuste.
 - **Versionado:** SemVer 2.0.0, build independiente y compatibilidad con etiquetas históricas.
-- **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas y presentación de Acerca de y Home.
+- **Interfaz Expressive:** Ajustes de microinteracciones, cabeceras de ventanas, respuesta táctil de la barra inferior y presentación de Acerca de y Home.
 - **Bienvenida y Ajustes:** Recorrido de seis pantallas con un botón que se desplaza hacia el contenido al finalizar. Ajustes agrupa opciones y ofrece un buscador y superficies tonales del tema.
-- **Calendario y consumo:** Calendario adaptativo con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.
+- **Calendario y consumo:** Calendario de pantalla completa con desenfoque progresivo, fechas confirmadas y estimadas, y mejoras de lectura en los registros.
 - **Planes, consultas y Consejos:** Catálogo por tipo de plan, diálogo unificado de resultados USSD y consejos agrupados por tema. Planes y Consejos comparten superficies tonales.
 - **Widgets y accesos directos:** Vistas previas más fieles, configuración visual del widget compacto e iconos renovados para saldo, datos e historial.
 - **Acerca de y PIN:** Pantalla completa con historial, botones de redes con contraste y nuevo icono de Telegram, y tarjetas de Donaciones uniformes. Seguridad en Ajustes solicita el PIN en una ventana compacta con indicadores animados.
 
 ### Corregido
-- **Ventanas modales:** El contenido de fondo se desenfoca al abrir avisos y confirmaciones, respetando la opción de desactivar el desenfoque.
+- **Ventanas modales:** El fondo se desenfoca progresivamente al abrir hojas, avisos y confirmaciones anidadas, respetando la opción de desactivar el desenfoque y los sombreados de cada ventana.
 - **Descargas de actualizaciones:** Una descarga interrumpida puede retomarse cuando GitHub confirma que el archivo es el mismo.
 - **Consultas USSD:** El plazo de 20 segundos empieza al enviar al módem. Se descartan respuestas tardías y rondas anticipadas. Cada ronda agrupa la actualización de widgets y la comprobación del límite diario.
 - **Ajustes y soporte:** Buscador más compacto con transición suave, sugerencias adaptables y segmentos uniformes en Acerca de.

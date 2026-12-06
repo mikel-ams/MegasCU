@@ -124,7 +124,7 @@ fun WidgetPromptDialog(
 ) {
     val context = LocalContext.current
 
-    Dialog(
+    R21Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {

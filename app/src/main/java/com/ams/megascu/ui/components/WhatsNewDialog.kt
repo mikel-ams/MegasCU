@@ -54,7 +54,7 @@ fun WhatsNewDialog(
 
     BackHandler(onBack = onDismiss)
 
-    androidx.compose.ui.window.Dialog(
+    R21Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(
             usePlatformDefaultWidth = false
@@ -73,12 +73,6 @@ fun WhatsNewDialog(
             contentAlignment = Alignment.Center
         ) {
             // Fondo Desenfocado (Blurred background scrim)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .blur(16.dp)
-            )
 
             Card(
                 modifier = Modifier

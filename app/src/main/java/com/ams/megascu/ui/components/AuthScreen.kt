@@ -369,7 +369,7 @@ fun AuthScreen(
         }
 
         if (showResetConfirmDialog && onResetApp != null) {
-            AlertDialog(
+            R21AlertDialog(
                 onDismissRequest = { showResetConfirmDialog = false },
                 modifier = Modifier.expressiveModalEntrance(),
                 icon = {

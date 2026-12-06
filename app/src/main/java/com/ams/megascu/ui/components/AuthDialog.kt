@@ -20,7 +20,7 @@ fun AuthDialog(
     onResetApp: (() -> Unit)? = null,
     compact: Boolean = false
 ) {
-    Dialog(
+    R21Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {

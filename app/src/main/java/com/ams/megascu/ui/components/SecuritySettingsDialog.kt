@@ -97,9 +97,8 @@ fun SecuritySettingsBottomSheet(
         }
     }
 
-    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
-    ModalBottomSheet(
+    R21ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier
@@ -111,6 +110,7 @@ fun SecuritySettingsBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = { ExpressiveDragHandle() },
         scrimColor = Color.Black.copy(alpha = 0.18f),
+        onProgress = onProgress,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
@@ -421,7 +421,7 @@ fun SecuritySettingsBottomSheet(
             }
 
             if (showDisableWarning) {
-                AlertDialog(
+                R21AlertDialog(
                     onDismissRequest = { showDisableWarning = false },
                     modifier = Modifier.expressiveModalEntrance(),
                     icon = {
@@ -494,7 +494,7 @@ fun PinVerifyDialog(
         }
     }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    R21Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()

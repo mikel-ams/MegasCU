@@ -58,7 +58,7 @@ fun PinSetupDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    R21Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()

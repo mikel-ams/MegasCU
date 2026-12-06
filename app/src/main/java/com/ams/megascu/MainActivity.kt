@@ -243,7 +243,7 @@ class MainActivity : FragmentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    R21BackdropHost(disabled = viewModel.disableBlurEffects.collectAsStateWithLifecycle().value, modifier = Modifier.fillMaxSize()) {
                         val appState = if (needsAppUnlock) 2 else if (!onboardingComplete) 0 else 1
                         
                         AnimatedContent(
@@ -664,31 +664,22 @@ fun MegasMainApp(
     val isUpdateModalOpen = updateCheckResult != null && updateCheckResult!!.isUpdateAvailable
 
     var isCalendarOpen by remember { mutableStateOf(false) }
-    val isAnyDialogOnlyOpen = widgetPromptVisible || showPhonePermissionRequiredDialog ||
-        r18EtecsaDialogId != null || showSecurityPinGate || showMatrixTerminal || showStableReleaseDialog ||
+    val isOtherDialogOpen = widgetPromptVisible || showPhonePermissionRequiredDialog ||
+        showSecurityPinGate || showMatrixTerminal || showStableReleaseDialog ||
         showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null ||
         missingSimAlertSlot != null || isUpdateModalOpen ||
             (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)
 
-    val dialogBlurFraction by animateFloatAsState(
-        targetValue = if (isAnyDialogOnlyOpen) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.85f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "DialogBlurFraction"
+    val isAnyDialogOnlyOpen = isOtherDialogOpen || r18EtecsaDialogId != null
+    // Matrix is an in-tree full-screen overlay rather than a native dialog.
+    val matrixBlurFraction by animateFloatAsState(
+        targetValue = if (showMatrixTerminal) 1f else 0f,
+        animationSpec = tween(R21MotionPolicy.ModalDurationMs), label = "MatrixBackdrop"
     )
-
     val activeSheetProgress = maxOf(primarySheetProgress, securitySheetProgress, calendarSheetProgress)
-    val effectiveBlurAmount = maxOf(dialogBlurFraction, activeSheetProgress)
-    val backgroundBlurRadius = if (disableBlurEffects) 0.dp else (24.dp * effectiveBlurAmount).coerceIn(0.dp, 24.dp)
-    val isDarkScrimDialog = (showMatrixTerminal || showStableReleaseDialog || showWhatsNewDialog || pendingPurchaseCode != null || nonCubacelSimAlert != null || missingSimAlertSlot != null || isUpdateModalOpen ||
-            (ussdState !is UssdUiState.Idle && ussdState !is UssdUiState.Executing)) && !showAbout
-    val backgroundOverlayAlpha = if (isDarkScrimDialog) {
-        (0.25f * dialogBlurFraction).coerceIn(0f, 0.25f)
-    } else {
-        (0.25f * activeSheetProgress).coerceIn(0f, 0.25f)
-    }
+    val backgroundBlurRadius = if (disableBlurEffects) 0.dp else (R21MotionPolicy.MaxBlurDp.dp * matrixBlurFraction)
+    val backgroundOverlayAlpha = 0.25f * matrixBlurFraction
+
 
     val guidedAnchors = remember { GuidedAnchors() }
     val guidedLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -717,7 +708,7 @@ fun MegasMainApp(
         }
     }
     val r18EtecsaHardBlocked = externalModalBlocked || showAbout || widgetPromptVisible || isCalendarOpen ||
-        isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog || showPlanesSheet || showGuideSheet ||
+        isOtherDialogOpen || showPhonePermissionRequiredDialog || showPlanesSheet || showGuideSheet ||
         showSettingsSheet || showSecuritySettings || showChangelogSheet || showQuickActionSelector ||
         activeSheetProgress > 0.001f || isAnyUssdRunning || ussdState !is UssdUiState.Idle || showUssdTutorial
     val educationBlocked = guidedLifecycle != Lifecycle.State.RESUMED || widgetPromptVisible || isCalendarOpen || isAnyDialogOnlyOpen || showPhonePermissionRequiredDialog ||
@@ -1481,7 +1472,7 @@ fun MegasMainApp(
 
             // Alerta de SIM no compatible con Cubacel
             nonCubacelSimAlert?.let { alertDetails ->
-                AlertDialog(
+                R21AlertDialog(
                     onDismissRequest = { viewModel.dismissNonCubacelAlert() },
                     modifier = Modifier.expressiveModalEntrance(),
                     shape = RoundedCornerShape(28.dp),
@@ -1519,7 +1510,7 @@ fun MegasMainApp(
 
             // Alerta de SIM no detectada o no instalada
             missingSimAlertSlot?.let { slot ->
-                AlertDialog(
+                R21AlertDialog(
                     onDismissRequest = { viewModel.dismissMissingSimAlert() },
                     modifier = Modifier.expressiveModalEntrance(),
                     shape = RoundedCornerShape(28.dp),
@@ -1558,7 +1549,7 @@ fun MegasMainApp(
             // Alerta de permiso telefónico faltante para ejecutar consultas
             if (showPhonePermissionRequiredDialog) {
                 val context = LocalContext.current
-                AlertDialog(
+                R21AlertDialog(
                     onDismissRequest = { showPhonePermissionRequiredDialog = false },
                     modifier = Modifier.expressiveModalEntrance(),
                     shape = RoundedCornerShape(28.dp),

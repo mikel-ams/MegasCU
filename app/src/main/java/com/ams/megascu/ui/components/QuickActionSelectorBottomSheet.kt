@@ -106,7 +106,6 @@ fun QuickActionSelectorBottomSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
-    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -115,7 +114,7 @@ fun QuickActionSelectorBottomSheet(
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    ModalBottomSheet(
+    R21ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier
@@ -127,6 +126,7 @@ fun QuickActionSelectorBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = { ExpressiveDragHandle() },
         scrimColor = Color.Black.copy(alpha = 0.35f),
+        onProgress = onProgress,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(

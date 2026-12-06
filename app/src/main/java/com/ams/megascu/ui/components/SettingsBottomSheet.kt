@@ -197,16 +197,6 @@ fun SettingsBottomSheet(
     var showSimulatedWhatsNewDialog by remember { mutableStateOf(false) }
     var showSettingsChangelog by remember { mutableStateOf(false) }
     var showDeveloperSheet by rememberSaveable { mutableStateOf(false) }
-    var betaConfirmationVisible by remember { mutableStateOf(false) }
-    val localModalVisible = showExpirationConfirmDialog || showModeInfo || showClearDataConfirm ||
-        showSimulatedUpdateDialog || showSimulatedWhatsNewDialog || showSettingsChangelog ||
-        showMaterialIconsSheet || showWcagInspectorSheet || showLoadingIndicatorsLab ||
-        updateResultToShow != null || betaConfirmationVisible || showDeveloperSheet
-    val localModalBlur by animateFloatAsState(
-        targetValue = if (localModalVisible) 1f else 0f,
-        animationSpec = tween(280), label = "SettingsModalBlur"
-    )
-
     fun performUpdateCheck() {
         if (isCheckingUpdate || isChangingUpdateChannel) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -237,7 +227,7 @@ fun SettingsBottomSheet(
     }
 
     if (showExpirationConfirmDialog) {
-        AlertDialog(
+        R21AlertDialog(
             onDismissRequest = { 
                 localExpirationAlertDays = lastSavedPrimaryDays
                 localSecondExpirationAlertDays = lastSavedSecondDays
@@ -283,7 +273,7 @@ fun SettingsBottomSheet(
     }
 
     if (showModeInfo) {
-        Dialog(onDismissRequest = { showModeInfo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        R21Dialog(onDismissRequest = { showModeInfo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.96f),
                 shape = RoundedCornerShape(28.dp),
@@ -323,7 +313,7 @@ fun SettingsBottomSheet(
     }
 
     if (showClearDataConfirm) {
-        AlertDialog(
+        R21AlertDialog(
             onDismissRequest = { showClearDataConfirm = false },
             modifier = Modifier.expressiveModalEntrance(),
             title = { Text("Borrar datos locales") },
@@ -429,7 +419,6 @@ fun SettingsBottomSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
-    SheetProgressTracker(sheetState = sheetState, onProgress = onProgress)
 
     val developerPreferenceKey = com.ams.megascu.utils.DeveloperPreferences.key
     var isDeveloperMode by remember { mutableStateOf(com.ams.megascu.utils.DeveloperPreferences.enabled(prefs)) }
@@ -508,25 +497,18 @@ fun SettingsBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    R21ModalBottomSheet(
         onDismissRequest = { searchFocusPending = false; searchActive = false; onDismiss() },
         sheetState = sheetState,
         sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified,
-        modifier = Modifier
-            .fillMaxHeight()
-            .then(
-                if (!disableBlurEffects && maxOf(obscuringSheetProgress, localModalBlur) > 0f) {
-                    Modifier.blur(24.dp * maxOf(obscuringSheetProgress, localModalBlur).coerceIn(0f, 1f))
-                } else {
-                    Modifier
-                }
-            ),
+        modifier = Modifier.fillMaxHeight(),
         shape = r17SheetShape,
         containerColor = settingsPageColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         dragHandle = null,
         scrimColor = Color.Black.copy(alpha = 0.35f),
+        onProgress = onProgress,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         val sheetFocus = LocalFocusManager.current
@@ -1897,7 +1879,7 @@ fun SettingsBottomSheet(
                     }
                     val scope = rememberCoroutineScope()
                     var isWcagPaletteActive by remember { mutableStateOf(prefs.getBoolean("pref_use_wcag_palette", false)) }
-                    Dialog(
+                    R21Dialog(
                         onDismissRequest = { leaveDevPage() },
                         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)
                     ) {
@@ -1905,7 +1887,7 @@ fun SettingsBottomSheet(
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.r133Page,
                             contentColor = r133ReadableForeground(MaterialTheme.colorScheme.r133Page, MaterialTheme.colorScheme.onSurface)) {
                             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                                if (confirmDisableDev) AlertDialog(
+                                if (confirmDisableDev) R21AlertDialog(
                                     onDismissRequest = { confirmDisableDev = false },
                                     title = { Text("¿Desactivar desarrollo?") },
                                     text = { Text("Las herramientas dejarán de estar visibles. Los registros y datos se conservan.") },
@@ -3034,7 +3016,7 @@ fun SettingsBottomSheet(
                     R20UpdateChannelSwitch(updateChannel, !busy, ::selectUpdateChannel,
                         Modifier.searchAnchor("Recibir versiones Beta", RoundedCornerShape(8.dp),
                             alternateTitle = "Canal de actualizaciones"),
-                        onConfirmationVisible = { betaConfirmationVisible = it })
+                        onConfirmationVisible = {})
                 }
             }
             }
