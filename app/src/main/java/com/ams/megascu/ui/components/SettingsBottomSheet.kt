@@ -2933,12 +2933,14 @@ fun SettingsBottomSheet(
                 onOpen = { GitHubUpdateChecker.cachedResult(context)?.let { updateResultToShow = it } }
             )
             R20UpdateSectionTitle("Historial")
-            R20ReleaseHistoryCard(updateChannel, updateHistory, Modifier.searchAnchor("Historial de GitHub", RoundedCornerShape(24.dp)))
             }
             SettingsHistoryCard(
                 modifier = Modifier.fillMaxWidth().searchAnchor("Historial de cambios", RoundedCornerShape(24.dp)),
                 onOpen = { showSettingsChangelog = true }
             )
+            if (!BuildConfig.INTERNAL_BUILD) {
+                R20ReleaseHistoryCard(updateChannel, updateHistory, Modifier.searchAnchor("Historial de GitHub", RoundedCornerShape(24.dp)))
+            }
             if (!BuildConfig.INTERNAL_BUILD) {
             R20UpdateSectionTitle("Preferencias de actualización")
             Card(
@@ -3031,7 +3033,7 @@ fun SettingsBottomSheet(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Compartir MegasCU", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Comparte el instalador mediante las opciones disponibles en Android.",
+                    Text("Compartir la APK no requiere internet. Puedes transferirla con Zapya, File Transfer o Quick Share.",
                         style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer,
@@ -3041,7 +3043,12 @@ fun SettingsBottomSheet(
                             Icon(Icons.Rounded.Share, null, modifier = Modifier.size(22.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("MegasCU_${BuildConfig.VERSION_NAME}_${BuildConfig.VERSION_CODE}.apk", style = MaterialTheme.typography.titleSmall)
-                                Text("Paquete de instalación", style = MaterialTheme.typography.bodySmall)
+                                val apkSizeMb = remember(context) {
+                                    File(context.applicationInfo.sourceDir).length().takeIf { it > 0L }
+                                        ?.let { String.format(java.util.Locale.getDefault(), "%.1f MB", it / 1_000_000.0) }
+                                }
+                                Text(apkSizeMb?.let { "Paquete de instalación · $it" } ?: "Paquete de instalación",
+                                    style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

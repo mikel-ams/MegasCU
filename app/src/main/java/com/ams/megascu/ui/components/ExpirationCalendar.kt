@@ -96,7 +96,6 @@ internal enum class CalendarCertainty(val label: String) {
 internal data class CalendarEvent(
     val type: CalendarEventType,
     val date: LocalDate,
-    val amount: String,
     val certainty: CalendarCertainty
 )
 
@@ -120,7 +119,6 @@ internal fun calendarEventsInMonth(events: List<CalendarEvent>, month: YearMonth
             month == original -> event
             month > original -> event.copy(
                 date = month.atDay(event.date.dayOfMonth.coerceAtMost(month.lengthOfMonth())),
-                amount = "",
                 certainty = CalendarCertainty.ESTIMATED
             )
             else -> null
@@ -136,14 +134,14 @@ private fun PlanStatusEntity.calendarEvents(today: LocalDate): List<CalendarEven
             else -> return@forEach
         }
         add(CalendarEvent(
-            type, event.date, event.amount,
+            type, event.date,
             if (timestamp > 0) CalendarCertainty.CONFIRMED else CalendarCertainty.ESTIMATED
         ))
     }
     val days = nextRechargeDateStr?.takeIf { it.any(Char::isDigit) }
         ?.let { EtecsaUssdParser.evaluateExpiration(it).first }
     if (days != null && days >= 0) {
-        add(CalendarEvent(CalendarEventType.RECHARGE, today.plusDays(days), "", CalendarCertainty.CONFIRMED))
+        add(CalendarEvent(CalendarEventType.RECHARGE, today.plusDays(days), CalendarCertainty.CONFIRMED))
     }
 }
 
@@ -570,7 +568,7 @@ private fun CalendarEventCard(event: CalendarEvent, today: LocalDate) {
             Column(Modifier.weight(1f)) {
                 Text(event.type.label, fontWeight = FontWeight.Bold)
                 val date = event.date.format(calendarShortDate)
-                Text(listOf(event.amount, date).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                Text(date, style = MaterialTheme.typography.bodyMedium)
                 val certaintyText = if (status == event.certainty.label) status else "${event.certainty.label} · $status"
                 Text(
                     certaintyText,

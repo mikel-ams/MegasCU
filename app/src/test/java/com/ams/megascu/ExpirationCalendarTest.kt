@@ -34,16 +34,16 @@ class ExpirationCalendarTest {
     }
 
     @Test
-    fun projectionsClampToMonthEndWithoutProjectingAmountsOrCertainty() {
+    fun projectionsClampToMonthEndAndMarkDatesAsEstimated() {
         val event = CalendarEvent(
-            CalendarEventType.DATA, LocalDate.parse("2026-12-31"), "230 MB", CalendarCertainty.CONFIRMED
+            CalendarEventType.DATA, LocalDate.parse("2026-12-31"), CalendarCertainty.CONFIRMED
         )
         assertEquals(listOf(event), calendarEventsInMonth(listOf(event), YearMonth.parse("2026-12")))
         assertEquals(emptyList<CalendarEvent>(), calendarEventsInMonth(listOf(event), YearMonth.parse("2026-11")))
         listOf("2027-02-28", "2028-02-29", "2028-04-30", "2027-01-31").forEach {
             val expected = LocalDate.parse(it)
             val projected = calendarEventsInMonth(listOf(event), YearMonth.from(expected)).single()
-            assertEquals(event.copy(date = expected, amount = "", certainty = CalendarCertainty.ESTIMATED), projected)
+            assertEquals(event.copy(date = expected, certainty = CalendarCertainty.ESTIMATED), projected)
         }
     }
 }

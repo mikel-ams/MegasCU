@@ -7,6 +7,17 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ---
 
+## [0.11.1] - 2026-12-06 — Candidata · Build 271
+
+### Cambiado
+- **Actualizaciones:** El historial de GitHub aparece después del historial de cambios de la app y el interruptor Beta no muestra el icono de selección.
+- **Compartir APK:** Explica cómo transferirla sin internet y muestra su tamaño.
+
+### Corregido
+- **Calendario:** Muestra el servicio, la fecha y si está confirmada o estimada, sin cantidades confusas.
+
+---
+
 ## [0.11.0] - 2026-12-06 — Estable · Build 270
 
 ### Añadido

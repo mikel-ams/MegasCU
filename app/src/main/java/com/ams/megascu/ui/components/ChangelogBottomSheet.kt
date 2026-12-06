@@ -64,9 +64,23 @@ object ChangelogRepository {
 
     private val defaultFallback = listOf(
         ChangelogVersion(
-            version = "0.11.0",
+            version = "0.11.1",
             date = "2026-12-06",
             isLatest = true,
+            sections = listOf(
+                ChangelogSection(ChangeCategory.CHANGED, listOf(
+                    "Actualizaciones: El historial de GitHub aparece después del historial de cambios de la app y el interruptor Beta no muestra el icono de selección.",
+                    "Compartir APK: Explica cómo transferirla sin internet y muestra su tamaño."
+                )),
+                ChangelogSection(ChangeCategory.FIXED, listOf(
+                    "Calendario: Muestra el servicio, la fecha y si está confirmada o estimada, sin cantidades confusas."
+                ))
+            )
+        ),
+        ChangelogVersion(
+            version = "0.11.0",
+            date = "2026-12-06",
+            isLatest = false,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
                     "Inicio a tu manera: Elige Pure, Focus o Bento para ver tu tarjeta principal como prefieras.",

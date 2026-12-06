@@ -96,7 +96,7 @@ internal fun R20UpdateChannelSwitch(selected: UpdateChannel, enabled: Boolean, o
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         // The parent provides the single accessible switch action; the thumb is visual only.
-        ExpressiveSwitch(checked = beta, onCheckedChange = null, enabled = enabled)
+        ExpressiveSwitch(checked = beta, onCheckedChange = null, enabled = enabled, showThumbIcons = false)
     }
     if (confirmingBeta) R21AlertDialog(onDismissRequest = { setConfirmingBeta(false) },
         icon = { Icon(Icons.Rounded.Science, null) }, title = { Text("Recibir versiones preliminares") },
