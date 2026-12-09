@@ -1,5 +1,7 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -70,15 +72,27 @@ fun UssdResultDialog(state: UssdUiState, onDismiss: () -> Unit, onBuyPlan: () ->
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         icon = {
-            when {
-                executing != null -> CircularWavyProgressIndicator(
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
-                error != null -> ExpressiveStatusIcon(Icons.Rounded.Error, error = true)
-                else -> ExpressiveStatusIcon(Icons.Rounded.CheckCircle)
-            }
+            OperationFeedbackIcon(
+                phase = when {
+                    executing != null -> QueryFeedbackPhase.Running
+                    error != null -> QueryFeedbackPhase.Failure
+                    else -> QueryFeedbackPhase.Success
+                },
+                idleIcon = Icons.Rounded.CheckCircle,
+                size = 64.dp,
+                glyphSize = 30.dp,
+                idleRadius = 32.dp,
+                idleContainer = MaterialTheme.colorScheme.primaryContainer,
+                idleForeground = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         },
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.semantics {
+                    liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+                }
+            ) {
                 Text(when {
                     executing != null -> "Consultando tus recursos"
                     error != null -> "No se pudo completar"

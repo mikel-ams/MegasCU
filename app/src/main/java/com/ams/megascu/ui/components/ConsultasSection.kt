@@ -28,8 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.ams.megascu.ui.viewmodel.UssdUiState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,8 @@ fun ConsultasSection(
     modifier: Modifier = Modifier,
     disableBlur: Boolean = false,
     isBusy: Boolean = false,
-    activeQuery: com.ams.megascu.ui.viewmodel.UssdUiState.Executing? = null
+    activeQuery: com.ams.megascu.ui.viewmodel.UssdUiState.Executing? = null,
+    resultState: UssdUiState? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val items = remember {
@@ -198,6 +201,7 @@ fun ConsultasSection(
                         enabled = !isBusy,
                         loading = activeQuery?.let { it.code == mainItems[i].ussdCode && it.title == mainItems[i].title } == true,
                         valueText = mainItems[i].getValueText(planStatus),
+                        resultState = resultState,
                         onClick = { if (!isBusy) onExecuteConsulta(mainItems[i].ussdCode, mainItems[i].title) },
                         modifier = Modifier
                             .weight(1f)
@@ -208,6 +212,7 @@ fun ConsultasSection(
                         enabled = !isBusy,
                         loading = activeQuery?.let { it.code == mainItems[i + 1].ussdCode && it.title == mainItems[i + 1].title } == true,
                         valueText = mainItems[i + 1].getValueText(planStatus),
+                        resultState = resultState,
                         onClick = { if (!isBusy) onExecuteConsulta(mainItems[i + 1].ussdCode, mainItems[i + 1].title) },
                         modifier = Modifier
                             .weight(1f)
@@ -226,6 +231,7 @@ fun ConsultasSection(
                         enabled = !isBusy,
                         loading = activeQuery?.let { it.code == mainItems[i].ussdCode && it.title == mainItems[i].title } == true,
                         valueText = mainItems[i].getValueText(planStatus),
+                        resultState = resultState,
                         onClick = { if (!isBusy) onExecuteConsulta(mainItems[i].ussdCode, mainItems[i].title) },
                         modifier = Modifier
                             .weight(1f)
@@ -264,6 +270,7 @@ fun ConsultasSection(
                                 enabled = !isBusy,
                                 loading = activeQuery?.let { it.code == extraItems[i].ussdCode && it.title == extraItems[i].title } == true,
                                 valueText = extraItems[i].getValueText(planStatus),
+                                resultState = resultState,
                                 onClick = { if (!isBusy) onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
                                 modifier = Modifier
                                     .weight(1f)
@@ -274,6 +281,7 @@ fun ConsultasSection(
                                 enabled = !isBusy,
                                 loading = activeQuery?.let { it.code == extraItems[i + 1].ussdCode && it.title == extraItems[i + 1].title } == true,
                                 valueText = extraItems[i + 1].getValueText(planStatus),
+                                resultState = resultState,
                                 onClick = { if (!isBusy) onExecuteConsulta(extraItems[i + 1].ussdCode, extraItems[i + 1].title) },
                                 modifier = Modifier
                                     .weight(1f)
@@ -296,6 +304,7 @@ fun ConsultasSection(
                                 enabled = !isBusy,
                                 loading = activeQuery?.let { it.code == extraItems[i].ussdCode && it.title == extraItems[i].title } == true,
                                 valueText = extraItems[i].getValueText(planStatus),
+                                resultState = resultState,
                                 onClick = { if (!isBusy) onExecuteConsulta(extraItems[i].ussdCode, extraItems[i].title) },
                                 modifier = Modifier
                                     .weight(1f)
@@ -312,7 +321,7 @@ fun ConsultasSection(
         
         ExpressiveTextButton(
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptic.megasFeedback(if (showAll) MegasFeedback.ToggleOff else MegasFeedback.ToggleOn)
                 showAll = !showAll
             },
             shape = RoundedCornerShape(16.dp),
@@ -347,9 +356,11 @@ fun ConsultaCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    loading: Boolean = false
+    loading: Boolean = false,
+    resultState: UssdUiState? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val phase = if (loading) QueryFeedbackPhase.Running else queryFeedbackPhase(item.ussdCode, item.title, resultState)
     val cardInteraction = remember { MutableInteractionSource() }
     val cardShape = rememberExpressiveMorphShape(
         defaultRadius = 24.dp,
@@ -358,15 +369,16 @@ fun ConsultaCard(
     )
 
     Card(
-        enabled = enabled,
+        enabled = enabled && !loading,
         onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.megasFeedback(MegasFeedback.Action)
             onClick()
         },
         interactionSource = cardInteraction,
         modifier = modifier
             .testTag(item.tag)
             .defaultMinSize(minHeight = 48.dp)
+            .semantics { phase.description?.let { stateDescription = it } }
             .expressivePressEffect(interactionSource = cardInteraction),
         shape = cardShape,
         colors = CardDefaults.cardColors(
@@ -384,28 +396,17 @@ fun ConsultaCard(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = lerp(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    MaterialTheme.colorScheme.primaryContainer,
-                    0.48f
-                ),
-                modifier = Modifier.size(38.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = lerp(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.onPrimaryContainer,
-                            0.38f
-                        ),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            OperationFeedbackIcon(
+                phase = phase,
+                idleIcon = item.icon,
+                size = 38.dp,
+                glyphSize = 22.dp,
+                idleRadius = 12.dp,
+                idleContainer = lerp(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    MaterialTheme.colorScheme.primaryContainer, 0.48f),
+                idleForeground = lerp(MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.onPrimaryContainer, 0.38f)
+            )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -414,20 +415,22 @@ fun ConsultaCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = item.ussdCode,
+                    text = phase.description ?: item.ussdCode,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1
+                    color = if (phase == QueryFeedbackPhase.Failure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    maxLines = if (phase == QueryFeedbackPhase.Idle) 1 else 2
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
-            if (loading) CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-            else Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.size(14.dp)
-            )
+            // Keep the trailing space reserved, so changing state cannot shift the label.
+            Box(Modifier.size(14.dp)) {
+                if (phase == QueryFeedbackPhase.Idle) Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }

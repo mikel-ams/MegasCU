@@ -1,5 +1,9 @@
 package com.ams.megascu.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -16,12 +20,19 @@ import androidx.compose.material.icons.rounded.SettingsPhone
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -36,12 +47,20 @@ fun MainActionButton(
     onConfigureClick: () -> Unit,
     onExecuteClick: (String) -> Unit,
     isPinProtected: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loading: Boolean = false
 ) {
     val isDark = isSystemInDarkTheme()
     val haptic = LocalHapticFeedback.current
 
     val isConfigured = quickActionCode.isNotBlank()
+    val motion = LocalMotionPolicy.current
+    val morph = animateFloatAsState(
+        targetValue = if (loading && !motion.reduceMotion) 1f else 0f,
+        animationSpec = if (motion.reduceMotion) snap() else tween(300, easing = FastOutSlowInEasing),
+        label = "quickActionMorph"
+    )
+    val returning = remember(morph) { derivedStateOf { morph.value > 0f } }
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
@@ -63,12 +82,21 @@ fun MainActionButton(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .r22ActionMask(morph)
             .clip(cardShape)
+            .semantics {
+                if (loading) {
+                    stateDescription = "Consultando"
+                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                    contentDescription = quickActionLabel.ifBlank { "Acción rápida" }
+                }
+            }
             .combinedClickable(
+                enabled = !loading,
                 interactionSource = cardInteraction,
                 indication = androidx.compose.material3.ripple(),
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.megasFeedback(MegasFeedback.Action)
                     if (isConfigured) {
                         onExecuteClick(quickActionCode)
                     } else {
@@ -76,7 +104,7 @@ fun MainActionButton(
                     }
                 },
                 onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.megasFeedback(MegasFeedback.LongPress)
                     onConfigureClick()
                 }
             )
@@ -93,10 +121,14 @@ fun MainActionButton(
         Box(
             modifier = Modifier
                 .background(buttonGradient)
-                .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .graphicsLayer {
+                        alpha = if (loading && motion.reduceMotion) 0f else (1f - 3f * morph.value).coerceIn(0f, 1f)
+                    }
+                    .then(if (loading) Modifier.clearAndSetSemantics {} else Modifier),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Start
             ) {
@@ -159,6 +191,23 @@ fun MainActionButton(
                             color = contentColor.copy(alpha = 0.85f)
                         )
                     )
+                }
+            }
+            if (loading || returning.value) {
+                Box(Modifier.matchParentSize().graphicsLayer {
+                    alpha = if (motion.reduceMotion) 1f else (3f * morph.value).coerceIn(0f, 1f)
+                }.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                    if (loading && motion.loopsEnabled) {
+                        ShapeMorphingLoadingIndicator(modifier = Modifier.size(28.dp), color = contentColor)
+                    } else if (loading && motion.reduceMotion) {
+                        Text("Consultando…", color = contentColor, style = MaterialTheme.typography.titleMedium)
+                    } else if (loading) {
+                        // Battery saver: a static, recognizable loading state.
+                        Text("…", color = contentColor, style = MaterialTheme.typography.headlineSmall)
+                    } else {
+                        // Return transition: no infinite decorative loop.
+                        Icon(Icons.Rounded.FlashOn, null, tint = contentColor, modifier = Modifier.size(28.dp))
+                    }
                 }
             }
         }

@@ -338,10 +338,10 @@ private fun ScrollDownIndicator(
         exit = fadeOut(animationSpec = tween(220)) + scaleOut(targetScale = 0.8f),
         modifier = modifier
     ) {
-        val infiniteTransition = rememberInfiniteTransition(label = "ScrollDownBounce")
-        val offsetY by infiniteTransition.animateFloat(
+        val offsetY by rememberLoopFloat(
             initialValue = -3f,
             targetValue = 4f,
+            restValue = 0f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
@@ -373,7 +373,7 @@ private fun ScrollDownIndicator(
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier
                     .size(22.dp)
-                    .offset(y = offsetY.dp)
+                    .graphicsLayer { translationY = offsetY.dp.toPx() }
             )
         }
     }

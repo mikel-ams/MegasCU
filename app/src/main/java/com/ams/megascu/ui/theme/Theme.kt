@@ -204,12 +204,17 @@ fun MegasTheme(
 
     val typography = if (useMonospace) TypographyMono else TypographyDefault
 
-    MaterialExpressiveTheme(
-        colorScheme = r15AnimatedColorScheme(rawColorScheme),
-        typography = typography,
-        shapes = ExpressiveShapes,
-        motionScheme = MotionScheme.expressive(),
-        content = content
-    )
+    CompositionLocalProvider(
+        com.ams.megascu.ui.components.LocalMotionPolicy provides
+            com.ams.megascu.ui.components.rememberMotionPolicy()
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = r15AnimatedColorScheme(rawColorScheme),
+            typography = typography,
+            shapes = ExpressiveShapes,
+            motionScheme = MotionScheme.expressive(),
+            content = content
+        )
+    }
 }
 

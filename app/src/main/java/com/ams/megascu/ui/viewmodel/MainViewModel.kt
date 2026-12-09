@@ -29,12 +29,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 
+enum class UssdPresentationOrigin { QuickQueries, QuickAction }
+
 sealed interface UssdUiState {
+    val origin: UssdPresentationOrigin? get() = null
     object Idle : UssdUiState
-    data class Executing(val code: String, val title: String? = null) : UssdUiState
-    data class Success(val code: String, val rawResponse: String, val message: String, val title: String? = null) : UssdUiState
-    data class Error(val code: String, val errorMessage: String, val title: String? = null) : UssdUiState
+    data class Executing(val code: String, val title: String? = null, override val origin: UssdPresentationOrigin? = null) : UssdUiState
+    data class Success(val code: String, val rawResponse: String, val message: String, val title: String? = null, override val origin: UssdPresentationOrigin? = null) : UssdUiState
+    data class Error(val code: String, val errorMessage: String, val title: String? = null, override val origin: UssdPresentationOrigin? = null) : UssdUiState
 }
+
+/** A short-lived UI confirmation, produced only by a complete manual batch. */
+data class ManualRefreshConfirmation(val id: Long, val simSlot: Int, val message: String)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -57,6 +63,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
+
+    private val _activeQuickAction = MutableStateFlow<String?>(null)
+    val activeQuickAction: StateFlow<String?> = _activeQuickAction
+
+    private val _refreshConfirmation = MutableStateFlow<ManualRefreshConfirmation?>(null)
+    val refreshConfirmation: StateFlow<ManualRefreshConfirmation?> = _refreshConfirmation
+    private var refreshConfirmationSequence = 0L
+    private var refreshConfirmationJob: kotlinx.coroutines.Job? = null
+    private var lastRefreshFeedbackId = 0L
+    private var lastUssdFeedback: UssdUiState? = null
+
+    internal fun claimRefreshFeedback(id: Long): Boolean {
+        if (_refreshConfirmation.value?.id != id || lastRefreshFeedbackId == id) return false
+        lastRefreshFeedbackId = id
+        return true
+    }
+
+    internal fun claimUssdFeedback(state: UssdUiState): Boolean {
+        if (state !is UssdUiState.Success && state !is UssdUiState.Error) return false
+        if (_ussdState.value !== state || lastUssdFeedback === state) return false
+        lastUssdFeedback = state
+        return true
+    }
+
+    private fun clearRefreshConfirmation() {
+        refreshConfirmationJob?.cancel()
+        _refreshConfirmation.value = null
+    }
+
+    private fun confirmManualRefresh(report: UssdBatchReport, simSlot: Int) {
+        clearRefreshConfirmation()
+        val confirmation = ManualRefreshConfirmation(++refreshConfirmationSequence, simSlot, report.message(simSlot))
+        _refreshConfirmation.value = confirmation
+        refreshConfirmationJob = viewModelScope.launch {
+            delay(4500)
+            if (_refreshConfirmation.value?.id == confirmation.id) _refreshConfirmation.value = null
+        }
+    }
 
     val smsAlertsEnabled: StateFlow<Boolean> = repository.smsAlertsEnabled
     val dailyLimitAlertsEnabled: StateFlow<Boolean> = repository.dailyLimitAlertsEnabled
@@ -174,6 +218,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             _nonCubacelSimAlert.value = null
         }
+        if (_selectedSimSlot.value != slot) clearRefreshConfirmation()
         _selectedSimSlot.value = slot
         refreshMidnightDaysOffline()
         return true
@@ -401,7 +446,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ussdExecutor.executePurchaseUssd(code, simSlot)
     }
 
-    fun executeUssdQuery(code: String, title: String? = null, simSlot: Int = _selectedSimSlot.value, useSimulationIfError: Boolean = true, silent: Boolean = false, showLoading: Boolean = true) {
+    fun executeUssdQuery(code: String, title: String? = null, simSlot: Int = _selectedSimSlot.value, useSimulationIfError: Boolean = true, silent: Boolean = false, showLoading: Boolean = true, origin: UssdPresentationOrigin? = null) {
         if (!checkSimOperatorCompatibility(simSlot)) {
             return
         }
@@ -416,25 +461,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         _isIndividualQueryRunning.value = true
+        if (!silent && origin == UssdPresentationOrigin.QuickAction) _activeQuickAction.value = code
         viewModelScope.launch {
             try {
-                if (!silent && showLoading) _ussdState.value = UssdUiState.Executing(code, title)
+                if (!silent && showLoading) _ussdState.value = UssdUiState.Executing(code, title, origin)
                 val sync = UssdStatusSync(app, ussdExecutor)
                 if (code == "vigencia_special") {
                     val report = sync.run(UssdBatchReport.STATUS_CODES, simSlot)
                     if (!silent) {
                         _ussdState.value = if (report.isComplete) {
-                            UssdUiState.Success(code, "Vigencia consultada", report.message(simSlot), title)
-                        } else UssdUiState.Error(code, report.message(simSlot), title)
+                            UssdUiState.Success(code, "Vigencia consultada", report.message(simSlot), title, origin)
+                        } else UssdUiState.Error(code, report.message(simSlot), title, origin)
                     }
                     if (!report.isComplete) showRefreshResult(report, simSlot)
                 } else {
                     when (val result = sync.query(code, simSlot)) {
                         is UssdResult.Success -> if (!silent) {
-                            _ussdState.value = UssdUiState.Success(code, result.response, result.response, title)
+                            _ussdState.value = UssdUiState.Success(code, result.response, result.response, title, origin)
                         }
                         is UssdResult.Error -> if (!silent) {
-                            _ussdState.value = UssdUiState.Error(code, result.message, title)
+                            _ussdState.value = UssdUiState.Error(code, result.message, title, origin)
                         }
                     }
                 }
@@ -442,9 +488,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!silent) _ussdState.value = UssdUiState.Idle
                 throw cancelled
             } catch (error: Exception) {
-                if (!silent) _ussdState.value = UssdUiState.Error(code, "No se pudo completar la consulta.", title)
+                if (!silent) _ussdState.value = UssdUiState.Error(code, "No se pudo completar la consulta.", title, origin)
                 android.util.Log.e("MegasCU", "Consulta fallida", error)
             } finally {
+                if (origin == UssdPresentationOrigin.QuickAction) _activeQuickAction.value = null
                 _isIndividualQueryRunning.value = false
             }
         }
@@ -526,13 +573,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         refreshJob?.cancel()
+        clearRefreshConfirmation()
         _isRefreshing.value = true
         refreshJob = viewModelScope.launch {
             try {
                 val sync = UssdStatusSync(app, ussdExecutor)
                 val report = sync.run(UssdBatchReport.STATUS_CODES, simSlot)
                 if (report.isComplete) AutomaticUssdSync.noteManualRefresh(app, simSlot)
-                showRefreshResult(report, simSlot)
+                if (report.isComplete && report.successful == UssdBatchReport.STATUS_CODES.distinct().size) {
+                    confirmManualRefresh(report, simSlot)
+                } else {
+                    showRefreshResult(report, simSlot)
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
