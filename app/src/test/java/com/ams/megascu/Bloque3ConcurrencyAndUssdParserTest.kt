@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.ams.megascu.data.ussd.EtecsaUssdParser
 import com.ams.megascu.data.ussd.UssdErrorType
 import com.ams.megascu.data.ussd.UssdExecutor
+import com.ams.megascu.data.ussd.UssdRadioGate
 import com.ams.megascu.data.ussd.UssdResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -237,16 +238,15 @@ class Bloque3ConcurrencyAndUssdParserTest {
 
     @Test
     fun testUssdExecutor_interactivePurchaseCode_handledGracefully() = runTest {
-        val executor = UssdExecutor(context)
-        val result = executor.executeUssdSuspend("*133#", simSlot = 1, allowDialFallback = false)
-        assertTrue(result is UssdResult.Success)
-        val successRes = result as UssdResult.Success
-        assertTrue(
-            successRes.response.contains("Compras") ||
-            successRes.response.contains("*133") ||
-            successRes.response.contains("solicitud USSD") ||
-            successRes.response.contains("ETECSA") ||
-            successRes.response.contains("Menú")
-        )
+        val preferences = context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
+        preferences.edit().putBoolean("pref_force_emulator_mode", true).apply()
+        try {
+            val executor = UssdExecutor(context, UssdRadioGate(now = { 0L }))
+            val result = executor.executeUssdSuspend("*133#", simSlot = 1, allowDialFallback = false)
+            assertTrue(result is UssdResult.Success)
+            assertTrue((result as UssdResult.Success).response.contains("Menú ETECSA"))
+        } finally {
+            preferences.edit().remove("pref_force_emulator_mode").apply()
+        }
     }
 }

@@ -50,13 +50,17 @@ interface UssdCallback {
     }
 }
 
-class UssdExecutor(private val context: Context) {
+class UssdExecutor internal constructor(
+    private val context: Context,
+    private val radio: UssdRadioGate
+) {
+    constructor(context: Context) : this(context, sharedRadio)
 
     private val timeoutMs = UssdReliability.TIMEOUT_MS
     private val appScope: CoroutineScope = (context.applicationContext as MegasApplication).appScope
 
     companion object {
-        private val radio = UssdRadioGate(android.os.SystemClock::elapsedRealtime)
+        private val sharedRadio = UssdRadioGate(android.os.SystemClock::elapsedRealtime)
     }
 
     fun isEmulator(): Boolean {

@@ -923,15 +923,15 @@ fun SettingsBottomSheet(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                                 AnimatedContent(
-                                                    targetState = "${localExpirationAlertDays}_${localSecondExpirationAlertDays}",
+                                                    targetState = localExpirationAlertDays to localSecondExpirationAlertDays,
                                                     transitionSpec = {
                                                         (fadeIn(animationSpec = androidx.compose.animation.core.tween(200)) + scaleIn(initialScale = 0.92f)) togetherWith
                                                         (fadeOut(animationSpec = androidx.compose.animation.core.tween(150)) + scaleOut(targetScale = 0.92f))
                                                     },
                                                     label = "DoubleDaysTextAnimation"
-                                                ) { _ ->
+                                                ) { (firstDays, secondDays) ->
                                                     Text(
-                                                        "1º: ${localExpirationAlertDays} días | 2º: ${localSecondExpirationAlertDays} días",
+                                                        "1º: $firstDays días | 2º: $secondDays días",
                                                         style = MaterialTheme.typography.titleSmall,
                                                         fontWeight = FontWeight.Bold,
                                                         color = MaterialTheme.colorScheme.primary

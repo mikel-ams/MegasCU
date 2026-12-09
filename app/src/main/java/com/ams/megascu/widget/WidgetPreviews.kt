@@ -11,6 +11,8 @@ import android.util.Log
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.ams.megascu.BuildConfig
@@ -105,7 +107,7 @@ internal fun PublishWidgetPickerPreviews() {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val accent = if (dynamic) context.getColor(android.R.color.system_accent1_200) else 0
+    val accent = if (dynamic) colorResource(android.R.color.system_accent1_200) else Color.Unspecified
     LaunchedEffect(night, dynamic, configuration.densityDpi, configuration.fontScale, accent) {
         delay(300)
         WidgetPreviews.publish(context, night, dynamic)

@@ -3,6 +3,7 @@ package com.ams.megascu
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.ams.megascu.ui.components.OnboardingScreen
 import com.ams.megascu.ui.theme.MegasTheme
@@ -64,7 +65,7 @@ class OnboardingScreenTest {
             }
         }
         repeat(3) {
-            composeTestRule.onNodeWithText("Siguiente").performClick()
+            composeTestRule.onNodeWithTag("onboarding_journey_action").performClick()
             composeTestRule.waitForIdle()
         }
         composeTestRule.onNodeWithText("Paso 4 de 6").assertExists()

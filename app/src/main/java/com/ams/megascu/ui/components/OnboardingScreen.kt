@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -285,6 +286,7 @@ fun OnboardingScreen(
                         }
                     },
                     modifier = Modifier
+                        .testTag("onboarding_journey_action")
                         .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
                         .width(with(density) { width.toDp() })
                         .height(actionSlotHeight)
@@ -1599,57 +1601,57 @@ private fun ModeChoices(
     onToggleSimpleMode: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-        // Opciones lado a lado en Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Opción 1: Modo Normal
-            Box(modifier = Modifier.weight(1f)) {
-                ModeSelectionCard(
-                    title = "Modo Normal",
-                    subtitle = "Desglose completo de bolsas, gráficas y accesos directos.",
-                    badge = "Normal",
-                    isSelected = !isSimpleMode,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleSimpleMode(false)
-                    }
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.modo_normal),
-                        contentDescription = "Vista previa Modo Normal",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
-                    )
+    // Opciones lado a lado en Row
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Opción 1: Modo Normal
+        Box(modifier = Modifier.weight(1f)) {
+            ModeSelectionCard(
+                title = "Modo Normal",
+                subtitle = "Desglose completo de bolsas, gráficas y accesos directos.",
+                badge = "Normal",
+                isSelected = !isSimpleMode,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleSimpleMode(false)
                 }
-            }
-
-            // Opción 2: Modo Simple
-            Box(modifier = Modifier.weight(1f)) {
-                ModeSelectionCard(
-                    title = "Modo Simple",
-                    subtitle = "Vista ultra limpia con cifras gigantes y cero distracciones.",
-                    badge = "Simple",
-                    isSelected = isSimpleMode,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleSimpleMode(true)
-                    }
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.modo_simple),
-                        contentDescription = "Vista previa Modo Simple",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                }
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.modo_normal),
+                    contentDescription = "Vista previa Modo Normal",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop
+                )
             }
         }
+
+        // Opción 2: Modo Simple
+        Box(modifier = Modifier.weight(1f)) {
+            ModeSelectionCard(
+                title = "Modo Simple",
+                subtitle = "Vista ultra limpia con cifras gigantes y cero distracciones.",
+                badge = "Simple",
+                isSelected = isSimpleMode,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleSimpleMode(true)
+                }
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.modo_simple),
+                    contentDescription = "Vista previa Modo Simple",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+    }
 }
 
 @Composable

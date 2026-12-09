@@ -9,6 +9,7 @@ import com.ams.megascu.data.ussd.EtecsaUssdParser
 import com.ams.megascu.data.ussd.SimOperatorUtils
 import com.ams.megascu.data.ussd.UssdErrorType
 import com.ams.megascu.data.ussd.UssdExecutor
+import com.ams.megascu.data.ussd.UssdRadioGate
 import com.ams.megascu.data.ussd.UssdResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -86,24 +87,16 @@ class Category4CriticalIssuesTest {
 
     @Test
     fun testPurchaseUssd_safeDialerIntentFallback_includesAllSlotIndexExtras() {
-        val executor = UssdExecutor(context)
-        
-        // Ejecución de compra USSD para ranuras SIM 1 y 2
-        executor.executePurchaseUssd("*133*1*1#", simSlot = 1)
-        val startedIntent1 = shadowApp.nextStartedActivity
-        assertNotNull("Debe lanzar intent de marcado para SIM 1", startedIntent1)
-        assertEquals(Intent.ACTION_DIAL, startedIntent1.action)
-        assertEquals("tel:*133*1*1%23", startedIntent1.dataString)
-        assertEquals(0, startedIntent1.getIntExtra("simSlot", -1))
-        assertEquals(0, startedIntent1.getIntExtra("slot", -1))
-
-        executor.executePurchaseUssd("*133*1*1#", simSlot = 2)
-        val startedIntent2 = shadowApp.nextStartedActivity
-        assertNotNull("Debe lanzar intent de marcado para SIM 2", startedIntent2)
-        assertEquals(Intent.ACTION_DIAL, startedIntent2.action)
-        assertEquals("tel:*133*1*1%23", startedIntent2.dataString)
-        assertEquals(1, startedIntent2.getIntExtra("simSlot", -1))
-        assertEquals(1, startedIntent2.getIntExtra("slot", -1))
+        for (simSlot in 1..2) {
+            val executor = UssdExecutor(context, UssdRadioGate(now = { 0L }))
+            executor.executePurchaseUssd("*133*1*1#", simSlot)
+            val intent = shadowApp.nextStartedActivity
+            assertNotNull("Debe lanzar intent de marcado para SIM $simSlot", intent)
+            assertEquals(Intent.ACTION_DIAL, intent.action)
+            assertEquals("tel:*133*1*1%23", intent.dataString)
+            assertEquals(simSlot - 1, intent.getIntExtra("simSlot", -1))
+            assertEquals(simSlot - 1, intent.getIntExtra("slot", -1))
+        }
     }
 
     // ==========================================

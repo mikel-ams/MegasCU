@@ -176,9 +176,20 @@ class Category1And2VerificationsTest {
         )
         getCachedPlanMethod.isAccessible = true
 
+        val subscriptions = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as android.telephony.SubscriptionManager
+        val shadowSubscriptions = org.robolectric.Shadows.shadowOf(subscriptions)
+        val active = (1..2).map { slot ->
+            org.robolectric.shadows.ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder()
+                .setId(100 + slot)
+                .setSimSlotIndex(slot - 1)
+                .buildSubscriptionInfo()
+        }
+        shadowSubscriptions.setActiveSubscriptionInfos(*active.toTypedArray())
+
         // 1. Guardar Plan para SIM 1
         val planSim1 = PlanStatusEntity(
             id = 1,
+            subscriptionId = 101,
             balanceCup = 150.0,
             dataMb = 2048L,
             dataLteMb = 1024L,
@@ -198,6 +209,7 @@ class Category1And2VerificationsTest {
         // 2. Guardar Plan para SIM 2
         val planSim2 = PlanStatusEntity(
             id = 2,
+            subscriptionId = 102,
             balanceCup = 450.0,
             dataMb = 8192L,
             dataLteMb = 4096L,
@@ -237,6 +249,9 @@ class Category1And2VerificationsTest {
         assertEquals("45:00", cachedSim2?.minutesStr)
         assertEquals(80, cachedSim2?.smsCount)
         assertEquals("25/09/2026", cachedSim2?.nextRechargeDateStr)
+        shadowSubscriptions.setActiveSubscriptionInfos(active[1])
+        assertNull(getCachedPlanMethod.invoke(companionInstance, context, 1))
+        assertNotNull(getCachedPlanMethod.invoke(companionInstance, context, 2))
     }
 
     @Test

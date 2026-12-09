@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.ams.megascu.data.ussd.SimOperatorUtils
 import com.ams.megascu.data.ussd.UssdErrorType
 import com.ams.megascu.data.ussd.UssdExecutor
+import com.ams.megascu.data.ussd.UssdRadioGate
 import com.ams.megascu.data.ussd.UssdResult
 import com.ams.megascu.utils.PermissionUtils
 import kotlinx.coroutines.test.runTest
@@ -223,7 +224,7 @@ class Bloque4TelephonyStabilityAndSecurityTest {
         shadowSubManager.setActiveSubscriptionInfos(sub1, sub2)
 
         shadowApp.denyPermissions(Manifest.permission.CALL_PHONE)
-        val executor = UssdExecutor(context)
+        val executor = UssdExecutor(context, UssdRadioGate(now = { 0L }))
 
         // Ejecutar compra USSD interactiva para Slot 2
         executor.executePurchaseUssd("*133#", simSlot = 2)

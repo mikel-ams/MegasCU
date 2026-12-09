@@ -593,11 +593,13 @@ class DualSimUssdAndSyncTest {
     fun testExpirationAndRechargeAlertsDualSimIsolation() = runTest {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         notificationManager.cancelAll()
+        val today = java.time.LocalDate.now()
+        val zone = java.time.ZoneId.systemDefault()
 
         val planSim1 = PlanStatusEntity(
             id = 1,
             subscriptionId = subIdSim1,
-            dataDays = 1, // 1 day remaining (last day)
+            dataExpirationTimestamp = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
             dataMb = 500L,
             dataLteMb = 500L,
             nextRechargeDays = 0,
@@ -606,7 +608,7 @@ class DualSimUssdAndSyncTest {
         val planSim2 = PlanStatusEntity(
             id = 2,
             subscriptionId = subIdSim2,
-            dataDays = 5, // 5 days remaining
+            dataExpirationTimestamp = today.plusDays(5).atStartOfDay(zone).toInstant().toEpochMilli(),
             dataMb = 3000L,
             dataLteMb = 1000L,
             nextRechargeDays = 10,
@@ -622,8 +624,8 @@ class DualSimUssdAndSyncTest {
         val prefs = context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
 
         // Verify that anti-spam keys are separated by subscription
-        val sim1AlertDate = prefs.getString("sub_${subIdSim1}_last_exp_alert_date_1day", "")
-        val sim2AlertDate = prefs.getString("sub_${subIdSim2}_last_exp_alert_date_5days", "")
+        val sim1AlertDate = prefs.getString("sub_${subIdSim1}_expiration_Datos_1_date", "")
+        val sim2AlertDate = prefs.getString("sub_${subIdSim2}_expiration_Datos_5_date", "")
         assertTrue("SIM 1 last day alert anti-spam registered", !sim1AlertDate.isNullOrBlank())
         assertTrue("SIM 2 5-days alert anti-spam registered", !sim2AlertDate.isNullOrBlank())
 

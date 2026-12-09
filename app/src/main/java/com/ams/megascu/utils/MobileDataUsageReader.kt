@@ -20,7 +20,7 @@ object MobileDataUsageReader {
             val manager = context.getSystemService(Context.NETWORK_STATS_SERVICE) as? NetworkStatsManager ?: return null
             val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
             val specific = if (subscriptionId != null) telephony?.createForSubscriptionId(subscriptionId) else telephony
-            val subscriberId = runCatching { specific?.subscriberId }.getOrNull()
+            val subscriberId = readSubscriberId(specific)
             // A null subscriber ID may describe all mobile traffic. Do not attribute it to one of two SIMs.
             if (subscriberId == null && SimOperatorUtils.getActiveSimCount(context) > 1) return null
             val zone = ZoneId.systemDefault()
@@ -38,4 +38,13 @@ object MobileDataUsageReader {
             null
         }
     }
+
+    // Android restricts subscriber IDs to callers with privileged or carrier access.
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun readSubscriberId(telephony: TelephonyManager?): String? = try {
+        telephony?.subscriberId
+    } catch (_: SecurityException) {
+        null
+    }
+
 }
