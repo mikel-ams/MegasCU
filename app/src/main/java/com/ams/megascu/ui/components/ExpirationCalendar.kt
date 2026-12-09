@@ -42,6 +42,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -153,9 +156,15 @@ internal fun ExpirationCalendarIconButton(
     onProgress: (Float) -> Unit = {}
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    var triggerScreenX by remember { mutableStateOf<Float?>(null) }
+    var openingScreenX by remember { mutableStateOf<Float?>(null) }
     FilledTonalIconButton(
-        onClick = { open = true },
+        onClick = { openingScreenX = triggerScreenX; open = true },
         modifier = Modifier.size(40.dp).testTag(ExpirationCalendarButtonTag)
+            .onGloballyPositioned { coordinates ->
+                val x = coordinates.localToScreen(Offset(coordinates.size.width / 2f, 0f)).x
+                triggerScreenX = x.takeIf { it.isFinite() }
+            }
             .guidedAnchor(GuidedTarget.Calendar, 20),
         shape = CircleShape,
         colors = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
@@ -173,7 +182,8 @@ internal fun ExpirationCalendarIconButton(
             reportOpen(true)
             onDispose { reportOpen(false) }
         }
-        ExpirationCalendarSheet(plan, onDismiss = { open = false }, disableBlurEffects = disableBlurEffects, onProgress = onProgress)
+        ExpirationCalendarSheet(plan, onDismiss = { open = false }, disableBlurEffects = disableBlurEffects,
+            onProgress = onProgress, originScreenX = openingScreenX)
     }
 }
 
@@ -182,7 +192,8 @@ private fun ExpirationCalendarSheet(
     plan: PlanStatusEntity?,
     onDismiss: () -> Unit,
     disableBlurEffects: Boolean,
-    onProgress: (Float) -> Unit
+    onProgress: (Float) -> Unit,
+    originScreenX: Float?
 ) {
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -229,10 +240,13 @@ private fun ExpirationCalendarSheet(
 
     val scrollState = rememberScrollState()
     val sheetColor = BottomSheetDefaults.ContainerColor
+    val motion = LocalMotionPolicy.current
+    var sheetProgress by remember { mutableFloatStateOf(0f) }
+    var pivotX by remember(originScreenX) { mutableStateOf<Float?>(null) }
     R21ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        onProgress = onProgress,
+        onProgress = { fraction -> sheetProgress = fraction; onProgress(fraction) },
         sheetMaxWidth = if (tablet) 860.dp else 640.dp,
         modifier = Modifier.r17FullSheetHeight(),
         shape = r17SheetShape,
@@ -240,9 +254,22 @@ private fun ExpirationCalendarSheet(
         dragHandle = { ExpressiveDragHandle() },
         contentWindowInsets = { WindowInsets.safeDrawing }
     ) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight().onGloballyPositioned { coordinates ->
+            pivotX = originScreenX?.let {
+                r22Pivot(it, coordinates.positionOnScreen().x, coordinates.size.width.toFloat())
+            }
+        }) {
         Column(
             Modifier.fillMaxWidth()
                 .fillMaxHeight()
+                // Transform only the visual content, never the native sheet's drag anchors.
+                .graphicsLayer {
+                    val pivot = pivotX
+                    val scale = if (motion.reduceMotion || pivot == null) 1f else r22CalendarScale(sheetProgress)
+                    transformOrigin = TransformOrigin(pivot ?: 0.5f, 0.2f)
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -379,6 +406,7 @@ private fun ExpirationCalendarSheet(
             }
             }
         }
+        }
     }
 }
 
@@ -438,11 +466,11 @@ private fun CalendarHero(today: LocalDate, date: LocalDate?, nextEvents: List<Ca
                     Text("Consulta tus servicios para actualizar las fechas.")
                 }
             }
-            // Compose's animation clock honors the system animator duration scale.
-            val cookieMotion = rememberInfiniteTransition(label = "calendarCookie")
-            val rotation by cookieMotion.animateFloat(
+            // Decorative rotation rests when reduced motion or battery saver is active.
+            val rotation by rememberLoopFloat(
                 initialValue = 0f,
                 targetValue = 360f,
+                restValue = 0f,
                 animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
                 label = "calendarCookieRotation"
             )

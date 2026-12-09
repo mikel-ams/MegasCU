@@ -7,7 +7,25 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ---
 
-## [0.11.1] - 2026-12-06 — Candidata · Build 271
+## [0.11.2] - 2026-12-09 — Candidata · Build 272
+
+### Añadido
+
+- **Confirmación de actualización:** Inicio muestra un aviso breve cuando se completan todas las consultas de una actualización manual.
+- **Estado de las consultas:** las tarjetas y la acción rápida muestran cuándo están consultando. Las tarjetas también indican si la consulta terminó correctamente o falló.
+
+### Cambiado
+
+- **Transiciones de Inicio:** Acerca de y el calendario se abren desde el control que los activa. Se ajustan las transiciones de recursos, hojas e historial de consumo.
+
+### Corregido
+
+- **Movimiento y batería:** los efectos decorativos continuos se detienen con el ahorro de batería o la reducción de movimiento del sistema.
+- **Recursos por SIM:** al cambiar de SIM se muestran los valores disponibles sin volver a animarlos desde cero.
+
+---
+
+## [0.11.1] - 2026-12-06 — Estable · Build 271
 
 ### Cambiado
 

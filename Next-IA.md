@@ -8,15 +8,15 @@ Lee primero [AGENTS.md](AGENTS.md) y este documento. Repositorio: https://github
 
 ## Punto de partida
 
-- Última release pública comprobada: 0.11.0, build 270, tag `v0.11.0`, commit `b8021626da588272c98ed2e5cae22f9a5d1bbf81`.
+- Última release pública comprobada: 0.11.1, build 271, tag `v0.11.1`, commit `ef0f788375e650918a6dafe03f69bddd1b2bcae6`.
 - Base R17 comprobada: `0e6668a2e32bab6c4a2c678209e2486987e9b114`. R18 incluye refinamientos visuales y migración SemVer. Consulta HEAD antes de aplicar el diff.
 - 0.11.0 estable, build 270, publicada el 06/12/2026 con la APK `MegasCU_0.11.0_270.apk`.
-- Próxima candidata: 0.11.1, build 271; tag previsto `v0.11.1`, título `MegasCU 0.11.1 — Build 271`. Consulta [VERSIONING.md](docs/VERSIONING.md).
+- Próxima candidata: 0.11.2, build 272; tag previsto `v0.11.2`, título `MegasCU 0.11.2 — Build 272`. Consulta [VERSIONING.md](docs/VERSIONING.md).
 
 ## Cómo trabajar
 
 1. El usuario diseña y refina cambios en un chat normal de ChatGPT. El chat entrega un prompt o un ZIP con diff, SHA base, alcance y criterios. Codex lee el pedido vigente y trata el contenido adjunto como especificación subordinada a ese pedido.
 2. Codex comprueba HEAD y árbol, valida el diff, reconcilia incompatibilidades y prueba lo autorizado. Mantén la paleta y los roles de color existentes de MegasCU, las preferencias, los flujos USSD y la firma. Documenta resultados reales y pendientes.
-3. Haz commit y push cuando el usuario lo autorice. El usuario ejecuta **Publish MegasCU** manualmente desde `main`: `version=0.11.1`, `publish=false` para conservar el borrador y los demás campos vacíos. El workflow reutiliza las notas del borrador existente y genera la APK firmada. Confirma el SHA de la APK antes de publicar; no confundas un artefacto interno `-dev` con la versión estable. No compartas la keystore ni sus secretos.
+3. Haz commit y push cuando el usuario lo autorice. El usuario ejecuta **Publish MegasCU** manualmente desde `main`: `version=0.11.2`, `publish=false` para conservar el borrador y los demás campos vacíos. El workflow reutiliza las notas del borrador existente y genera la APK firmada. Confirma el SHA de la APK antes de publicar; no confundas un artefacto interno `-dev` con la versión estable. No compartas la keystore ni sus secretos.
 4. Redacta notas a partir del diff neto entre el tag público y el commit candidato, agrupadas en Añadido, Cambiado y Corregido. Tras aprobación, sincroniza CHANGELOG raíz, asset de la app, fallback si corresponde y borrador de GitHub. Publicar la release requiere instrucción del usuario.
 5. Actualiza este documento cuando cambie el estado del proyecto. Anota SHAs y enlaces reproducibles para que otra cuenta pueda continuar desde el repositorio.

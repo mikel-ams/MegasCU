@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +53,7 @@ fun <T> ConnectedSegmentedGroup(
                 SegmentedButton(
                     selected = isSelected,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        if (!isSelected) haptic.megasFeedback(MegasFeedback.Selection)
                         onItemSelected(item.value)
                     },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = items.size),
@@ -119,7 +118,7 @@ fun <T> ConnectedSegmentedGroup(
                 ToggleButton(
                     checked = isSelected,
                     onCheckedChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        if (!isSelected) haptic.megasFeedback(MegasFeedback.Selection)
                         onItemSelected(item.value)
                     },
                     modifier = Modifier

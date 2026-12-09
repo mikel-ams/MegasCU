@@ -71,28 +71,38 @@ fun AnimatedAboutLogo(playAnimation: Boolean, isSuperSaiyan: Boolean = false) {
     val bar3Alpha = remember { Animatable(0f) }
     val bar4Alpha = remember { Animatable(0f) }
 
-    val auraTransition = rememberInfiniteTransition(label = "aura")
-    val auraScale by auraTransition.animateFloat(
+    val auraScale by rememberLoopFloat(
         initialValue = 1.0f,
         targetValue = 1.35f,
+        restValue = 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(300, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "auraScale"
+        label = "auraScale",
+        enabled = isSuperSaiyan
     )
-    val auraAlpha by auraTransition.animateFloat(
+    val auraAlpha by rememberLoopFloat(
         initialValue = 0.5f,
         targetValue = 0.95f,
+        restValue = 0.5f,
         animationSpec = infiniteRepeatable(
             animation = tween(300, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "auraAlpha"
+        label = "auraAlpha",
+        enabled = isSuperSaiyan
     )
 
-    LaunchedEffect(playAnimation) {
-        if (playAnimation) {
+    val reduceMotion = LocalMotionPolicy.current.reduceMotion
+    LaunchedEffect(playAnimation, reduceMotion) {
+        if (reduceMotion) {
+            shieldScale.snapTo(1f)
+            bar1Alpha.snapTo(1f)
+            bar2Alpha.snapTo(1f)
+            bar3Alpha.snapTo(1f)
+            bar4Alpha.snapTo(1f)
+        } else if (playAnimation) {
             shieldScale.snapTo(0f)
             bar1Alpha.snapTo(0f)
             bar2Alpha.snapTo(0f)

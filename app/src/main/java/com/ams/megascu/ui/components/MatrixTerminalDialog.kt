@@ -62,10 +62,13 @@ fun MatrixTerminalDialog(
 
     val primaryGreen = Color(0xFF00FF66)
     val containerGreen = Color(0xFF081C0E)
+    val loopsEnabled = LocalMotionPolicy.current.loopsEnabled
 
     // Micro-glitch aleatorio para distorsión CRT
     var glitchShiftX by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(loopsEnabled) {
+        glitchShiftX = 0f
+        if (!loopsEnabled) return@LaunchedEffect
         while (true) {
             delay(Random.nextLong(1800, 4200))
             glitchShiftX = if (Random.nextBoolean()) Random.nextFloat() * 7f - 3.5f else 0f
@@ -266,7 +269,9 @@ fun MatrixTerminalDialog(
     }
 
     // Cursor parpadeante estilo DOS
-    LaunchedEffect(Unit) {
+    LaunchedEffect(loopsEnabled) {
+        showCursor = true
+        if (!loopsEnabled) return@LaunchedEffect
         while (true) {
             delay(320)
             showCursor = !showCursor
@@ -274,10 +279,10 @@ fun MatrixTerminalDialog(
     }
 
     // Animación de flicker CRT
-    val infiniteTransition = rememberInfiniteTransition(label = "CrtEffects")
-    val crtFlickerAlpha by infiniteTransition.animateFloat(
+    val crtFlickerAlpha by rememberLoopFloat(
         initialValue = 0.97f,
         targetValue = 1.0f,
+        restValue = 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(90, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -296,9 +301,9 @@ fun MatrixTerminalDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 48.dp)
-                .alpha(crtFlickerAlpha)
                 .graphicsLayer {
-                    translationX = glitchShiftX
+                    alpha = crtFlickerAlpha
+                    translationX = if (loopsEnabled) glitchShiftX else 0f
                 }
         ) {
             // --- HEADER DE TERMINAL ---

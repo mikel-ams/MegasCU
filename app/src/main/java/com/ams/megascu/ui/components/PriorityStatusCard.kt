@@ -178,23 +178,7 @@ fun AnimatedAnnotatedText(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    AnimatedContent(
-        targetState = targetText,
-        transitionSpec = {
-            (slideInVertically { height -> height / 2 } + fadeIn(tween(300)))
-                .togetherWith(slideOutVertically { height -> -height / 2 } + fadeOut(tween(300)))
-        },
-        label = "AnimatedAnnotatedText"
-    ) { animatedText ->
-        Text(
-            text = animatedText,
-            style = style,
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-            modifier = modifier
-        )
-    }
+    ResourceValueFeedback(targetText, style, color, modifier)
 }
 
 @Composable
@@ -394,16 +378,11 @@ fun PriorityStatusCard(
     onCardClick: () -> Unit = {},
     onCalendarOpenChanged: (Boolean) -> Unit = {},
     disableBlurEffects: Boolean = false,
-    onCalendarProgress: (Float) -> Unit = {}
+    onCalendarProgress: (Float) -> Unit = {},
+    onUserSelectSimSlot: ((Int) -> Unit)? = null
 ) {
     val showCard = planStatus != null
-    var revealPrimaryValues by remember(selectedSimSlot, showCard) { mutableStateOf(false) }
-    LaunchedEffect(selectedSimSlot, showCard) {
-        if (showCard) {
-            kotlinx.coroutines.delay(1000)
-            revealPrimaryValues = true
-        }
-    }
+    val revealPrimaryValues = rememberSimResourceReveal(selectedSimSlot, showCard)
     var showLastUpdated by rememberSaveable { mutableStateOf(false) }
     val simStatus = rememberSimStatusState()
     val context = LocalContext.current
@@ -447,6 +426,7 @@ fun PriorityStatusCard(
                     animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
                 )
     ) {
+        if (!showCard) return@AnimatedVisibility
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val containerColor = MaterialTheme.colorScheme.primaryContainer
         val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
@@ -1003,19 +983,20 @@ fun PriorityStatusCard(
                     val simInteraction = remember { MutableInteractionSource() }
                     Surface(
                         shape = rememberExpressiveMorphShape(
-                            defaultRadius = 12.dp,
+                            defaultRadius = if (selectedSimSlot == 1) 12.dp else 20.dp,
                             pressedRadius = 6.dp,
                             interactionSource = simInteraction
                         ),
                         color = badgeBgColor,
                         onClick = {
                             val nextSim = if (selectedSimSlot == 1) 2 else 1
-                            onSelectSimSlot(nextSim)
+                            (onUserSelectSimSlot ?: onSelectSimSlot)(nextSim)
                         },
                         interactionSource = simInteraction,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .zIndex(10f)
+                            .simSelectionSemantics(selectedSimSlot)
                             .expressivePressEffect(interactionSource = simInteraction)
                     ) {
                         Row(
@@ -1029,8 +1010,8 @@ fun PriorityStatusCard(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "SIM $selectedSimSlot",
+                            ExpressiveSimLabel(
+                                slot = selectedSimSlot,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp
@@ -1054,16 +1035,11 @@ fun SimplePriorityStatusCard(
     onSelectSimSlot: (Int) -> Unit = {},
     onExecuteConsulta: (code: String, title: String?) -> Unit = { _, _ -> },
     onRefresh: () -> Unit = {},
-    onOpenPlanes: () -> Unit = {}
+    onOpenPlanes: () -> Unit = {},
+    onUserSelectSimSlot: ((Int) -> Unit)? = null
 ) {
     val hasPlan = planStatus != null
-    var revealPrimaryValues by remember(selectedSimSlot, hasPlan) { mutableStateOf(false) }
-    LaunchedEffect(selectedSimSlot, hasPlan) {
-        if (hasPlan) {
-            kotlinx.coroutines.delay(1000)
-            revealPrimaryValues = true
-        }
-    }
+    val revealPrimaryValues = rememberSimResourceReveal(selectedSimSlot, hasPlan)
     var showLastUpdated by rememberSaveable { mutableStateOf(false) }
     val simStatus = rememberSimStatusState()
     val context = LocalContext.current
@@ -1177,19 +1153,21 @@ fun SimplePriorityStatusCard(
                     val simBadgeInteraction = remember { MutableInteractionSource() }
                     Surface(
                         shape = rememberExpressiveMorphShape(
-                            defaultRadius = 12.dp,
+                            defaultRadius = if (selectedSimSlot == 1) 12.dp else 20.dp,
                             pressedRadius = 6.dp,
                             interactionSource = simBadgeInteraction
                         ),
                         color = badgeBgColor,
                         modifier = Modifier
+                            .simSelectionSemantics(selectedSimSlot)
                             .expressivePressEffect(interactionSource = simBadgeInteraction)
                             .clickable(
                                 interactionSource = simBadgeInteraction,
-                                indication = null
+                                indication = null,
+                                onClickLabel = "Cambiar de SIM"
                             ) {
                                 val nextSim = if (selectedSimSlot == 1) 2 else 1
-                                onSelectSimSlot(nextSim)
+                                (onUserSelectSimSlot ?: onSelectSimSlot)(nextSim)
                             }
                     ) {
                         Row(
@@ -1203,8 +1181,8 @@ fun SimplePriorityStatusCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "SIM $selectedSimSlot",
+                            ExpressiveSimLabel(
+                                slot = selectedSimSlot,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
@@ -1216,6 +1194,10 @@ fun SimplePriorityStatusCard(
                 }
             }
 
+            if (!hasPlan) {
+                Text("No hay recursos consultados para la SIM $selectedSimSlot.",
+                    style = MaterialTheme.typography.bodyMedium, color = contentColor)
+            } else {
             val saldoComposable: @Composable () -> Unit = {
                 // SALDO PRINCIPAL
                 Surface(
@@ -1588,6 +1570,7 @@ fun SimplePriorityStatusCard(
                     secondaryContentColor = secondaryContentColor,
                     badgeBgColor = badgeBgColor
                 )
+            }
             }
 
             // Action Button to Open Purchase Window

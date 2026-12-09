@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -22,8 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** One activity-scoped stack; native dialogs remain separate windows. A layer only
- * blurs content below it. An exiting layer retains its contribution until zero. */
-private class R21Layer {
+ * affects content below it. An exiting layer retains its contribution until zero. */
+private class R21Layer(val isSheet: Boolean) {
     var fraction by mutableFloatStateOf(0f)
     var animation: Job? = null
 }
@@ -54,6 +56,13 @@ private class R21BackdropController(private val scope: CoroutineScope) {
         }
     }
 
+    fun sheetScale(): Float {
+        if (disabled) return 1f
+        val fraction = layers.asSequence().filter { it.isSheet }
+            .maxOfOrNull { it.fraction } ?: 0f
+        return 1f - 0.06f * fraction.coerceIn(0f, 1f)
+    }
+
     fun blurAbove(layer: R21Layer?): Dp {
         if (disabled || Build.VERSION.SDK_INT < 31) return 0.dp
         val index = if (layer == null) -1 else layers.indexOf(layer)
@@ -63,6 +72,7 @@ private class R21BackdropController(private val scope: CoroutineScope) {
 }
 
 private val LocalR21Backdrop = compositionLocalOf<R21BackdropController?> { null }
+internal val LocalR21SheetProgress = compositionLocalOf<() -> Float> { { 1f } }
 
 @Composable
 private fun Modifier.r21Blur(controller: R21BackdropController?, layer: R21Layer?): Modifier {
@@ -74,16 +84,22 @@ private fun Modifier.r21Blur(controller: R21BackdropController?, layer: R21Layer
 internal fun R21BackdropHost(disabled: Boolean, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val scope = rememberCoroutineScope()
     val controller = remember(scope) { R21BackdropController(scope) }
+    val reduceMotion = LocalMotionPolicy.current.reduceMotion
     SideEffect { controller.disabled = disabled }
     CompositionLocalProvider(LocalR21Backdrop provides controller) {
-        Box(modifier.r21Blur(controller, null), propagateMinConstraints = true, content = content)
+        // Only the activity content is scaled, never the sheet window or its anchors.
+        Box(modifier.r21Blur(controller, null).graphicsLayer {
+            val scale = if (reduceMotion || disabled) 1f else controller.sheetScale()
+            scaleX = scale
+            scaleY = scale
+        }, propagateMinConstraints = true, content = content)
     }
 }
 
 @Composable
 private fun rememberR21Layer(modal: Boolean): R21Layer {
     val controller = LocalR21Backdrop.current
-    val layer = remember(controller) { R21Layer() }
+    val layer = remember(controller, modal) { R21Layer(isSheet = !modal) }
     DisposableEffect(controller, layer) {
         controller?.attach(layer, modal)
         onDispose { controller?.detach(layer) }
@@ -174,13 +190,23 @@ internal fun R21ModalBottomSheet(
         layer.fraction = fraction
         reportProgress(fraction)
     }
+    val reduceMotion = LocalMotionPolicy.current.reduceMotion
+    val progress = remember(layer, reduceMotion) { { if (reduceMotion) 1f else layer.fraction } }
+    // Only the common R17 shape is morphed; custom caller shapes are preserved.
+    val sheetShape = if (!reduceMotion && shape == r17SheetShape) {
+        val radius = (16f + 12f * layer.fraction).dp
+        RoundedCornerShape(topStart = radius, topEnd = radius)
+    } else shape
+    val sheetHandle: (@Composable () -> Unit)? = if (dragHandle == null) null else {
+        { CompositionLocalProvider(LocalR21SheetProgress provides progress) { dragHandle() } }
+    }
     ModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState,
         modifier = Modifier.onSizeChanged { geometry.outerHeight = it.height }
             .then(modifier)
             .onSizeChanged { geometry.innerHeight = it.height }
             .r21Blur(controller, layer),
-        sheetMaxWidth = sheetMaxWidth, shape = shape, containerColor = containerColor,
-        contentColor = contentColor, tonalElevation = tonalElevation, dragHandle = dragHandle,
+        sheetMaxWidth = sheetMaxWidth, shape = sheetShape, containerColor = containerColor,
+        contentColor = contentColor, tonalElevation = tonalElevation, dragHandle = sheetHandle,
         // Preserve each sheet's original shade while fading it with the sheet position.
         scrimColor = scrimColor.copy(alpha = scrimColor.alpha * layer.fraction),
         contentWindowInsets = contentWindowInsets) {

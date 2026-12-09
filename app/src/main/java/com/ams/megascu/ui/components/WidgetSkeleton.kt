@@ -11,14 +11,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+private val LocalSkeletonPulse = compositionLocalOf<State<Float>?> { null }
 
 /**
  * Unified WidgetSkeleton component providing accurate Compose Shimmer / Pulse
@@ -29,10 +34,10 @@ fun WidgetSkeleton(
     type: String = "4x2",
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "skeletonPulseTransition")
-    val alphaPulse by infiniteTransition.animateFloat(
+    val alphaPulse = rememberLoopFloat(
         initialValue = 0.2f,
         targetValue = 0.55f,
+        restValue = 0.375f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 900, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -40,7 +45,7 @@ fun WidgetSkeleton(
         label = "skeletonAlpha"
     )
 
-    val skeletonColor = MaterialTheme.colorScheme.onSurface.copy(alpha = alphaPulse * 0.4f)
+    val skeletonColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
     val cardBgColor = MaterialTheme.colorScheme.primaryContainer
     val borderBrush = Brush.horizontalGradient(
         listOf(
@@ -49,25 +54,27 @@ fun WidgetSkeleton(
         )
     )
 
-    when (type) {
-        "2x1" -> WidgetSkeleton2x1(
-            skeletonColor = skeletonColor,
-            cardBgColor = cardBgColor,
-            borderBrush = borderBrush,
-            modifier = modifier
-        )
-        "3x2" -> WidgetSkeletonChart3x2(
-            skeletonColor = skeletonColor,
-            cardBgColor = cardBgColor,
-            borderBrush = borderBrush,
-            modifier = modifier
-        )
-        else -> WidgetSkeleton4x2(
-            skeletonColor = skeletonColor,
-            cardBgColor = cardBgColor,
-            borderBrush = borderBrush,
-            modifier = modifier
-        )
+    CompositionLocalProvider(LocalSkeletonPulse provides alphaPulse) {
+        when (type) {
+            "2x1" -> WidgetSkeleton2x1(
+                skeletonColor = skeletonColor,
+                cardBgColor = cardBgColor,
+                borderBrush = borderBrush,
+                modifier = modifier
+            )
+            "3x2" -> WidgetSkeletonChart3x2(
+                skeletonColor = skeletonColor,
+                cardBgColor = cardBgColor,
+                borderBrush = borderBrush,
+                modifier = modifier
+            )
+            else -> WidgetSkeleton4x2(
+                skeletonColor = skeletonColor,
+                cardBgColor = cardBgColor,
+                borderBrush = borderBrush,
+                modifier = modifier
+            )
+        }
     }
 }
 
@@ -79,11 +86,12 @@ private fun WidgetSkeletonBlock(
     cornerRadius: Dp = 6.dp,
     modifier: Modifier = Modifier
 ) {
+    val pulse = LocalSkeletonPulse.current
     Box(
         modifier = modifier
             .size(width = width, height = height)
             .clip(RoundedCornerShape(cornerRadius))
-            .background(color)
+            .drawBehind { drawRect(color.copy(alpha = color.alpha * (pulse?.value ?: 1f))) }
     )
 }
 

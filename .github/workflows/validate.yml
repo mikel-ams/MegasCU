@@ -1,0 +1,28 @@
+name: Validate MegasCU
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Test publication contract
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Compile, test and lint Android
+        run: ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :app:lintDebug --no-daemon --no-configuration-cache --stacktrace

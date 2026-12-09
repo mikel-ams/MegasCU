@@ -9,7 +9,6 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -359,21 +358,24 @@ fun TasaConsumoCard(
             }
             val targetRecMb = if (recommendedDailyMb != null && recommendedDailyMb > 0f) recommendedDailyMb else 500f
 
+            val reduceMotion = LocalMotionPolicy.current.reduceMotion
             var isAnimStarted by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(1000)
-                isAnimStarted = true
+            LaunchedEffect(reduceMotion) {
+                if (!isAnimStarted) {
+                    if (!reduceMotion) kotlinx.coroutines.delay(100L)
+                    isAnimStarted = true
+                }
             }
 
             val animatedTodayMbInt by androidx.compose.animation.core.animateIntAsState(
-                targetValue = if (isAnimStarted) todayMb.roundToInt() else 0,
-                animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                targetValue = if (isAnimStarted || reduceMotion) todayMb.roundToInt() else 0,
+                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else MaterialTheme.motionScheme.slowEffectsSpec<Int>(),
                 label = "animatedTodayMb"
             )
 
             val animatedTargetRecMbInt by androidx.compose.animation.core.animateIntAsState(
-                targetValue = if (isAnimStarted) (recommendedDailyMb ?: 0f).roundToInt() else 0,
-                animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                targetValue = if (isAnimStarted || reduceMotion) (recommendedDailyMb ?: 0f).roundToInt() else 0,
+                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else MaterialTheme.motionScheme.slowEffectsSpec<Int>(),
                 label = "animatedTargetRecMb"
             )
 
@@ -532,16 +534,31 @@ fun TasaConsumoCard(
             if (showDailyBar) {
                 val targetProgress = (todayMb / targetRecMb).coerceIn(0f, 1f)
                 val animatedProgress = remember { Animatable(0f) }
-                LaunchedEffect(targetProgress, isAnimStarted) {
-                    if (isAnimStarted) {
+                val progressSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+                LaunchedEffect(targetProgress, isAnimStarted, reduceMotion) {
+                    if (reduceMotion) {
+                        animatedProgress.snapTo(targetProgress)
+                    } else if (isAnimStarted) {
                         animatedProgress.animateTo(
                             targetValue = targetProgress,
-                            animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing)
+                            animationSpec = progressSpec
                         )
                     }
                 }
                 val isExceeded = todayMb > targetRecMb
                 val barColor = if (isExceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                val limitHaptic = LocalHapticFeedback.current
+                val limitLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                val knownUsage = (effectivePermission && realDataUsedToday != null) || useAlternativeEstimator
+                val limitExceeded = if (knownUsage && recommendedDailyMb != null && recommendedDailyMb > 0f) isExceeded else null
+                var previousLimitExceeded by remember(planStatus?.id, planStatus?.subscriptionId) { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(planStatus?.id, planStatus?.subscriptionId, limitExceeded) {
+                    if (previousLimitExceeded == false && limitExceeded == true &&
+                        limitLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                        limitHaptic.megasFeedback(MegasFeedback.Reject)
+                    }
+                    previousLimitExceeded = limitExceeded
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -576,21 +593,36 @@ fun TasaConsumoCard(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { animatedProgress.value },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(LoadingIndicatorsConfig.linearDetHeight.dp)
-                            .clip(RoundedCornerShape(LoadingIndicatorsConfig.linearDetCornerRadius.dp)),
-                        color = barColor,
-                        trackColor = onContainerColor.copy(alpha = 0.15f)
-                    )
+                    val motion = LocalMotionPolicy.current
+                    val indicatorModifier = Modifier.fillMaxWidth()
+                        .height(LoadingIndicatorsConfig.linearDetHeight.dp)
+                        .clip(RoundedCornerShape(LoadingIndicatorsConfig.linearDetCornerRadius.dp))
+                    if (motion.loopsEnabled) {
+                        androidx.compose.material3.LinearWavyProgressIndicator(
+                            progress = { animatedProgress.value.coerceIn(0f, 1f) },
+                            modifier = indicatorModifier,
+                            color = barColor,
+                            trackColor = onContainerColor.copy(alpha = 0.15f),
+                            // Wave only while the finite progress transition has distance to travel.
+                            amplitude = { value -> (kotlin.math.abs(targetProgress - value) * 3f).coerceIn(0f, 1f) },
+                            wavelength = LoadingIndicatorsConfig.linearWavyWaveLength.dp,
+                            waveSpeed = 0.dp
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { animatedProgress.value.coerceIn(0f, 1f) },
+                            modifier = indicatorModifier,
+                            color = barColor,
+                            trackColor = onContainerColor.copy(alpha = 0.15f)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConsumoYRegistrosCard(
     chartData: List<Pair<String, Float>>,
@@ -617,7 +649,20 @@ fun ConsumoYRegistrosCard(
         }
     }
 
-    val animProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    val chartReduceMotion = LocalMotionPolicy.current.reduceMotion
+    val chartKey = remember(chartData, isLineChartMode) {
+        buildString {
+            append(isLineChartMode)
+            chartData.forEach { (label, value) ->
+                append('|').append(label.length).append(':').append(label)
+                append(':').append(value.toBits())
+            }
+        }
+    }
+    var animatedChartKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val animProgress = remember {
+        androidx.compose.animation.core.Animatable(if (chartReduceMotion || animatedChartKey == chartKey) 1f else 0f)
+    }
     val spaceMonoTypeface = remember(context) {
         try {
             ResourcesCompat.getFont(context, R.font.space_mono_bold)
@@ -626,17 +671,18 @@ fun ConsumoYRegistrosCard(
             android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
         }
     }
-    LaunchedEffect(chartData, isLineChartMode, isExpanded) {
-        if (isExpanded) {
+    val chartSpec = if (isLineChartMode) MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+        else MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(chartKey, isExpanded, chartReduceMotion) {
+        if (chartReduceMotion || animatedChartKey == chartKey) {
+            if (isExpanded) animatedChartKey = chartKey
+            animProgress.snapTo(1f)
+        } else if (isExpanded) {
+            // Mark as seen before suspension: collapsing mid-flight never replays the same data.
+            animatedChartKey = chartKey
             animProgress.snapTo(0f)
-            kotlinx.coroutines.delay(1000)
-            animProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = androidx.compose.animation.core.tween(
-                    durationMillis = 1400,
-                    easing = androidx.compose.animation.core.FastOutSlowInEasing
-                )
-            )
+            kotlinx.coroutines.delay(100L)
+            animProgress.animateTo(targetValue = 1f, animationSpec = chartSpec)
         }
     }
 

@@ -471,8 +471,9 @@ fun MegasMainApp(
     externalModalBlocked: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
-    val planStatus by viewModel.planStatus.collectAsStateWithLifecycle()
+    val observedPlanStatus by viewModel.planStatus.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val refreshConfirmation by viewModel.refreshConfirmation.collectAsStateWithLifecycle()
 
     val onboardingComplete by viewModel.onboardingComplete.collectAsStateWithLifecycle()
     val coachMarkCompleted by viewModel.coachMarkCompleted.collectAsStateWithLifecycle()
@@ -537,6 +538,16 @@ fun MegasMainApp(
     val missingSimAlertSlot by viewModel.missingSimAlertSlot.collectAsStateWithLifecycle()
 
     val selectedSimSlot by viewModel.selectedSimSlot.collectAsStateWithLifecycle()
+    // StateFlow may still hold the previous slot while flatMapLatest changes its source.
+    val planStatus = observedPlanStatus?.takeIf { it.id == selectedSimSlot }
+    val resourceStamp = ResourceUpdateStamp(selectedSimSlot, planStatus?.subscriptionId, planStatus?.lastUpdatedTimestamp)
+    val feedbackLifecycle = LocalLifecycleOwner.current.lifecycle
+    val feedbackState = ussdState
+    LaunchedEffect(feedbackState) {
+        if (feedbackLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && viewModel.claimUssdFeedback(feedbackState)) {
+            haptic.megasFeedback(if (feedbackState is UssdUiState.Success) MegasFeedback.Confirm else MegasFeedback.Reject)
+        }
+    }
     var showPlanesSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showGuideSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showUssdTutorial by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -556,6 +567,12 @@ fun MegasMainApp(
     AppLaunchUpdateChecker(viewModel = viewModel)
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val selectSimWithFeedback: (Int) -> Unit = { slot ->
+        val previous = viewModel.selectedSimSlot.value
+        if (viewModel.selectSimSlot(slot, context) && slot != previous) {
+            haptic.megasFeedback(MegasFeedback.Selection)
+        }
+    }
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
     val r18EtecsaVisible = rememberR17EtecsaVisible(prefs)
     val r18EtecsaRows by com.ams.megascu.etecsa.EtecsaEngine.rows.collectAsStateWithLifecycle()
@@ -770,14 +787,13 @@ fun MegasMainApp(
         }
     }
 
-    AnimatedContent(
-        targetState = showAbout,
-        modifier = Modifier.fillMaxSize(),
-        transitionSpec = {
-            val direction = if (targetState) 1 else -1
-            (slideInHorizontally(tween(350, easing = FastOutSlowInEasing)) { it / 8 * direction } + fadeIn(tween(280))) togetherWith
-                (slideOutHorizontally(tween(350, easing = FastOutSlowInEasing)) { -it / 8 * direction } + fadeOut(tween(220)))
-        }, label = "r15AboutSharedAxis"
+    var aboutRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var aboutTrigger by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var aboutOrigin by remember { mutableStateOf<R22Origin?>(null) }
+    R22AboutTransition(
+        open = showAbout,
+        origin = aboutOrigin,
+        modifier = Modifier.fillMaxSize().r22CaptureBounds { aboutRoot = it }
     ) { about ->
     if (about) {
         R132AboutScreen(
@@ -924,8 +940,11 @@ fun MegasMainApp(
                         actions = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 ExpressiveIconButton(
-                                    onClick = { showAbout = true },
-                                    modifier = Modifier.testTag("btn_about")
+                                    onClick = {
+                                        aboutOrigin = r22Origin(aboutTrigger, aboutRoot)
+                                        showAbout = true
+                                    },
+                                    modifier = Modifier.testTag("btn_about").r22CaptureBounds { aboutTrigger = it }
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Info,
@@ -1025,7 +1044,7 @@ fun MegasMainApp(
                             disableBlur = disableBlurEffects,
                             hasPurchaseAlert = purchaseAlertState.hasAlert,
                             onOpenSettings = { showSettingsSheet = true },
-                            onShowAbout = { showAbout = true }
+                            onShowAbout = { aboutOrigin = null; showAbout = true }
                         )
                     }
                 }
@@ -1047,6 +1066,7 @@ fun MegasMainApp(
                                 dualSimEnabled = dualSimEnabled,
                                 hasPurchaseAlert = purchaseAlertState.hasAlert,
                                 onSelectSimSlot = { viewModel.selectSimSlot(it, context) },
+                                onUserSelectSimSlot = selectSimWithFeedback,
                                 onExecuteConsulta = { code, title -> safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } },
                                 onRefresh = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } },
                                 onOpenPlanes = { showPlanesSheet = true }
@@ -1098,6 +1118,7 @@ fun MegasMainApp(
                                 selectedSimSlot = selectedSimSlot,
                                 dualSimEnabled = dualSimEnabled,
                                 onSelectSimSlot = { viewModel.selectSimSlot(it, context) },
+                                onUserSelectSimSlot = selectSimWithFeedback,
                                 onExecuteConsulta = { code, title -> safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } },
                                 onCalendarOpenChanged = { isCalendarOpen = it },
                                 onCalendarProgress = { calendarSheetProgress = it },
@@ -1146,7 +1167,7 @@ fun MegasMainApp(
                 }
                 val homeConsumption: @Composable () -> Unit = {
                                 UsageHistoryChart(
-                                    usageHistory = usageHistory,
+                                    usageHistory = remember(usageHistory, selectedSimSlot) { usageHistory.filter { it.simSlot == selectedSimSlot } },
                                     planStatus = planStatus,
                                     onRequestRefresh = { safeRunUssd { viewModel.refreshAllStatus(simSlot = selectedSimSlot) } },
                                     hasUsagePermission = hasUsageStatsPermission,
@@ -1161,8 +1182,9 @@ fun MegasMainApp(
                                     planStatus = planStatus,
                                     disableBlur = disableBlurEffects,
                                     isBusy = isAnyUssdRunning,
-                                    activeQuery = ussdState as? UssdUiState.Executing,
-                                    onExecuteConsulta = { code, title -> if (!isAnyUssdRunning) safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot) } }
+                                    activeQuery = ussdState.takeIf { it.origin == com.ams.megascu.ui.viewmodel.UssdPresentationOrigin.QuickQueries } as? UssdUiState.Executing,
+                                    resultState = ussdState.takeIf { it.origin == com.ams.megascu.ui.viewmodel.UssdPresentationOrigin.QuickQueries },
+                                    onExecuteConsulta = { code, title -> if (!isAnyUssdRunning) safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot, origin = com.ams.megascu.ui.viewmodel.UssdPresentationOrigin.QuickQueries) } }
                                 )
 
                                 Spacer(modifier = Modifier.height(24.dp))
@@ -1173,6 +1195,7 @@ fun MegasMainApp(
                                     quickActionCode = quickActionCode,
                                     quickActionLabel = quickActionLabel,
                                     isPinProtected = isQuickActionProtected,
+                                    loading = viewModel.activeQuickAction.collectAsStateWithLifecycle().value == quickActionCode,
                                     onConfigureClick = { showQuickActionSelector = true },
                                     onExecuteClick = { code ->
                                         if (isAnyUssdRunning || viewModel.ussdExecutor.isBusy()) return@MainActionButton
@@ -1183,7 +1206,8 @@ fun MegasMainApp(
                                             requestPurchaseAuth(code, selectedSimSlot, com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(context, selectedSimSlot))
                                         } else {
                                             val title = if (quickActionLabel.isNotBlank()) quickActionLabel else "Consulta Rápida"
-                                            safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot, showLoading = false) }
+                                            safeRunUssd { viewModel.executeUssdQuery(code, title = title, simSlot = selectedSimSlot, showLoading = false,
+                                                origin = com.ams.megascu.ui.viewmodel.UssdPresentationOrigin.QuickAction) }
                                         }
                                     }
                                 )
@@ -1202,8 +1226,20 @@ fun MegasMainApp(
                     topBar = homeTopBar,
                     bottomBar = homeBottomBar,
                     simpleFab = homeSimpleFab,
-                    resources = { if (isSimpleMode) homeSimpleResources() else homeExpertResources() },
-                    loading = { if (isSimpleMode) homeSimpleLoading() else homeExpertLoading() },
+                    resources = {
+                        CompositionLocalProvider(LocalResourceUpdateStamp provides resourceStamp) {
+                            if (isSimpleMode) homeSimpleResources() else homeExpertResources()
+                        }
+                    },
+                    loading = {
+                        if (isSimpleMode) homeSimpleLoading() else homeExpertLoading()
+                        val confirmation = refreshConfirmation?.takeIf { it.simSlot == selectedSimSlot && !isRefreshing && !showAbout }
+                        RefreshConfirmationBanner(confirmation, onPresented = { id ->
+                            if (feedbackLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && viewModel.claimRefreshFeedback(id)) {
+                                haptic.megasFeedback(MegasFeedback.Confirm)
+                            }
+                        })
+                    },
                     consumption = homeConsumption,
                     operations = homeOperations,
                     onOpenPlans = { showPlanesSheet = true },

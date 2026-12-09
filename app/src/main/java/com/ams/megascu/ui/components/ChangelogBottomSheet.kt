@@ -64,9 +64,27 @@ object ChangelogRepository {
 
     private val defaultFallback = listOf(
         ChangelogVersion(
+            version = "0.11.2",
+            date = "2026-12-09",
+            isLatest = true,
+            sections = listOf(
+                ChangelogSection(ChangeCategory.ADDED, listOf(
+                    "Confirmación de actualización: Inicio muestra un aviso breve cuando se completan todas las consultas de una actualización manual.",
+                    "Estado de las consultas: Las tarjetas y la acción rápida muestran cuándo están consultando. Las tarjetas también indican si la consulta terminó correctamente o falló."
+                )),
+                ChangelogSection(ChangeCategory.CHANGED, listOf(
+                    "Transiciones de Inicio: Acerca de y el calendario se abren desde el control que los activa. Se ajustan las transiciones de recursos, hojas e historial de consumo."
+                )),
+                ChangelogSection(ChangeCategory.FIXED, listOf(
+                    "Movimiento y batería: Los efectos decorativos continuos se detienen con el ahorro de batería o la reducción de movimiento del sistema.",
+                    "Recursos por SIM: Al cambiar de SIM se muestran los valores disponibles sin volver a animarlos desde cero."
+                ))
+            )
+        ),
+        ChangelogVersion(
             version = "0.11.1",
             date = "2026-12-06",
-            isLatest = true,
+            isLatest = false,
             sections = listOf(
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
                     "Actualizaciones: El historial de GitHub aparece después del historial de cambios de la app y el interruptor Beta conserva las marcas de estado (cruz y check), sin resaltar la fila al pulsar.",

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.11.1-007ACC?style=flat&logo=android&logoColor=white" alt="Versión candidata 0.11.1" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.11.2-007ACC?style=flat&logo=android&logoColor=white" alt="Versión candidata 0.11.2" /></a>
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android_11.0%2B_(API_30%2B)-3DDC84?logo=android&logoColor=white" alt="Platform: Android" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Expressive_M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
   <a href="https://developer.android.com/topic/architecture"><img src="https://img.shields.io/badge/Architecture-Clean_MVVM_%2B_Flow-7952B3" alt="Architecture" /></a>
@@ -137,7 +137,7 @@ Para compilar localmente, instala JDK 21 y configura `JAVA_HOME` o el Gradle JDK
 3. **Revisión:** antes de publicar, revisa el diff y las notas de versión. Las notas describen el resultado final desde el tag de la última release pública.
 4. **GitHub Actions:** ejecuta manualmente **Build signed APK** sobre la rama que contiene el commit revisado. Comprueba el SHA del run, descarga el APK y pruébalo antes de actualizar el borrador de la Release. Las credenciales de firma se gestionan en los secretos de GitHub.
 
-Contrato: [SemVer y distribución](docs/VERSIONING.md). La versión pública es 0.11.0 (270); 0.11.1 (271) es candidata.
+Contrato: [SemVer y distribución](docs/VERSIONING.md). La versión pública es 0.11.1 (271). La candidata es 0.11.2 (272).
 
 Para retomar el trabajo desde otra cuenta, lee [AGENTS.md](AGENTS.md) y [Next-IA.md](Next-IA.md).
 

@@ -114,10 +114,10 @@ fun MegasBottomBar(
                         }
 
                         if (hasPurchaseAlert) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "AlertDotPulse")
-                            val pulseScale by infiniteTransition.animateFloat(
+                            val pulseScale by rememberLoopFloat(
                                 initialValue = 0.98f,
                                 targetValue = 1.12f,
+                                restValue = 1.0f,
                                 animationSpec = infiniteRepeatable(
                                     animation = tween(2000, easing = FastOutSlowInEasing),
                                     repeatMode = RepeatMode.Reverse
