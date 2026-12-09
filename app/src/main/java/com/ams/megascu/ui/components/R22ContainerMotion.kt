@@ -78,7 +78,10 @@ internal fun R22AboutTransition(open: Boolean, origin: R22Origin?, modifier: Mod
                 val bottom = r22Mix(origin.bottom * size.height, size.height, p)
                 val radius = minOf(right - left, bottom - top) / 2f * (1f - p)
                 val path = Path().apply { addRoundRect(RoundRect(Rect(left, top, right, bottom), CornerRadius(radius))) }
-                clipPath(path) { drawRect(lerp(source, page, p)); drawContent() }
+                clipPath(path) {
+                    drawRect(lerp(source, page, p))
+                    this@drawWithContent.drawContent()
+                }
             }) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = ((progress.value - 0.15f) / 0.85f).coerceIn(0f, 1f)
@@ -101,5 +104,5 @@ internal fun Modifier.r22ActionMask(progress: State<Float>): Modifier = drawWith
     val path = Path().apply {
         addRoundRect(RoundRect(Rect(left, top, left + width, top + height), CornerRadius(radius)))
     }
-    clipPath(path) { drawContent() }
+    clipPath(path) { this@drawWithContent.drawContent() }
 }
