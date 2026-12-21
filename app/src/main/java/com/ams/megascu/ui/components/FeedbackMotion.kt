@@ -150,6 +150,9 @@ internal fun OperationFeedbackIcon(
 internal data class ResourceUpdateStamp(val slot: Int, val subscriptionId: Int?, val updatedAt: Long?)
 internal val LocalResourceUpdateStamp = compositionLocalOf<ResourceUpdateStamp?> { null }
 
+/** True only after the actual Splash exit; previews and isolated components default to ready. */
+internal val LocalHomeEntranceReady = compositionLocalOf { true }
+
 internal fun shouldEmphasizeResource(previous: ResourceUpdateStamp?, current: ResourceUpdateStamp?, changed: Boolean): Boolean =
     changed && previous != null && current != null && previous.slot == current.slot &&
         previous.subscriptionId == current.subscriptionId && previous.updatedAt != null && current.updatedAt != null &&
@@ -192,14 +195,15 @@ internal fun ResourceValueFeedback(value: AnnotatedString, style: TextStyle, col
 @Composable
 internal fun rememberSimResourceReveal(slot: Int, hasData: Boolean): Boolean {
     val motion = LocalMotionPolicy.current
+    val entranceReady = LocalHomeEntranceReady.current
     val firstSlot = rememberSaveable { slot }
     var switched by rememberSaveable { mutableStateOf(false) }
     var revealed by rememberSaveable { mutableStateOf(false) }
     val immediate = switched || slot != firstSlot || motion.reduceMotion
-    LaunchedEffect(slot, hasData, immediate) {
+    LaunchedEffect(slot, hasData, immediate, entranceReady) {
         if (slot != firstSlot) switched = true
-        if (hasData && !revealed) {
-            if (!immediate) delay(1000)
+        if (hasData && !revealed && (entranceReady || immediate)) {
+            if (!immediate) delay(80)
             revealed = true
         }
     }

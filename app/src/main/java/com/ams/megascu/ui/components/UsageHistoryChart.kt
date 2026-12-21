@@ -244,9 +244,12 @@ fun TasaConsumoCard(
     val dataDays = planStatus?.dataDays ?: 0
     val calculationText = if (dataDays > 0) "Calculado para los $dataDays días restantes" else "Ritmo de uso según historial"
     var subtitleRevealed by remember(planStatus?.id) { mutableStateOf(false) }
-    LaunchedEffect(planStatus?.id) { subtitleRevealed = true }
+    val homeReady = LocalHomeEntranceReady.current || LocalMotionPolicy.current.reduceMotion
+    LaunchedEffect(planStatus?.id, homeReady) { if (homeReady) subtitleRevealed = true }
     val recommendationVisibility = remember(planStatus?.id) { MutableTransitionState(false) }
-    LaunchedEffect(recommendedDailyMb) { recommendationVisibility.targetState = recommendedDailyMb != null }
+    LaunchedEffect(recommendedDailyMb, homeReady) {
+        if (homeReady) recommendationVisibility.targetState = recommendedDailyMb != null
+    }
     val containerColor = MaterialTheme.colorScheme.surfaceVariant
     val onContainerColor = MaterialTheme.colorScheme.onSurfaceVariant
     
@@ -359,9 +362,10 @@ fun TasaConsumoCard(
             val targetRecMb = if (recommendedDailyMb != null && recommendedDailyMb > 0f) recommendedDailyMb else 500f
 
             val reduceMotion = LocalMotionPolicy.current.reduceMotion
-            var isAnimStarted by remember { mutableStateOf(false) }
-            LaunchedEffect(reduceMotion) {
-                if (!isAnimStarted) {
+            val entranceReady = LocalHomeEntranceReady.current
+            var isAnimStarted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(reduceMotion, entranceReady) {
+                if (!isAnimStarted && (entranceReady || reduceMotion)) {
                     if (!reduceMotion) kotlinx.coroutines.delay(100L)
                     isAnimStarted = true
                 }
@@ -369,13 +373,13 @@ fun TasaConsumoCard(
 
             val animatedTodayMbInt by androidx.compose.animation.core.animateIntAsState(
                 targetValue = if (isAnimStarted || reduceMotion) todayMb.roundToInt() else 0,
-                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else MaterialTheme.motionScheme.slowEffectsSpec<Int>(),
+                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 label = "animatedTodayMb"
             )
 
             val animatedTargetRecMbInt by androidx.compose.animation.core.animateIntAsState(
                 targetValue = if (isAnimStarted || reduceMotion) (recommendedDailyMb ?: 0f).roundToInt() else 0,
-                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else MaterialTheme.motionScheme.slowEffectsSpec<Int>(),
+                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 label = "animatedTargetRecMb"
             )
 
@@ -533,8 +537,8 @@ fun TasaConsumoCard(
 
             if (showDailyBar) {
                 val targetProgress = (todayMb / targetRecMb).coerceIn(0f, 1f)
-                val animatedProgress = remember { Animatable(0f) }
-                val progressSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+                val animatedProgress = remember { Animatable(if (isAnimStarted || reduceMotion) targetProgress else 0f) }
+                val progressSpec = tween<Float>(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                 LaunchedEffect(targetProgress, isAnimStarted, reduceMotion) {
                     if (reduceMotion) {
                         animatedProgress.snapTo(targetProgress)
@@ -671,18 +675,20 @@ fun ConsumoYRegistrosCard(
             android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
         }
     }
-    val chartSpec = if (isLineChartMode) MaterialTheme.motionScheme.slowEffectsSpec<Float>()
-        else MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(chartKey, isExpanded, chartReduceMotion) {
+    val entranceReady = LocalHomeEntranceReady.current
+    val chartSpec = tween<Float>(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    LaunchedEffect(chartKey, isExpanded, chartReduceMotion, entranceReady) {
         if (chartReduceMotion || animatedChartKey == chartKey) {
-            if (isExpanded) animatedChartKey = chartKey
+            if (isExpanded && chartData.isNotEmpty()) animatedChartKey = chartKey
             animProgress.snapTo(1f)
-        } else if (isExpanded) {
-            // Mark as seen before suspension: collapsing mid-flight never replays the same data.
-            animatedChartKey = chartKey
+        } else if (isExpanded && chartData.isNotEmpty()) {
             animProgress.snapTo(0f)
-            kotlinx.coroutines.delay(100L)
-            animProgress.animateTo(targetValue = 1f, animationSpec = chartSpec)
+            if (entranceReady) {
+                kotlinx.coroutines.delay(100L)
+                // Claim only when the visible animation actually starts.
+                animatedChartKey = chartKey
+                animProgress.animateTo(targetValue = 1f, animationSpec = chartSpec)
+            }
         }
     }
 

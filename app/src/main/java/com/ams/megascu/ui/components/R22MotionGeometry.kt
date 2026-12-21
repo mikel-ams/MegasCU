@@ -20,3 +20,11 @@ internal fun r22Pivot(anchorX: Float, left: Float, width: Float): Float? =
         ((anchorX - left) / width).coerceIn(0f, 1f) else null
 internal fun r22CalendarScale(progress: Float): Float = 0.88f + 0.12f * r22Progress(progress)
 internal fun r22Mix(start: Float, end: Float, progress: Float): Float = start + (end - start) * r22Progress(progress)
+
+internal fun r22DepthEnvelope(progress: Float): Float {
+    val p = r22Progress(progress)
+    return 4f * p * (1f - p)
+}
+
+internal fun r22AboutReveal(progress: Float): Float =
+    ((r22Progress(progress) - 0.28f) / 0.72f).coerceIn(0f, 1f)

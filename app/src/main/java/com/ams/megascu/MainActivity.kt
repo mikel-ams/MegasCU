@@ -141,6 +141,9 @@ class MainActivity : FragmentActivity() {
             val biometricsEnabled by viewModel.biometricsEnabled.collectAsStateWithLifecycle()
             
             var showSplash by remember { mutableStateOf(true) }
+            val splashTransition = remember { androidx.compose.animation.core.MutableTransitionState(true) }
+            splashTransition.targetState = showSplash
+            val splashGone = !splashTransition.currentState && !splashTransition.targetState && splashTransition.isIdle
             var isAppUnlocked by remember { mutableStateOf(false) }
             var lastBackgroundTimestamp by remember { mutableLongStateOf(0L) }
             var resetToHomeScreenTrigger by remember { mutableIntStateOf(0) }
@@ -323,26 +326,28 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                                 1 -> {
-                                    MegasMainApp(
-                                        viewModel = viewModel,
-                                        isDarkTheme = isDarkTheme,
-                                        resetToHomeScreenTrigger = resetToHomeScreenTrigger,
-                                        onSecurityUnlocked = { isAppUnlocked = true },
-                                        onRequestPermissions = { requestRequiredPermissions() },
-                                        onRequestNotificationPermission = { requestNotificationPermission() },
-                                        onRequestUsageStatsPermission = { requestUsageStatsPermission() },
-                                        hasPhonePermission = hasPhonePermission,
-                                        hasNotificationPermission = hasNotificationPermission,
-                                        hasUsageStatsPermission = hasUsageStatsPermission,
-                                        externalModalBlocked = showSplash || showUsageAccessDialogState || appState != 1
-                                    )
+                                    CompositionLocalProvider(LocalHomeEntranceReady provides (splashGone && !showUsageAccessDialogState)) {
+                                        MegasMainApp(
+                                            viewModel = viewModel,
+                                            isDarkTheme = isDarkTheme,
+                                            resetToHomeScreenTrigger = resetToHomeScreenTrigger,
+                                            onSecurityUnlocked = { isAppUnlocked = true },
+                                            onRequestPermissions = { requestRequiredPermissions() },
+                                            onRequestNotificationPermission = { requestNotificationPermission() },
+                                            onRequestUsageStatsPermission = { requestUsageStatsPermission() },
+                                            hasPhonePermission = hasPhonePermission,
+                                            hasNotificationPermission = hasNotificationPermission,
+                                            hasUsageStatsPermission = hasUsageStatsPermission,
+                                            externalModalBlocked = !splashGone || showUsageAccessDialogState || appState != 1
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         // Splash Screen Overlay (se muestra siempre al iniciar o reanudar)
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = showSplash,
+                            visibleState = splashTransition,
                             enter = fadeIn(animationSpec = tween(200)),
                             exit = fadeOut(animationSpec = tween(300)),
                             modifier = Modifier.fillMaxSize()
@@ -793,6 +798,7 @@ fun MegasMainApp(
     R22AboutTransition(
         open = showAbout,
         origin = aboutOrigin,
+        disableBlurEffects = disableBlurEffects,
         modifier = Modifier.fillMaxSize().r22CaptureBounds { aboutRoot = it }
     ) { about ->
     if (about) {

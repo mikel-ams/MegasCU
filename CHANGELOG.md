@@ -11,6 +11,9 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 
 ### Cambiado
 
+- **Inicio y Acerca de:** transiciones coordinadas con la salida de la pantalla de bienvenida y efectos de profundidad adaptados a las preferencias de movimiento.
+- **Historial de consumo:** refinamiento de las transiciones de la gráfica.
+
 - **Actualizaciones:** el historial de GitHub aparece debajo del historial de cambios de la aplicación y el interruptor Beta conserva las marcas de estado (cruz y check), sin resaltar la fila al pulsar.
 - **Compartir APK:** explica cómo transferirla sin internet y muestra el tamaño del paquete instalado.
 
