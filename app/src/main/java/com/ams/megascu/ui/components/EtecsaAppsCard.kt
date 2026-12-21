@@ -107,7 +107,7 @@ internal fun R17EtecsaOptions(prefs: SharedPreferences, modifier: Modifier = Mod
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 R18EtecsaSectionIcon()
                 Column(Modifier.weight(1f)) {
-                    Text("Aplicaciones ETECSA", fontWeight = FontWeight.Bold)
+                    Text("Otras aplicaciones", fontWeight = FontWeight.Bold)
                     Text("Mostrar el catálogo en Inicio.", style = MaterialTheme.typography.bodySmall)
                 }
                 ExpressiveSwitch(checked = enabled, onCheckedChange = {
@@ -185,7 +185,7 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 R18EtecsaSectionIcon()
                 Column(Modifier.weight(1f)) {
-                    Text("Aplicaciones ETECSA", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Otras aplicaciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(subtitle, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -234,7 +234,8 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                             val info: @Composable () -> Unit = {
                                 Text(app.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                 if (spec == null) {
-                                    Text("Proyecto AMS · Próximamente", style = MaterialTheme.typography.labelSmall)
+                                    Text("Gestiona tus cuentas y sesiones de Nauta Hogar.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Próximamente", style = MaterialTheme.typography.labelSmall)
                                 } else {
                                     val installedVersion = row?.installed?.version
                                     val published = row?.cache?.release?.version ?: spec.seed.version

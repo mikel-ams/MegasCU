@@ -1576,7 +1576,7 @@ fun SettingsBottomSheet(
                         }
                     }
                     if (category == SettingsCategory.Connectivity) {
-                        R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Aplicaciones ETECSA", RoundedCornerShape(24.dp)))
+                        R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Otras aplicaciones", RoundedCornerShape(24.dp)))
                     }
                     if (category == SettingsCategory.Security) {
             // Seguridad y Control Parental (Tarjeta independiente)
@@ -3306,7 +3306,7 @@ fun SettingsBottomSheet(
 private enum class SettingsCategory(val label: String, val description: String, val icon: ImageVector) {
     Appearance("Interfaz y apariencia", "Tema, accesibilidad y tarjeta principal", Icons.Rounded.Palette),
     Alerts("Alertas e indicadores", "Vencimientos, consumo y estadísticas", Icons.Rounded.NotificationsActive),
-    Connectivity("Conectividad", "Red móvil, tarjetas SIM y aplicaciones ETECSA", Icons.Rounded.SimCard),
+    Connectivity("Conectividad", "Red móvil, tarjetas SIM y otras aplicaciones", Icons.Rounded.SimCard),
     Security("Seguridad", "PIN, biometría y protección", Icons.Rounded.Security),
     Permissions("Permisos y accesos", "Concede los accesos necesarios", Icons.Rounded.AdminPanelSettings),
     Updates("Actualizaciones", "Versiones y comprobaciones", Icons.Rounded.SystemUpdate),
@@ -3488,7 +3488,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Alerts, "Estimador Alternativo de Consumo", "permiso historial ussd"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Barra de Límite Diario", "progreso"),
     SettingsSearchEntry(SettingsCategory.Connectivity, "Soporte Doble SIM", "conectividad sim red móvil"),
-    SettingsSearchEntry(SettingsCategory.Connectivity, "Aplicaciones ETECSA", "transfermóvil servicios en línea catálogo iconos avisos"),
+    SettingsSearchEntry(SettingsCategory.Connectivity, "Otras aplicaciones", "transfermóvil servicios en línea catálogo iconos avisos"),
     SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
     SettingsSearchEntry(SettingsCategory.Updates, "Versión instalada", "build compilación versión actual"),

@@ -11,6 +11,7 @@ internal object UssdReliability {
     const val EXTERNAL_COOLDOWN_MS = 30_000L
     const val MAX_RETRIES = 1
     fun queryType(code: String): UssdQueryType = when (code.trim()) {
+        "*111#" -> UssdQueryType.BALANCE
         "*222#" -> UssdQueryType.BALANCE
         "*222*328#" -> UssdQueryType.DATA_BALANCE
         "*222*266#" -> UssdQueryType.BONUS

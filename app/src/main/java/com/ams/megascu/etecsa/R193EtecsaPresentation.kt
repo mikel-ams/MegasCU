@@ -4,7 +4,7 @@ package com.ams.megascu.etecsa
 internal fun r193ServicesStatus(row: EtecsaRow?, nowMs: Long): String = when {
     row == null -> "Versión de referencia"
     !row.installed.known -> "Estado de instalación desconocido"
-    !row.installed.present -> "No instalada"
+    !row.installed.present -> "Disponible"
     !r18Fresh(row.cache, nowMs) -> if (row.cache.success > 0L) "Última versión guardada" else "Versión de referencia"
     else -> row.status
 }

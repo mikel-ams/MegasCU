@@ -76,7 +76,11 @@ internal fun R22AboutTransition(open: Boolean, origin: R22Origin?, modifier: Mod
                 label = "r22AboutBounds"
             ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
             val interactive = remember(progress) { derivedStateOf { progress.value >= 0.98f } }
-            Box(Modifier.fillMaxSize().r15DestinationInput(open && interactive.value).drawWithContent {
+            // Fade the entire outgoing layer (including its outline and shadow) near the anchor.
+            Box(Modifier.fillMaxSize().r15DestinationInput(open && interactive.value).graphicsLayer {
+                val t = (r22Progress(progress.value) / 0.30f).coerceIn(0f, 1f)
+                alpha = if (open) 1f else t * t * (3f - 2f * t)
+            }.drawWithContent {
                 val p = r22Progress(progress.value)
                 if (p >= 1f) { drawContent(); return@drawWithContent }
                 val left = r22Mix(origin.left * size.width, 0f, p)

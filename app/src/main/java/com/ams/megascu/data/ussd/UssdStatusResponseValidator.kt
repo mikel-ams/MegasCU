@@ -8,6 +8,7 @@ object UssdStatusResponseValidator {
         if (response.isBlank()) return null
         val parsed = EtecsaUssdParser.parseUssdResponse(response, code)
         val recognized = when (code) {
+            "*111#" -> parsed.balanceCup != null || parsed.dataMb != null || parsed.dataLteMb != null || parsed.bonusMb != null || parsed.minutesStr != null || parsed.sms != null
             "*222#" -> parsed.balanceCup != null
             "*222*328#" -> parsed.dataMb != null || parsed.dataLteMb != null
             "*222*266#" -> parsed.bonusMb != null

@@ -25,6 +25,7 @@ class UssdBatchReport {
     companion object {
         val STATUS_CODES = listOf("*222#", "*222*328#", "*222*266#", "*222*869#", "*222*767#", "*222*732#")
         fun labelForCode(code: String): String = when (code) {
+            "*111#" -> "consulta corporativa"
             "*222#" -> "saldo"
             "*222*328#" -> "datos"
             "*222*266#" -> "bonos"
