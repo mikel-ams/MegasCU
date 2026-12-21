@@ -119,16 +119,20 @@ internal fun R22AboutTransition(open: Boolean, origin: R22Origin?, modifier: Mod
             val blurRadius = if (depth && !disableBlurEffects) {
                 24.dp * r22DepthEnvelope(homeProgress.value)
             } else 0.dp
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                val p = r22Progress(homeProgress.value)
-                val scale = if (depth) 1f - 0.06f * p else 1f
-                scaleX = scale
-                scaleY = scale
-            }.drawWithContent {
+            // Keep the viewport opaque and stationary; only its contents recede.
+            Box(Modifier.fillMaxSize().drawWithContent {
+                drawRect(page)
                 drawContent()
-                drawRect(Color.Black.copy(alpha = 0.32f * r22DepthEnvelope(homeProgress.value)))
-            }.then(if (blurRadius > 0.dp) Modifier.blur(blurRadius) else Modifier)) {
-                content(about)
+                drawRect(Color.Black.copy(alpha = if (depth) 0.32f * r22DepthEnvelope(homeProgress.value) else 0f))
+            }) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val p = r22Progress(homeProgress.value)
+                    val scale = if (depth) 1f - 0.06f * p else 1f
+                    scaleX = scale
+                    scaleY = scale
+                }.then(if (blurRadius > 0.dp) Modifier.blur(blurRadius) else Modifier)) {
+                    content(about)
+                }
             }
         } else content(about)
     }
