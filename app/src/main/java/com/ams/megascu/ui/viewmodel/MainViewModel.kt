@@ -432,6 +432,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun executePurchaseUssd(code: String, simSlot: Int = _selectedSimSlot.value) {
+        if (com.ams.megascu.data.ussd.LineProfile.corporate(app, SimOperatorUtils.getSubscriptionIdForSlot(app, simSlot))) {
+            android.widget.Toast.makeText(app, "Compra no confirmada para líneas corporativas.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if (!checkSimOperatorCompatibility(simSlot)) {
             return
         }
@@ -498,9 +502,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun processAndSaveUssdResponse(code: String, responseText: String, isSimulated: Boolean = false, silent: Boolean = false, title: String? = null, simSlot: Int = _selectedSimSlot.value) {
+        val subscription = SimOperatorUtils.getSubscriptionIdForSlot(app, simSlot)
         viewModelScope.launch {
-            val parsed = EtecsaUssdParser.parseUssdResponse(responseText, code)
-            repository.saveParsedData(parsed, responseText, simSlot = simSlot, recordDataSample = code == "*222*328#")
+            val parsed = if (com.ams.megascu.data.ussd.UssdReliability.isRead(code))
+                com.ams.megascu.data.ussd.UssdStatusResponseValidator.parse(responseText, code) else null
+            if (parsed == null) {
+                if (!silent) _ussdState.value = UssdUiState.Error(code, "Respuesta no reconocida.", title)
+                return@launch
+            }
+            repository.saveParsedData(parsed, responseText, simSlot = simSlot, recordDataSample = code == "*222*328#" || code == "*111#",
+                expectedSubscriptionId = subscription, enforceSubscriptionIdentity = true)
             if (!silent) {
                 val successMsg = if (isSimulated) {
                     "Simulado (SIM $simSlot):\n$responseText"
@@ -546,6 +557,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val emulator = ussdExecutor.isEmulator()
                 if (!emulator && !com.ams.megascu.data.ussd.SimOperatorUtils
                         .checkSimOperator(app, simSlot, false).isCubacel) return@withContext
+                if (!com.ams.megascu.data.ussd.LineProfile.automaticAllowed(app,
+                        SimOperatorUtils.getSubscriptionIdForSlot(app, simSlot))) return@withContext
                 if (AutomaticUssdSync.claim(app, simSlot, foreground = true)) {
                     UssdStatusSync(app, ussdExecutor, UssdSource.FOREGROUND).run(UssdBatchReport.STATUS_CODES, simSlot)
                 }
@@ -580,7 +593,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val sync = UssdStatusSync(app, ussdExecutor)
                 val report = sync.run(UssdBatchReport.STATUS_CODES, simSlot)
                 if (report.isComplete) AutomaticUssdSync.noteManualRefresh(app, simSlot)
-                if (report.isComplete && report.successful == UssdBatchReport.STATUS_CODES.distinct().size) {
+                if (report.isComplete && report.successful == report.total) {
                     confirmManualRefresh(report, simSlot)
                 } else {
                     showRefreshResult(report, simSlot)

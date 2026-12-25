@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -66,11 +67,11 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     var devMode by remember { mutableStateOf(com.ams.megascu.utils.DeveloperPreferences.enabled(prefs)) }
     var taps by remember { mutableIntStateOf(0) }
     var lastTap by remember { mutableLongStateOf(0L) }
-    var playLogo by remember { mutableStateOf(false) }
+    val logoProgress = LocalR26AboutProgress.current
     var pressed by remember { mutableStateOf(false) }
     var superSaiyan by remember { mutableStateOf(false) }
     var showDonations by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { onProgress(0f); delay(200); playLogo = true }
+    LaunchedEffect(Unit) { onProgress(0f) }
     LaunchedEffect(pressed) { if (pressed && !superSaiyan) { delay(3000); superSaiyan = true } }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
     val aboutScroll = rememberScrollState()
@@ -99,7 +100,14 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.pointerInput(superSaiyan) { detectTapGestures(onPress = {
                             if (!superSaiyan) { pressed = true; try { tryAwaitRelease() } finally { pressed = false } }
-                        }) }) { AnimatedAboutLogo(playAnimation = playLogo, isSuperSaiyan = superSaiyan) }
+                        }) }.graphicsLayer {
+                            val p = logoProgress?.value ?: 1f
+                            val t = r26LogoProgress(p)
+                            scaleX = r26LogoScale(p)
+                            scaleY = scaleX
+                            rotationZ = -18f * (1f - t)
+                            alpha = t
+                        }) { AnimatedAboutLogo(playAnimation = false, isSuperSaiyan = superSaiyan, staticEntry = true) }
                         if (superSaiyan) Text("SÚPER SAYAYIN 8-BIT", color = r133ReadableForeground(colors.r16AboutApp, colors.primary), style = MaterialTheme.typography.labelMedium)
                         Text("MegasCU", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                         Text(stringResource(R.string.app_subtitle), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,

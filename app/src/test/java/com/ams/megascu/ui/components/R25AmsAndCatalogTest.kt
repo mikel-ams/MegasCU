@@ -190,7 +190,7 @@ class R25AmsAndCatalogTest {
         assertEquals("Disponible · v1.2.0", amsStatusLabel("1.2.0", loading = false, unavailable = false))
         assertEquals("Disponible · v1.2.0", amsStatusLabel("1.2.0", loading = true, unavailable = true))
         assertEquals("Comprobando…", amsStatusLabel(null, loading = true, unavailable = false))
-        assertEquals("Próximamente", amsStatusLabel(null, loading = false, unavailable = true))
+        assertEquals("Sin versión confirmada", amsStatusLabel(null, loading = false, unavailable = true))
         assertEquals("Sin versión confirmada", amsStatusLabel(null, loading = false, unavailable = false))
     }
 

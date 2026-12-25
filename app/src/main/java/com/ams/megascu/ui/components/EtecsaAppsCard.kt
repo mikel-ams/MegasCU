@@ -228,6 +228,7 @@ private fun R18EtecsaSectionIcon() {
 internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val ams = rememberAmsReleases(prefs)
+    val amsInstalled = rememberAmsInstalled(context)
     val iconStyle = rememberR17EtecsaIconStyle(prefs)
     val colors = MaterialTheme.colorScheme
     val rows by EtecsaEngine.rows.collectAsState()
@@ -313,7 +314,7 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                 if (spec == null) {
                                     Text(app.description, style = MaterialTheme.typography.bodySmall)
                                     Text(
-                                        amsStatusLabel(ams.versions[app.repo], ams.loading, app.repo in ams.unavailable),
+                                        amsInstalledLabel(amsInstalled[app.repo], ams.versions[app.repo], ams.loading, app.repo in ams.unavailable),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 } else {

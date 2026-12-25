@@ -64,12 +64,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun AnimatedAboutLogo(playAnimation: Boolean, isSuperSaiyan: Boolean = false) {
-    val shieldScale = remember { Animatable(0f) }
-    val bar1Alpha = remember { Animatable(0f) }
-    val bar2Alpha = remember { Animatable(0f) }
-    val bar3Alpha = remember { Animatable(0f) }
-    val bar4Alpha = remember { Animatable(0f) }
+fun AnimatedAboutLogo(playAnimation: Boolean, isSuperSaiyan: Boolean = false, staticEntry: Boolean = false) {
+    val shieldScale = remember { Animatable(if (staticEntry) 1f else 0f) }
+    val bar1Alpha = remember { Animatable(if (staticEntry) 1f else 0f) }
+    val bar2Alpha = remember { Animatable(if (staticEntry) 1f else 0f) }
+    val bar3Alpha = remember { Animatable(if (staticEntry) 1f else 0f) }
+    val bar4Alpha = remember { Animatable(if (staticEntry) 1f else 0f) }
 
     val auraScale by rememberLoopFloat(
         initialValue = 1.0f,
@@ -95,8 +95,8 @@ fun AnimatedAboutLogo(playAnimation: Boolean, isSuperSaiyan: Boolean = false) {
     )
 
     val reduceMotion = LocalMotionPolicy.current.reduceMotion
-    LaunchedEffect(playAnimation, reduceMotion) {
-        if (reduceMotion) {
+    LaunchedEffect(playAnimation, reduceMotion, staticEntry) {
+        if (reduceMotion || staticEntry) {
             shieldScale.snapTo(1f)
             bar1Alpha.snapTo(1f)
             bar2Alpha.snapTo(1f)

@@ -86,6 +86,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -795,6 +796,8 @@ fun MegasMainApp(
     var aboutRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var aboutTrigger by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var aboutOrigin by remember { mutableStateOf<R22Origin?>(null) }
+    var restoreAboutFocus by remember { mutableStateOf(false) }
+    val aboutFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     R22AboutTransition(
         open = showAbout,
         origin = aboutOrigin,
@@ -945,12 +948,20 @@ fun MegasMainApp(
                         },
                         actions = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                val aboutHomeReady = LocalR26HomeReady.current
+                                LaunchedEffect(aboutHomeReady, restoreAboutFocus) {
+                                    if (aboutHomeReady && restoreAboutFocus) {
+                                        restoreAboutFocus = false
+                                        runCatching { aboutFocusRequester.requestFocus() }
+                                    }
+                                }
                                 ExpressiveIconButton(
                                     onClick = {
+                                        restoreAboutFocus = true
                                         aboutOrigin = r22Origin(aboutTrigger, aboutRoot)
                                         showAbout = true
                                     },
-                                    modifier = Modifier.testTag("btn_about").r22CaptureBounds { aboutTrigger = it }
+                                    modifier = Modifier.testTag("btn_about").focusRequester(aboutFocusRequester).r22CaptureBounds { aboutTrigger = it }
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Info,
@@ -1050,7 +1061,7 @@ fun MegasMainApp(
                             disableBlur = disableBlurEffects,
                             hasPurchaseAlert = purchaseAlertState.hasAlert,
                             onOpenSettings = { showSettingsSheet = true },
-                            onShowAbout = { aboutOrigin = null; showAbout = true }
+                            onShowAbout = { restoreAboutFocus = false; aboutOrigin = null; showAbout = true }
                         )
                     }
                 }

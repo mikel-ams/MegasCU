@@ -56,6 +56,8 @@ class SyncWorker(
             var saved = false
             for (simSlot in slotsToSync) {
                 if (isStopped) return@withContext Result.failure()
+                if (!com.ams.megascu.data.ussd.LineProfile.automaticAllowed(applicationContext,
+                        com.ams.megascu.data.ussd.SimOperatorUtils.getSubscriptionIdForSlot(applicationContext, simSlot))) continue
                 if (!AutomaticUssdSync.claim(applicationContext, simSlot, foreground = false)) continue
                 if (!ran) com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.BACKGROUND)
                 ran = true

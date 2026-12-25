@@ -40,7 +40,7 @@ object EtecsaUssdParser {
     )
 
     private val CUP_BALANCE_REGEX = Pattern.compile(
-        """(?:su\s+)?saldo(?:\s+(?:principal|actual|disponible))?(?:\s+(?:es\s+de|es))?\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(?:CUP\b)?""",
+        """(?:su\s+)?saldo(?:\s+(?:principal|actual|disponible))?(?:\s+(?:es\s+de|es))?\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?!\d|[.,]\d|\s*(?:MB|GB|KB|TB|minutos?|SMS)\b)\s*(?:CUP\b)?""",
         Pattern.CASE_INSENSITIVE
     )
 

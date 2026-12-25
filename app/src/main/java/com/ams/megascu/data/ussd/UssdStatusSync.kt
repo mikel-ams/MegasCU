@@ -17,8 +17,9 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
     suspend fun query(code: String, simSlot: Int): UssdResult {
         val subscription = SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
         // Serialize read+save, so an older result cannot overwrite a newer read of the same resources.
-        return if (UssdReliability.isRead(code)) statusMutex.withLock { queryWithRetry(code, simSlot, subscription) }
-        else queryWithRetry(code, simSlot, subscription)
+        val selected = LineProfile.codes(context, subscription, listOf(code)).single()
+        return if (UssdReliability.isRead(selected)) statusMutex.withLock { queryWithRetry(selected, simSlot, subscription) }
+        else queryWithRetry(selected, simSlot, subscription)
     }
 
     private suspend fun queryWithRetry(code: String, simSlot: Int, subscription: Int?): UssdResult {
@@ -51,6 +52,11 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
     private suspend fun queryAndSave(code: String, simSlot: Int, subscriptionBefore: Int?): UssdResult {
         if (subscriptionBefore != SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot))
             return UssdResult.Error(UssdErrorType.INVALID_RESPONSE, "La SIM cambió durante la consulta. Vuelve a actualizar.", UssdFailureReason.SIM_CHANGED)
+        if (LineProfile.corporate(context, subscriptionBefore) && code != "*111#")
+            return UssdResult.Error(UssdErrorType.INVALID_RESPONSE, "Consulta no confirmada para esta línea corporativa.")
+        if (code == "*111#" && source != UssdSource.MANUAL &&
+            (!LineProfile.corporate(context, subscriptionBefore) || !LineProfile.verified(context, subscriptionBefore)))
+            return UssdResult.Error(UssdErrorType.INVALID_RESPONSE, "Comprueba primero la línea corporativa mediante una consulta manual.")
         val result = try {
             executor.executeUssdSuspend(code, simSlot, allowDialFallback = false,
                 expectedSubscriptionId = subscriptionBefore, enforceSubscriptionIdentity = true,
@@ -69,9 +75,12 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
                 "No se reconoció la respuesta de ${UssdBatchReport.labelForCode(code)}. Vuelve a consultar.", UssdFailureReason.UNRECOGNIZED_RESPONSE)
         return try {
             val repository = (context.applicationContext as MegasApplication).repository
-            repository.saveParsedData(parsed, result.response, simSlot = simSlot, recordDataSample = code == "*222*328#",
+            repository.saveParsedData(parsed, result.response, simSlot = simSlot, recordDataSample = code == "*222*328#" || code == "*111#",
                 expectedSubscriptionId = subscriptionBefore, enforceSubscriptionIdentity = true,
                 deferWidgetAndAlertUpdates = source == UssdSource.BACKGROUND)
+            if (code == "*111#" && source == UssdSource.MANUAL &&
+                subscriptionBefore == SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot))
+                LineProfile.markVerified(context, subscriptionBefore)
             result
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { UssdResult.Error(UssdErrorType.UNKNOWN, "No se pudo guardar la consulta.", UssdFailureReason.STORAGE) }
@@ -80,7 +89,7 @@ class UssdStatusSync(private val context: Context, private val executor: UssdExe
     suspend fun run(codes: List<String>, simSlot: Int): UssdBatchReport {
         val report = UssdBatchReport()
         val initial = SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot)
-        for (code in codes.distinct()) {
+        for (code in LineProfile.codes(context, initial, codes)) {
             if (source == UssdSource.BACKGROUND && !AutomaticUssdSync.backgroundAllowed(context)) break
             // A batch is bound to its original SIM. Do not mix resources from swapped cards.
             val result = if (initial != SimOperatorUtils.getSubscriptionIdForSlot(context, simSlot))

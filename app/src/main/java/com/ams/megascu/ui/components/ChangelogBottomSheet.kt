@@ -69,17 +69,18 @@ object ChangelogRepository {
             isLatest = true,
             sections = listOf(
                 ChangelogSection(ChangeCategory.ADDED, listOf(
-                    "elCAMBIO: incorporación al catálogo de otras aplicaciones con sus iconos a color y nativo."
+                    "elCAMBIO: incorporación al catálogo de otras aplicaciones con sus iconos a color y nativo.",
+                    "Líneas corporativas: configuración experimental por SIM y consulta de recursos compatibles."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
                     "Otras aplicaciones: catálogo agrupado, selector de iconos Connected Expressive y ajustes trasladados a Aplicación y otros.",
-                    "NautaGo y elCAMBIO: descripciones actualizadas y consulta independiente de versiones públicas con caché.",
-                    "Inicio y Acerca de: transiciones coordinadas con la bienvenida, profundidad y cierre con desvanecimiento.",
+                    "NautaGo y elCAMBIO: descripciones actualizadas, detección de instalación y consulta de versiones públicas.",
+                    "Acerca de: apertura circular desde el botón de información, animación coordinada del escudo y cierre con desvanecimiento.",
                     "Interfaz y consumo: refinamiento de animaciones, gráficas, ventanas, consultas y feedback, adaptado a movimiento reducido y ahorro de batería."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
-                    "Consultas USSD: mejoras de coordinación de operaciones y presentación de resultados.",
-                    "Catálogo: se elimina el estado redundante de aplicaciones no instaladas; se muestra Disponible con la versión."
+                    "Consultas USSD: mejor validación de respuestas y conservación de los datos válidos.",
+                    "Catálogo: estados de instalación y versiones simplificados, sin información duplicada."
                 ))
             )
         ),

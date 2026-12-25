@@ -7,7 +7,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
@@ -19,10 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
@@ -34,7 +30,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 
-private const val ContainerDuration = 450
+private const val AboutEnterDuration = 520
+private const val AboutExitDuration = 350
+internal val LocalR26HomeReady = androidx.compose.runtime.staticCompositionLocalOf { true }
+internal val LocalR26AboutProgress = androidx.compose.runtime.staticCompositionLocalOf<State<Float>?> { null }
 
 internal fun Modifier.r22CaptureBounds(onBounds: (Rect) -> Unit): Modifier =
     onGloballyPositioned { onBounds(it.boundsInWindow()) }
@@ -45,100 +44,73 @@ internal fun r22Origin(anchor: Rect?, root: Rect?): R22Origin? {
         root.left, root.top, root.width, root.height)
 }
 
-/** Both destinations stay inside the Activity. Only drawing is clipped, not measured size. */
+/** An opaque home and a single circular reveal layer; layout sizes remain unchanged. */
 @Composable
 internal fun R22AboutTransition(open: Boolean, origin: R22Origin?, modifier: Modifier = Modifier,
     disableBlurEffects: Boolean = false, content: @Composable (Boolean) -> Unit) {
     val motion = LocalMotionPolicy.current
-    val reduced = motion.reduceMotion
-    val anchored = origin != null && !reduced
-    val depth = anchored && !motion.powerSaver
+    val radial = !motion.reduceMotion && !motion.powerSaver
     val page = MaterialTheme.colorScheme.r133Page
     val source = MaterialTheme.colorScheme.primaryContainer
-    val outline = MaterialTheme.colorScheme.outline
+    val anchor = origin ?: R22Origin(.88f, .04f, .96f, .10f)
+    val duration = if (!radial) 120 else if (open) AboutEnterDuration else AboutExitDuration
     AnimatedContent(targetState = open, modifier = modifier, transitionSpec = {
-        if (anchored) {
-            // The About layer remains above Home in both directions. Home stays opaque until covered.
-            (if (targetState) EnterTransition.None togetherWith fadeOut(tween(1, delayMillis = ContainerDuration))
-                else EnterTransition.None togetherWith ExitTransition.None).apply {
-                targetContentZIndex = if (targetState) 1f else 0f
-            }
-        } else {
-            (fadeIn(tween(120)) togetherWith fadeOut(tween(120))).apply {
-                targetContentZIndex = if (targetState) 1f else 0f
-            }
+        // Preserve the underlying destination until the radial reveal covers it.
+        (EnterTransition.None togetherWith
+            (if (targetState) fadeOut(tween(1, delayMillis = duration)) else ExitTransition.None)).apply {
+            targetContentZIndex = if (targetState) 1f else 0f
         }
     }, label = "r22AboutContainer") { about ->
-        if (about && anchored && origin != null) {
-            // Register clipping with AnimatedContent so the outgoing layer survives until its exit ends.
+        if (about) {
             val progress = transition.animateFloat(
-                transitionSpec = { tween(ContainerDuration, easing = FastOutSlowInEasing) },
-                label = "r22AboutBounds"
+                transitionSpec = { tween(duration, easing = FastOutSlowInEasing) },
+                label = "r26Orbit"
             ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
-            val interactive = remember(progress) { derivedStateOf { progress.value >= 0.98f } }
-            // Fade the entire outgoing layer (including its outline and shadow) near the anchor.
+            val interactive = remember(progress) { derivedStateOf { progress.value >= .98f } }
+            val path = remember { Path() }
             Box(Modifier.fillMaxSize().r15DestinationInput(open && interactive.value).graphicsLayer {
-                val t = (r22Progress(progress.value) / 0.30f).coerceIn(0f, 1f)
-                alpha = if (open) 1f else t * t * (3f - 2f * t)
+                alpha = if (radial) r26OrbitAlpha(progress.value) else r22Progress(progress.value)
             }.drawWithContent {
-                val p = r22Progress(progress.value)
-                if (p >= 1f) { drawContent(); return@drawWithContent }
-                val left = r22Mix(origin.left * size.width, 0f, p)
-                val top = r22Mix(origin.top * size.height, 0f, p)
-                val right = r22Mix(origin.right * size.width, size.width, p)
-                val bottom = r22Mix(origin.bottom * size.height, size.height, p)
-                val radius = minOf(right - left, bottom - top) / 2f * (1f - p)
-                val path = Path().apply { addRoundRect(RoundRect(Rect(left, top, right, bottom), CornerRadius(radius))) }
-                val separation = r22DepthEnvelope(p)
-                // Soft, bounded shadow approximation without an offscreen full-screen shadow layer.
-                if (depth && separation > 0f) {
-                    for (i in 3 downTo 1) {
-                        val spread = (i * 3).dp.toPx() * separation
-                        drawRoundRect(Color.Black.copy(alpha = 0.055f * separation),
-                            topLeft = Offset(left - spread, top - spread + 2.dp.toPx()),
-                            size = Size(right - left + 2 * spread, bottom - top + 2 * spread),
-                            cornerRadius = CornerRadius(radius + spread))
-                    }
-                }
+                val t = r22Progress(progress.value)
+                if (!radial || t >= 1f) { drawContent(); return@drawWithContent }
+                val x = (anchor.left + anchor.right) * size.width / 2f
+                val y = (anchor.top + anchor.bottom) * size.height / 2f
+                val initial = minOf((anchor.right - anchor.left) * size.width,
+                    (anchor.bottom - anchor.top) * size.height) / 2f
+                val radius = r22Mix(initial, r26MaxRadius(x, y, size.width, size.height), t)
+                path.reset()
+                path.addOval(Rect(x - radius, y - radius, x + radius, y + radius))
                 clipPath(path) {
-                    drawRect(lerp(source, page, p))
+                    drawRect(lerp(source, page, t))
                     this@drawWithContent.drawContent()
                 }
-                if (separation > 0f) {
-                    drawRoundRect(outline.copy(alpha = 0.45f * separation),
-                        topLeft = Offset(left, top), size = Size(right - left, bottom - top),
-                        cornerRadius = CornerRadius(radius),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                }
             }) {
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha = r22AboutReveal(progress.value)
-                }) { content(about) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalR26AboutProgress provides (if (radial) progress else null)
+                ) {
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        alpha = if (radial) r22AboutReveal(progress.value) else 1f
+                    }) { content(about) }
+                }
             }
-        } else if (!about && anchored) {
-            val homeProgress = transition.animateFloat(
-                transitionSpec = { tween(ContainerDuration, easing = FastOutSlowInEasing) },
-                label = "r22HomeDepth"
+        } else {
+            val progress = transition.animateFloat(
+                transitionSpec = { tween(duration, easing = FastOutSlowInEasing) },
+                label = "r26Home"
             ) { state -> if (state == EnterExitState.Visible) 0f else 1f }
-            val blurRadius = if (depth && !disableBlurEffects) {
-                24.dp * r22DepthEnvelope(homeProgress.value)
-            } else 0.dp
-            // Keep the viewport opaque and stationary; only its contents recede.
-            Box(Modifier.fillMaxSize().drawWithContent {
+            val readyState = remember(progress) { derivedStateOf { progress.value <= .02f } }
+            val ready = !open && readyState.value
+            Box(Modifier.fillMaxSize().r15DestinationInput(ready).drawWithContent {
                 drawRect(page)
                 drawContent()
-                drawRect(Color.Black.copy(alpha = if (depth) 0.32f * r22DepthEnvelope(homeProgress.value) else 0f))
+                if (radial && !disableBlurEffects)
+                    drawRect(Color.Black.copy(alpha = .06f * r22Progress(progress.value)))
             }) {
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    val p = r22Progress(homeProgress.value)
-                    val scale = if (depth) 1f - 0.06f * p else 1f
-                    scaleX = scale
-                    scaleY = scale
-                }.then(if (blurRadius > 0.dp) Modifier.blur(blurRadius) else Modifier)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalR26HomeReady provides ready) {
                     content(about)
                 }
             }
-        } else content(about)
+        }
     }
 }
 

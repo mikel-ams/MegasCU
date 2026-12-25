@@ -75,7 +75,7 @@ internal fun amsClassifyHttpResponse(result: AmsHttpResult): Pair<String?, AmsRe
 internal fun amsStatusLabel(version: String?, loading: Boolean, unavailable: Boolean): String = when {
     version != null -> "Disponible · v$version"
     loading -> "Comprobando…"
-    unavailable -> "Próximamente"
+    unavailable -> "Sin versión confirmada"
     else -> "Sin versión confirmada"
 }
 
@@ -226,4 +226,52 @@ internal fun rememberAmsReleases(prefs: SharedPreferences): AmsReleaseState {
     return AmsReleaseState(versions, unavailable, loading, statuses) {
         if (!loading) generation++
     }
+}
+
+internal val amsPackages = mapOf("NautaGo" to "com.ams.nautago", "TasasCUP" to "com.ams.elcambio")
+
+internal data class AmsInstalled(val present: Boolean?, val version: String? = null)
+
+internal fun amsInstalledLabel(installed: AmsInstalled?, published: String?, loading: Boolean, unavailable: Boolean): String {
+    if (installed?.present == true) {
+        val version = installed.version ?: return "Instalada · versión no confirmada"
+        val installedCore = version.trimStart('v', 'V').substringBefore('+').substringBefore('-')
+        val comparison = published?.let { com.ams.megascu.etecsa.compareEtecsaVersions(installedCore, it) }
+        val prerelease = version.substringBefore('+').contains('-')
+        return if (comparison != null && (comparison < 0 || comparison == 0 && prerelease))
+            "Actualización disponible · v$published"
+        else "Instalada · v${version.trimStart('v', 'V')}"
+    }
+    if (installed?.present == false) return amsStatusLabel(published, loading, unavailable)
+    return if (loading) "Comprobando…" else "Instalación sin confirmar"
+}
+
+@Composable
+internal fun rememberAmsInstalled(context: android.content.Context): Map<String, AmsInstalled> {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var generation by remember { mutableIntStateOf(0) }
+    var installed by remember { mutableStateOf(emptyMap<String, AmsInstalled>()) }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) generation++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(context, generation) {
+        installed = withContext(Dispatchers.IO) {
+            amsPackages.mapValues { (_, packageName) ->
+                try {
+                    @Suppress("DEPRECATION")
+                    val info = context.packageManager.getPackageInfo(packageName, 0)
+                    AmsInstalled(true, info.versionName)
+                } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                    AmsInstalled(false)
+                } catch (_: SecurityException) {
+                    AmsInstalled(null)
+                }
+            }
+        }
+    }
+    return installed
 }

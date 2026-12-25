@@ -1573,6 +1573,9 @@ fun SettingsBottomSheet(
                                     }
                                 }
                             }
+                            if (sim.isCubacel && !sim.isAbsent) {
+                                R26LineTypeSelector(sim.simSlot)
+                            }
                         }
                     }
                     if (category == SettingsCategory.Security) {

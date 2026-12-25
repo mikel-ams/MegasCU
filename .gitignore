@@ -38,3 +38,7 @@ tmp/
 upload_result.json
 __pycache__/
 *.pyc
+
+# Intercambio temporal de parches y notas de AI Studio
+/public/assets/aistudio/*.diff
+/public/assets/aistudio/*-release-notes*.md

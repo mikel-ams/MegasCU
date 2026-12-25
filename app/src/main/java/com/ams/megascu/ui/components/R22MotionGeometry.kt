@@ -28,3 +28,23 @@ internal fun r22DepthEnvelope(progress: Float): Float {
 
 internal fun r22AboutReveal(progress: Float): Float =
     ((r22Progress(progress) - 0.28f) / 0.72f).coerceIn(0f, 1f)
+
+internal fun r26MaxRadius(x: Float, y: Float, width: Float, height: Float): Float {
+    val dx = maxOf(x, width - x)
+    val dy = maxOf(y, height - y)
+    return kotlin.math.sqrt(dx * dx + dy * dy)
+}
+
+internal fun r26OrbitAlpha(progress: Float): Float {
+    val t = (r22Progress(progress) / .30f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+internal fun r26LogoProgress(progress: Float): Float =
+    ((r22Progress(progress) - .30f) / .70f).coerceIn(0f, 1f)
+
+internal fun r26LogoScale(progress: Float): Float {
+    val t = r26LogoProgress(progress)
+    return if (t < .78f) r22Mix(.48f, 1.055f, t / .78f)
+    else r22Mix(1.055f, 1f, (t - .78f) / .22f)
+}

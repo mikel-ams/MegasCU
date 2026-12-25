@@ -6,7 +6,7 @@ package com.ams.megascu.data.ussd
 object UssdStatusResponseValidator {
     fun parse(response: String, code: String): ParsedPlanData? {
         if (response.isBlank()) return null
-        val parsed = EtecsaUssdParser.parseUssdResponse(response, code)
+        val parsed = if (code == "*111#") CorporateResponseParser.parse(response) else EtecsaUssdParser.parseUssdResponse(response, code)
         val recognized = when (code) {
             "*111#" -> parsed.balanceCup != null || parsed.dataMb != null || parsed.dataLteMb != null || parsed.bonusMb != null || parsed.minutesStr != null || parsed.sms != null
             "*222#" -> parsed.balanceCup != null
