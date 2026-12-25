@@ -17,8 +17,8 @@ android {
     applicationId = "com.ams.megascu"
     minSdk = 30
     targetSdk = 36
-    versionCode = 271
-    versionName = "0.11.1"
+    versionCode = 272
+    versionName = "0.11.2"
 
     // Release workflow overrides are recorded in build.json; local builds keep the committed defaults.
     val releaseVersion = providers.environmentVariable("MEGASCU_RELEASE_VERSION").orNull

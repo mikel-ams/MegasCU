@@ -19,7 +19,7 @@ class R193EtecsaPresentationTest {
         assertEquals("Última versión guardada", r193ServicesStatus(row(success = now - R18_ETECSA_NOTICE_FRESH_MS - 1), now))
         assertEquals("Última versión guardada", r193ServicesStatus(row(success = now + 1), now))
         assertEquals("Estado de instalación desconocido", r193ServicesStatus(row(known = false), now))
-        assertEquals("No instalada", r193ServicesStatus(row(version = null, present = false), now))
+        assertEquals("Disponible", r193ServicesStatus(row(version = null, present = false), now))
     }
 
     @Test fun confirmedResultsKeepTheirMeaningAndUpdateGate() {

@@ -37,18 +37,27 @@ import androidx.compose.ui.semantics.Role
 import com.ams.megascu.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.layout.Layout
 
 private data class R17EtecsaApp(
-    val title: String, val spec: EtecsaApp?, val colorIcon: Int, val darkColorIcon: Int, val vectorIcon: Int
+    val title: String, val spec: EtecsaApp?, val colorIcon: Int, val darkColorIcon: Int, val vectorIcon: Int,
+    val repo: String? = null, val description: String = ""
 )
 private val r17EtecsaApps = listOf(
     R17EtecsaApp(EtecsaCatalog.transfer.title, EtecsaCatalog.transfer, R.drawable.transfermovil_color, R.drawable.transfermovil_color_dark, R.drawable.ic_transfermovil),
     R17EtecsaApp(EtecsaCatalog.services.title, EtecsaCatalog.services, R.drawable.servicios_en_linea_color, R.drawable.servicios_en_linea_color_dark, R.drawable.ic_servicios_en_linea),
-    R17EtecsaApp("NautaGo", null, R.drawable.nautago_color, R.drawable.nautago_color_dark, R.drawable.ic_nautago)
+    R17EtecsaApp("NautaGo", null, R.drawable.nautago_color, R.drawable.nautago_color_dark, R.drawable.ic_nautago, "NautaGo", "Gestiona tus cuentas y sesiones de Nauta Hogar."),
+    R17EtecsaApp("elCAMBIO", null, R.drawable.elcambio_color, R.drawable.elcambio_color, R.drawable.ic_elcambio, "TasasCUP", "Tasas de cambio y conversión de divisas en Cuba.")
 )
 
 @Composable
@@ -67,16 +76,20 @@ internal fun rememberR17EtecsaIconStyle(prefs: SharedPreferences): R17EtecsaIcon
 }
 
 @Composable
-private fun R17EtecsaBrandIcon(app: R17EtecsaApp, style: R17EtecsaIconStyle, modifier: Modifier = Modifier) {
+private fun R17EtecsaBrandIcon(
+    app: R17EtecsaApp,
+    style: R17EtecsaIconStyle,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.r133Raised
+) {
     val colors = MaterialTheme.colorScheme
     // Resolve against the actual surrounding surface, not the system night flag.
-    val background = colors.r133Raised
     if (style == R17EtecsaIconStyle.Color) {
-        val resource = if (background.luminance() < 0.179f) app.darkColorIcon else app.colorIcon
+        val resource = if (containerColor.luminance() < 0.179f) app.darkColorIcon else app.colorIcon
         Image(painterResource(resource), contentDescription = null, modifier = modifier)
     } else {
         Icon(painterResource(app.vectorIcon), contentDescription = null, modifier = modifier,
-            tint = r133ReadableForeground(background, colors.primary))
+            tint = r133ReadableForeground(containerColor, colors.primary))
     }
 }
 
@@ -101,6 +114,9 @@ internal fun R17EtecsaOptions(prefs: SharedPreferences, modifier: Modifier = Mod
     val requestAlerts = rememberEtecsaAlertAuthorization()
     val iconStyle = rememberR17EtecsaIconStyle(prefs)
     val colors = MaterialTheme.colorScheme
+    val motion = LocalMotionPolicy.current
+    val haptic = LocalHapticFeedback.current
+    val animDurationMs = if (motion.reduceMotion || motion.powerSaver) 0 else 220
     Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.r133Card,
         contentColor = r133ReadableForeground(colors.r133Card, colors.onSurface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,20 +134,68 @@ internal fun R17EtecsaOptions(prefs: SharedPreferences, modifier: Modifier = Mod
             if (enabled) {
                 HorizontalDivider()
                 Text("Estilo de iconos", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    R17EtecsaIconStyle.entries.forEach { option ->
+                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    R17EtecsaIconStyle.entries.forEachIndexed { index, option ->
                         val selected = iconStyle == option
-                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
-                            color = colors.r133Raised, contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
-                            Column(Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton,
-                                onClick = { prefs.edit().putString(R17EtecsaIconPreference, option.storedValue).apply() })
-                                .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                R17EtecsaBrandIcon(r17EtecsaApps.first(), option, Modifier.size(40.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = selected, onClick = null, modifier = Modifier.size(20.dp))
-                                    Text(if (option == R17EtecsaIconStyle.Color) "A color" else "XML nativo",
-                                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val inner by animateDpAsState(
+                            targetValue = if (selected) 26.dp else 6.dp,
+                            animationSpec = tween(animDurationMs),
+                            label = "iconShape"
+                        )
+                        val target = if (selected) colors.secondaryContainer else colors.r133Raised
+                        val fill by animateColorAsState(
+                            targetValue = target,
+                            animationSpec = tween(animDurationMs),
+                            label = "iconFill"
+                        )
+                        val shape = RoundedCornerShape(
+                            topStart = if (index == 0) 26.dp else inner,
+                            bottomStart = if (index == 0) 26.dp else inner,
+                            topEnd = if (index == 0) inner else 26.dp,
+                            bottomEnd = if (index == 0) inner else 26.dp
+                        )
+                        val optionLabel = if (option == R17EtecsaIconStyle.Color) "A color" else "Nativo"
+                        Surface(
+                            modifier = Modifier.weight(1f).clip(shape),
+                            shape = shape,
+                            color = fill,
+                            contentColor = r133ReadableForeground(fill, colors.onSurface)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            if (!selected) haptic.megasFeedback(MegasFeedback.Selection)
+                                            prefs.edit().putString(R17EtecsaIconPreference, option.storedValue).apply()
+                                        }
+                                    )
+                                    .semantics {
+                                        stateDescription = if (selected) "Seleccionado" else "No seleccionado"
+                                    }
+                                    .sizeIn(minHeight = 48.dp)
+                                    .padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    R17EtecsaBrandIcon(r17EtecsaApps.first(), option, Modifier.size(32.dp), containerColor = target)
+                                    R17EtecsaBrandIcon(r17EtecsaApps.last(), option, Modifier.size(32.dp), containerColor = target)
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                                    Text(
+                                        optionLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -159,9 +223,11 @@ private fun R18EtecsaSectionIcon() {
     }
 }
 
-/** Optional catalogue, enabled by default. NautaGo remains a non-actionable placeholder. */
+/** Optional catalogue, enabled by default. ETECSA and independent AMS releases stay decoupled. */
 @Composable
 internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val ams = rememberAmsReleases(prefs)
     val iconStyle = rememberR17EtecsaIconStyle(prefs)
     val colors = MaterialTheme.colorScheme
     val rows by EtecsaEngine.rows.collectAsState()
@@ -226,39 +292,54 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                                             tint = if (enabled && authorized) colors.primary else colors.onSurfaceVariant)
                                     }
                                 } else {
-                                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Schedule, "Próximamente", Modifier.size(24.dp))
+                                    val release = ams.versions[app.repo]
+                                    IconButton(enabled = release != null && app.repo != null, onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/mikel-ams/${app.repo}/releases"))
+                                            )
+                                        }
+                                    }, modifier = Modifier.size(48.dp)) {
+                                        Icon(
+                                            if (release == null) Icons.Rounded.Schedule else Icons.Rounded.Download,
+                                            if (release == null) "Sin versión pública confirmada" else "Ver versiones de ${app.title}",
+                                            Modifier.size(24.dp)
+                                        )
                                     }
                                 }
                             }
                             val info: @Composable () -> Unit = {
                                 Text(app.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                 if (spec == null) {
-                                    Text("Gestiona tus cuentas y sesiones de Nauta Hogar.", style = MaterialTheme.typography.bodySmall)
-                                    Text("Próximamente", style = MaterialTheme.typography.labelSmall)
+                                    Text(app.description, style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        amsStatusLabel(ams.versions[app.repo], ams.loading, app.repo in ams.unavailable),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                 } else {
                                     val installedVersion = row?.installed?.version
                                     val published = row?.cache?.release?.version ?: spec.seed.version
-                                    Text(if (installedVersion != null) "Instalada: v${installedVersion.trimStart('v', 'V')}"
-                                        else if (row?.let { r18Fresh(it.cache, nowMs) } == true) "Disponible: v$published"
-                                        else if ((row?.cache?.success ?: 0L) > 0L) "Guardada: v$published" else "Referencia: v$published",
-                                        style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        if (installedVersion != null) "Instalada · v${installedVersion.trimStart('v', 'V')}"
+                                        else "Disponible · v$published",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                     if (update) {
                                         Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer,
                                             contentColor = r133ReadableForeground(colors.primaryContainer, colors.onPrimaryContainer)) {
                                             Text("Nueva versión", Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         }
-                                    } else {
+                                    } else if (row?.installed?.present == true) {
                                         Text(when {
                                             manualChecking -> "Comprobando…"
                                             spec.id == EtecsaCatalog.services.id -> r193ServicesStatus(row, nowMs)
-                                            row?.verified == true && !r18Fresh(row.cache, nowMs) -> "Datos guardados · Verificar"
-                                            else -> row?.status ?: "Sin comprobar"
+                                            row.verified && !r18Fresh(row.cache, nowMs) -> "Datos guardados · Verificar"
+                                            else -> row.status
                                         },
                                             style = MaterialTheme.typography.labelSmall)
                                     }
-                                    if (spec.id != EtecsaCatalog.services.id && row?.verified != true && row?.cache?.error != null) {
+                                    if (row?.installed?.present == true && spec.id != EtecsaCatalog.services.id && !row.verified && row.cache.error != null) {
                                         Text("Consulta no verificada", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
@@ -308,10 +389,10 @@ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Uni
                     if (last > 0L) Text("Última consulta: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))}",
                         style = MaterialTheme.typography.labelSmall)
                 }
-                TextButton(onClick = { EtecsaEngine.requestRefresh(manual = true) }, enabled = !checking) {
+                TextButton(onClick = { EtecsaEngine.requestRefresh(manual = true); ams.refresh() }, enabled = !checking && !ams.loading) {
                     Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (manualChecking) "Comprobando…" else "Verificar ahora")
+                    Text(if (manualChecking || ams.loading) "Comprobando…" else "Verificar ahora")
                 }
             }
             if (!authorized && rows.any { it.alerts }) {

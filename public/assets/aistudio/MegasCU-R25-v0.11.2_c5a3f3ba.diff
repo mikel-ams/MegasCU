@@ -1,0 +1,770 @@
+diff --git a/app/src/main/java/com/ams/megascu/ui/components/SettingsBottomSheet.kt b/app/src/main/java/com/ams/megascu/ui/components/SettingsBottomSheet.kt
+--- a/app/src/main/java/com/ams/megascu/ui/components/SettingsBottomSheet.kt
++++ b/app/src/main/java/com/ams/megascu/ui/components/SettingsBottomSheet.kt
+@@ -764,5 +764,5 @@
+                     if (category == null) {
+                         val groups = listOf(
+                             "Sistema y protección" to listOf(SettingsCategory.Connectivity, SettingsCategory.Security, SettingsCategory.Permissions),
+-                            "Aplicación" to listOf(SettingsCategory.Updates, SettingsCategory.Data)
++                            "Aplicación y otros" to listOf(SettingsCategory.Updates, SettingsCategory.Data)
+                         )
+@@ -1578,4 +1578 @@
+-                    if (category == SettingsCategory.Connectivity) {
+-                        R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Otras aplicaciones", RoundedCornerShape(24.dp)))
+-                    }
+                     if (category == SettingsCategory.Security) {
+@@ -2919,2 +2919,3 @@
+                     if (category == SettingsCategory.Updates) {
++            R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Otras aplicaciones", RoundedCornerShape(24.dp)))
+             val busy = isCheckingUpdate || isChangingUpdateChannel
+@@ -3309,4 +3309,4 @@
+-    Connectivity("Conectividad", "Red móvil, tarjetas SIM y otras aplicaciones", Icons.Rounded.SimCard),
++    Connectivity("Conectividad", "Red móvil y tarjetas SIM", Icons.Rounded.SimCard),
+     Security("Seguridad", "PIN, biometría y protección", Icons.Rounded.Security),
+     Permissions("Permisos y accesos", "Concede los accesos necesarios", Icons.Rounded.AdminPanelSettings),
+-    Updates("Actualizaciones", "Versiones y comprobaciones", Icons.Rounded.SystemUpdate),
++    Updates("Actualizaciones y otras aplicaciones", "Versiones, catálogo e iconos", Icons.Rounded.SystemUpdate),
+@@ -3490,3 +3490,3 @@
+     SettingsSearchEntry(SettingsCategory.Connectivity, "Soporte Doble SIM", "conectividad sim red móvil"),
+-    SettingsSearchEntry(SettingsCategory.Connectivity, "Otras aplicaciones", "transfermóvil servicios en línea catálogo iconos avisos"),
++    SettingsSearchEntry(SettingsCategory.Updates, "Otras aplicaciones", "transfermóvil servicios en línea nautago elcambio catálogo iconos avisos"),
+     SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
+diff --git a/app/src/main/java/com/ams/megascu/ui/components/EtecsaAppsCard.kt b/app/src/main/java/com/ams/megascu/ui/components/EtecsaAppsCard.kt
+--- a/app/src/main/java/com/ams/megascu/ui/components/EtecsaAppsCard.kt
++++ b/app/src/main/java/com/ams/megascu/ui/components/EtecsaAppsCard.kt
+@@ -45,8 +45,10 @@
+ private data class R17EtecsaApp(
+-    val title: String, val spec: EtecsaApp?, val colorIcon: Int, val darkColorIcon: Int, val vectorIcon: Int
++    val title: String, val spec: EtecsaApp?, val colorIcon: Int, val darkColorIcon: Int, val vectorIcon: Int,
++    val repo: String? = null, val description: String = ""
+ )
+ private val r17EtecsaApps = listOf(
+     R17EtecsaApp(EtecsaCatalog.transfer.title, EtecsaCatalog.transfer, R.drawable.transfermovil_color, R.drawable.transfermovil_color_dark, R.drawable.ic_transfermovil),
+     R17EtecsaApp(EtecsaCatalog.services.title, EtecsaCatalog.services, R.drawable.servicios_en_linea_color, R.drawable.servicios_en_linea_color_dark, R.drawable.ic_servicios_en_linea),
+-    R17EtecsaApp("NautaGo", null, R.drawable.nautago_color, R.drawable.nautago_color_dark, R.drawable.ic_nautago)
++    R17EtecsaApp("NautaGo", null, R.drawable.nautago_color, R.drawable.nautago_color_dark, R.drawable.ic_nautago, "NautaGo", "Gestiona tus cuentas y sesiones de Nauta Hogar."),
++    R17EtecsaApp("elCAMBIO", null, R.drawable.elcambio_color, R.drawable.elcambio_color, R.drawable.ic_elcambio, "TasasCUP", "Tasas de cambio y conversión de divisas en Cuba.")
+ )
+@@ -121,15 +121,27 @@
+-                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                    R17EtecsaIconStyle.entries.forEach { option ->
++                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
++                    R17EtecsaIconStyle.entries.forEachIndexed { index, option ->
+                         val selected = iconStyle == option
+-                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
+-                            color = colors.r133Raised, contentColor = r133ReadableForeground(colors.r133Raised, colors.onSurface)) {
++                        val motion = LocalMotionPolicy.current
++                        val inner by androidx.compose.animation.core.animateDpAsState(
++                            if (selected) 26.dp else 6.dp,
++                            animationSpec = androidx.compose.animation.core.tween(if (motion.reduceMotion || motion.powerSaver) 0 else 220), label = "iconShape")
++                        val target = if (selected) colors.secondaryContainer else colors.r133Raised
++                        val fill by androidx.compose.animation.animateColorAsState(target,
++                            animationSpec = androidx.compose.animation.core.tween(if (motion.reduceMotion || motion.powerSaver) 0 else 220), label = "iconFill")
++                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(
++                            topStart = if (index == 0) 26.dp else inner, bottomStart = if (index == 0) 26.dp else inner,
++                            topEnd = if (index == 0) inner else 26.dp, bottomEnd = if (index == 0) inner else 26.dp),
++                            color = fill, contentColor = r133ReadableForeground(fill, colors.onSurface)) {
+                             Column(Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton,
+                                 onClick = { prefs.edit().putString(R17EtecsaIconPreference, option.storedValue).apply() })
+-                                .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+-                                R17EtecsaBrandIcon(r17EtecsaApps.first(), option, Modifier.size(40.dp))
++                                .sizeIn(minHeight = 48.dp).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
++                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
++                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
++                                    R17EtecsaBrandIcon(r17EtecsaApps.first(), option, Modifier.size(32.dp))
++                                    R17EtecsaBrandIcon(r17EtecsaApps.last(), option, Modifier.size(32.dp))
++                                }
+                                 Row(verticalAlignment = Alignment.CenterVertically) {
+-                                    RadioButton(selected = selected, onClick = null, modifier = Modifier.size(20.dp))
+-                                    Text(if (option == R17EtecsaIconStyle.Color) "A color" else "XML nativo",
+-                                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
++                                    if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
++                                    Text(if (option == R17EtecsaIconStyle.Color) "A color" else "Nativo",
++                                        style = MaterialTheme.typography.labelMedium)
+                                 }
+@@ -164,3 +164,5 @@
+ internal fun EtecsaAppsCard(prefs: SharedPreferences, onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
++    val context = LocalContext.current
++    val ams = rememberAmsReleases(prefs)
+     val iconStyle = rememberR17EtecsaIconStyle(prefs)
+     val colors = MaterialTheme.colorScheme
+@@ -228,12 +228,16 @@
+                                 } else {
+-                                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+-                                        Icon(Icons.Rounded.Schedule, "Próximamente", Modifier.size(24.dp))
++                                    val release = ams.versions[app.repo]
++                                    IconButton(enabled = release != null, onClick = {
++                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/mikel-ams/${app.repo}/releases"))) }
++                                    }, modifier = Modifier.size(48.dp)) {
++                                        Icon(if (release == null) Icons.Rounded.Schedule else Icons.Rounded.Download,
++                                            if (release == null) "Sin versión pública confirmada" else "Ver versiones de ${app.title}")
+                                     }
+                                 }
+                             }
+                             val info: @Composable () -> Unit = {
+                                 Text(app.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                 if (spec == null) {
+-                                    Text("Gestiona tus cuentas y sesiones de Nauta Hogar.", style = MaterialTheme.typography.bodySmall)
+-                                    Text("Próximamente", style = MaterialTheme.typography.labelSmall)
++                                    Text(app.description, style = MaterialTheme.typography.bodySmall)
++                                    Text(ams.versions[app.repo]?.let { "Disponible · v$it" } ?: if (ams.loading) "Comprobando…" else if (app.repo in ams.unavailable) "Próximamente" else "Sin versión confirmada", style = MaterialTheme.typography.labelSmall)
+                                 } else {
+@@ -242,4 +242,2 @@
+-                                    Text(if (installedVersion != null) "Instalada: v${installedVersion.trimStart('v', 'V')}"
+-                                        else if (row?.let { r18Fresh(it.cache, nowMs) } == true) "Disponible: v$published"
+-                                        else if ((row?.cache?.success ?: 0L) > 0L) "Guardada: v$published" else "Referencia: v$published",
+-                                        style = MaterialTheme.typography.labelSmall)
++                                    Text(if (installedVersion != null) "Instalada · v${installedVersion.trimStart('v', 'V')}"
++                                        else "Disponible · v$published", style = MaterialTheme.typography.labelSmall)
+@@ -252,3 +252,3 @@
+-                                    } else {
++                                    } else if (row?.installed?.present == true) {
+                                         Text(when {
+                                             manualChecking -> "Comprobando…"
+@@ -311 +311 @@
+-                TextButton(onClick = { EtecsaEngine.requestRefresh(manual = true) }, enabled = !checking) {
++                TextButton(onClick = { EtecsaEngine.requestRefresh(manual = true); ams.refresh() }, enabled = !checking && !ams.loading) {
+diff --git a/app/src/main/java/com/ams/megascu/ui/components/AmsReleases.kt b/app/src/main/java/com/ams/megascu/ui/components/AmsReleases.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/ams/megascu/ui/components/AmsReleases.kt
+@@ -0,0 +1,54 @@
++package com.ams.megascu.ui.components
++
++import android.content.SharedPreferences
++import androidx.compose.runtime.*
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import org.json.JSONObject
++import java.net.URL
++import javax.net.ssl.HttpsURLConnection
++
++internal data class AmsReleaseState(val versions: Map<String, String>, val unavailable: Set<String>, val loading: Boolean, val refresh: () -> Unit)
++private val amsRepos = listOf("NautaGo", "TasasCUP")
++internal fun amsPublicVersion(json: JSONObject): String? {
++    if (json.optBoolean("draft", true) || json.optBoolean("prerelease", true)) return null
++    return json.optString("tag_name").removePrefix("v").takeIf { Regex("[0-9]+\\.[0-9]+\\.[0-9]+").matches(it) }
++}
++@Composable
++internal fun rememberAmsReleases(prefs: SharedPreferences): AmsReleaseState {
++    var versions by remember(prefs) { mutableStateOf(amsRepos.mapNotNull { repo -> prefs.getString("r25_release_$repo", null)?.let { repo to it } }.toMap()) }
++    var unavailable by remember { mutableStateOf(emptySet<String>()) }
++    var loading by remember { mutableStateOf(false) }
++    var generation by remember { mutableIntStateOf(0) }
++    LaunchedEffect(prefs, generation) {
++        loading = true
++        try {
++            for (repo in amsRepos) {
++                val result = withContext(Dispatchers.IO) {
++                    runCatching {
++                        val connection = URL("https://api.github.com/repos/mikel-ams/$repo/releases/latest").openConnection() as HttpsURLConnection
++                        try {
++                            connection.instanceFollowRedirects = false
++                            connection.connectTimeout = 8000
++                            connection.readTimeout = 8000
++                            connection.setRequestProperty("Accept", "application/vnd.github+json")
++                            connection.setRequestProperty("User-Agent", "MegasCU")
++                            val code = connection.responseCode
++                            val version = if (code == 200) connection.inputStream.bufferedReader().use { amsPublicVersion(JSONObject(it.readText())) } else null
++                            code to version
++                        } finally { connection.disconnect() }
++                    }.getOrNull()
++                }
++                val version = result?.second
++                if (version != null) {
++                    versions = versions + (repo to version)
++                    unavailable = unavailable - repo
++                    prefs.edit().putString("r25_release_$repo", version).apply()
++                } else if (result?.first == 404 && repo !in versions) {
++                    unavailable = unavailable + repo
++                }
++            }
++        } finally { loading = false }
++    }
++    return AmsReleaseState(versions, unavailable, loading) { generation++ }
++}
+diff --git a/app/src/main/res/drawable/ic_elcambio.xml b/app/src/main/res/drawable/ic_elcambio.xml
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_elcambio.xml
+@@ -0,0 +1,7 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="1261" android:viewportHeight="1247">
++    <path android:fillColor="#000000" android:pathData="M252 469 C195 526 161 595 163 657 C163 777 252 898 346 968 C418 1022 490 1043 577 1034 C658 1026 735 989 791 942 L853 1001 C879 1026 916 1009 916 979 L916 730 Q916 683 869 683 L632 683 Q586 683 586 729 L586 797 L650 794 C598 854 514 892 426 894 C505 879 570 853 612 816 C500 822 385 788 345 721 C312 666 372 619 442 583 L305 583 Q252 583 252 530 Z" />
++    <path android:fillColor="#000000" android:pathData="M917 351 C856 270 754 218 647 220 C548 217 455 260 384 317 L349 285 C315 255 266 279 266 322 L266 526 Q266 570 309 570 L529 568 C568 568 587 533 562 506 L506 440 C610 341 767 284 917 351 Z" />
++    <path android:fillColor="#000000" android:pathData="M529 442 C650 433 775 469 841 538 C882 581 893 632 860 671 C903 671 930 696 930 735 L930 840 C1014 775 1072 697 1072 609 C1072 486 952 378 844 351 C735 324 619 365 529 442 Z" />
++    <path android:fillColor="#000000" android:pathData="M1072 672 C1051 750 994 818 930 865 L930 949 C1010 881 1068 793 1072 672 Z" />
++    <path android:fillColor="#000000" android:pathData="M554 1044 C647 1040 736 1006 797 960 L829 990 C746 1036 644 1060 554 1044 Z" />
++</vector>
+diff --git a/app/src/main/res/drawable-nodpi/elcambio_color.png b/app/src/main/res/drawable-nodpi/elcambio_color.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3ee590eeb415bd75b413c4a12377a50a725caff
+GIT binary patch
+literal 23564
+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
+
+literal 0
+HcmV?d00001
+
+
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -18,6 +18,6 @@
+     minSdk = 30
+     targetSdk = 36
+-    versionCode = 271
+-    versionName = "0.11.1"
++    versionCode = 272
++    versionName = "0.11.2"
+ 
+     // Release workflow overrides are recorded in build.json; local builds keep the committed defaults.
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,5 +8,25 @@
+ ---
+ 
+-## [0.11.1] - 2026-12-06 — Candidata · Build 271
++## [0.11.2] - 2026-12-21 — Candidata · Build 272
++
++### Añadido
++
++- **elCAMBIO:** incorporación al catálogo de otras aplicaciones con sus iconos a color y nativo.
+ 
+ ### Cambiado
++
++- **Otras aplicaciones:** catálogo agrupado, selector de iconos Connected Expressive y ajustes trasladados a Aplicación y otros.
++- **NautaGo y elCAMBIO:** descripciones actualizadas y consulta independiente de versiones públicas con caché.
++- **Inicio y Acerca de:** transiciones coordinadas con la bienvenida, profundidad y cierre con desvanecimiento.
++- **Interfaz y consumo:** refinamiento de animaciones, gráficas, ventanas, consultas y feedback, adaptado a movimiento reducido y ahorro de batería.
++
++### Corregido
++
++- **Consultas USSD:** mejoras de coordinación de operaciones y presentación de resultados.
++- **Catálogo:** se elimina el estado redundante de aplicaciones no instaladas; se muestra Disponible con la versión.
++
++---
++
++## [0.11.1] - 2026-12-06 — Estable · Build 271
++
++### Cambiado
+diff --git a/app/src/main/assets/CHANGELOG.md b/app/src/main/assets/CHANGELOG.md
+--- a/app/src/main/assets/CHANGELOG.md
++++ b/app/src/main/assets/CHANGELOG.md
+@@ -8,5 +8,25 @@
+ ---
+ 
+-## [0.11.1] - 2026-12-06 — Candidata · Build 271
++## [0.11.2] - 2026-12-21 — Candidata · Build 272
++
++### Añadido
++
++- **elCAMBIO:** incorporación al catálogo de otras aplicaciones con sus iconos a color y nativo.
+ 
+ ### Cambiado
++
++- **Otras aplicaciones:** catálogo agrupado, selector de iconos Connected Expressive y ajustes trasladados a Aplicación y otros.
++- **NautaGo y elCAMBIO:** descripciones actualizadas y consulta independiente de versiones públicas con caché.
++- **Inicio y Acerca de:** transiciones coordinadas con la bienvenida, profundidad y cierre con desvanecimiento.
++- **Interfaz y consumo:** refinamiento de animaciones, gráficas, ventanas, consultas y feedback, adaptado a movimiento reducido y ahorro de batería.
++
++### Corregido
++
++- **Consultas USSD:** mejoras de coordinación de operaciones y presentación de resultados.
++- **Catálogo:** se elimina el estado redundante de aplicaciones no instaladas; se muestra Disponible con la versión.
++
++---
++
++## [0.11.1] - 2026-12-06 — Estable · Build 271
++
++### Cambiado
+diff --git a/app/src/main/java/com/ams/megascu/ui/components/ChangelogBottomSheet.kt b/app/src/main/java/com/ams/megascu/ui/components/ChangelogBottomSheet.kt
+--- a/app/src/main/java/com/ams/megascu/ui/components/ChangelogBottomSheet.kt
++++ b/app/src/main/java/com/ams/megascu/ui/components/ChangelogBottomSheet.kt
+@@ -65,6 +65,26 @@
+     private val defaultFallback = listOf(
++        ChangelogVersion(
++            version = "0.11.2",
++            date = "2026-12-21",
++            isLatest = true,
++            sections = listOf(
++                ChangelogSection(ChangeCategory.ADDED, listOf(
++                    "elCAMBIO: incorporación al catálogo de otras aplicaciones con sus iconos a color y nativo."
++                )),
++                ChangelogSection(ChangeCategory.CHANGED, listOf(
++                    "Otras aplicaciones: catálogo agrupado, selector de iconos Connected Expressive y ajustes trasladados a Aplicación y otros.",
++                    "NautaGo y elCAMBIO: descripciones actualizadas y consulta independiente de versiones públicas con caché.",
++                    "Inicio y Acerca de: transiciones coordinadas con la bienvenida, profundidad y cierre con desvanecimiento.",
++                    "Interfaz y consumo: refinamiento de animaciones, gráficas, ventanas, consultas y feedback, adaptado a movimiento reducido y ahorro de batería."
++                )),
++                ChangelogSection(ChangeCategory.FIXED, listOf(
++                    "Consultas USSD: mejoras de coordinación de operaciones y presentación de resultados.",
++                    "Catálogo: se elimina el estado redundante de aplicaciones no instaladas; se muestra Disponible con la versión."
++                ))
++            )
++        ),
+         ChangelogVersion(
+             version = "0.11.1",
+             date = "2026-12-06",
+-            isLatest = true,
++            isLatest = false,
+             sections = listOf(
+diff --git a/Next-IA.md b/Next-IA.md
+--- a/Next-IA.md
++++ b/Next-IA.md
+@@ -11,4 +11,4 @@
+-- Última release pública comprobada: 0.11.0, build 270, tag `v0.11.0`, commit `b8021626da588272c98ed2e5cae22f9a5d1bbf81`.
++- Última release pública comprobada: 0.11.1, build 271, tag `v0.11.1`, commit `ef0f788375e650918a6dafe03f69bddd1b2bcae6`.
+ - Base R17 comprobada: `0e6668a2e32bab6c4a2c678209e2486987e9b114`. R18 incluye refinamientos visuales y migración SemVer. Consulta HEAD antes de aplicar el diff.
+-- 0.11.0 estable, build 270, publicada el 06/12/2026 con la APK `MegasCU_0.11.0_270.apk`.
+-- Próxima candidata: 0.11.1, build 271; tag previsto `v0.11.1`, título `MegasCU 0.11.1 — Build 271`. Consulta [VERSIONING.md](docs/VERSIONING.md).
++- Base del DIFF R25: `d460cc6cb2f405b16d12226e5b5771ed78044b28`.
++- Próxima candidata: 0.11.2, build 272; tag previsto `v0.11.2`, título `MegasCU 0.11.2 — Build 272`. Consulta [VERSIONING.md](docs/VERSIONING.md).
