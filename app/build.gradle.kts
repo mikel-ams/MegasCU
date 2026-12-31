@@ -11,7 +11,11 @@ apply(from = rootProject.file("gradle/integrity.gradle.kts"))
 
 android {
   namespace = "com.ams.megascu"
-  compileSdk = 37
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 1
+    }
+  }
 
   defaultConfig {
     applicationId = "com.ams.megascu"
@@ -155,6 +159,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
 
+  testImplementation(platform(libs.androidx.compose.bom))
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

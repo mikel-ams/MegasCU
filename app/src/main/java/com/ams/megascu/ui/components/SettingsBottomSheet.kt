@@ -939,7 +939,7 @@ fun SettingsBottomSheet(
                                                 }
                                             }
                                             Spacer(modifier = Modifier.height(4.dp))
-                                            RangeSlider(
+                                            ControlledExpressiveRangeSlider(
                                                 value = localExpirationAlertDays.coerceAtMost(localSecondExpirationAlertDays).toFloat()..localSecondExpirationAlertDays.coerceAtLeast(localExpirationAlertDays).toFloat(),
                                                 onValueChange = { range ->
                                                     var startVal = range.start.toInt().coerceAtLeast(1)
@@ -996,7 +996,7 @@ fun SettingsBottomSheet(
                                                 }
                                             }
                                             Spacer(modifier = Modifier.height(4.dp))
-                                            Slider(
+                                            ControlledExpressiveSlider(
                                                 value = localExpirationAlertDays.toFloat(),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -1133,7 +1133,7 @@ fun SettingsBottomSheet(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        Slider(
+                                        ControlledExpressiveSlider(
                                             value = dataThresholdPercent.toFloat(),
                                             modifier = Modifier
                                                 .fillMaxWidth()

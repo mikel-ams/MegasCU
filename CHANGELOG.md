@@ -20,6 +20,7 @@ y este proyecto se adhiere a [Semantic Versioning v2.0.0](https://semver.org/lan
 - **NautaGo y elCAMBIO:** descripciones actualizadas, detección de instalación y consulta de versiones públicas.
 - **Acerca de:** apertura circular desde el botón de información, animación coordinada del escudo y cierre con desvanecimiento.
 - **Interfaz y consumo:** refinamiento de animaciones, gráficas, ventanas, consultas y feedback, adaptado a movimiento reducido y ahorro de batería.
+- **Material 3 Expressive:** actualización a la versión estable de Compose y modernización de los controles deslizantes.
 
 ### Corregido
 

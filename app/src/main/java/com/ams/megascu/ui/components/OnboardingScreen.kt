@@ -2045,7 +2045,7 @@ private fun AlertsAndSyncPage(
                         Text("Notificar al consumir:", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold))
                         Text("$dataThresholdPercent%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary))
                     }
-                    Slider(
+                    ControlledExpressiveSlider(
                         value = dataThresholdPercent.toFloat(),
                         modifier = Modifier.expressivePressEffect(),
                         onValueChange = {

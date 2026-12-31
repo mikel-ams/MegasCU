@@ -74,6 +74,10 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Install Android SDK 37.1
+        if: ${{ inputs.recovery_run == '' }}
+        run: sdkmanager --install "platforms;android-37.1"
+
       - name: Test publication contract
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
 

@@ -555,7 +555,7 @@ private fun ConfigSlider(
             Text(String.format(java.util.Locale.US, "%.2f", value),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
-        Slider(
+        ControlledExpressiveSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
