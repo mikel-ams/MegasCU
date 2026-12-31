@@ -74,9 +74,29 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Install Android SDK 37.1
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install and validate Android SDK tools
+        env:
+          RECOVERY_RUN: ${{ inputs.recovery_run }}
+        run: |
+          set -euo pipefail
+          sdkmanager --version
+          sdkmanager --install "build-tools;37.0.0"
+          if [ -z "$RECOVERY_RUN" ]; then
+            sdkmanager --install "platforms;android-37.1"
+            test -f "${ANDROID_HOME:?}/platforms/android-37.1/android.jar"
+          fi
+          test -x "${ANDROID_HOME:?}/build-tools/37.0.0/aapt"
+          test -x "${ANDROID_HOME:?}/build-tools/37.0.0/apksigner"
+
+      - name: Validate Gradle and Android dependencies
         if: ${{ inputs.recovery_run == '' }}
-        run: sdkmanager --install "platforms;android-37.1"
+        run: |
+          set -euo pipefail
+          ./gradlew --version
+          ./gradlew :app:checkReleaseAarMetadata --no-daemon --no-configuration-cache --stacktrace
 
       - name: Test publication contract
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -143,7 +163,7 @@ jobs:
           mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           apk="${apks[0]}"
-          tools=$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          tools="${ANDROID_HOME:?}/build-tools/37.0.0"
           test -x "$tools/aapt" && test -x "$tools/apksigner"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
           "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signing.txt"
