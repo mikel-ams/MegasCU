@@ -281,7 +281,8 @@ fun rememberExpressiveMorphShape(
     val isPressed by interactionSource.collectIsPressedAsState()
     val radius by animateDpAsState(
         targetValue = if (isPressed) pressedRadius else defaultRadius,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = if (LocalMotionPolicy.current.loopsEnabled) MaterialTheme.motionScheme.defaultSpatialSpec()
+            else androidx.compose.animation.core.snap(),
         label = "expressiveMorphShape"
     )
     return RoundedCornerShape(radius)

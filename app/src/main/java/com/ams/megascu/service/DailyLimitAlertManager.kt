@@ -18,6 +18,9 @@ import java.util.Locale
 object DailyLimitAlertManager {
 
     const val NOTIFICATION_ID_DAILY_LIMIT = 8802
+    const val EXCEEDED_ENABLED = "daily_limit_exceeded_enabled"
+    const val ACTION_MUTE_EXCEEDED = "com.ams.megascu.action.MUTE_DAILY_EXCEEDED"
+    const val EXTRA_NOTIFICATION_ID = "notification_id"
     private const val REPEAT_INTERVAL_MS = 60 * 60 * 1000L
 
     fun getDailyLimitNotificationId(simSlot: Int, subscriptionId: Int?): Int {
@@ -80,14 +83,16 @@ object DailyLimitAlertManager {
                 // Condition 1: Exceeded recommended limit (100%)
                 if (todayMb >= recommendedDailyMb) {
                     val now = System.currentTimeMillis()
-                    if (lastExceededDay != todayStr || now - lastExceededAt >= REPEAT_INTERVAL_MS) {
+                    if (prefs.getBoolean(EXCEEDED_ENABLED, true) &&
+                        (lastExceededDay != todayStr || now - lastExceededAt >= REPEAT_INTERVAL_MS)) {
                         Diagnostics.record(Diagnostics.Event.DAILY_THRESHOLD, usageBytes = todayBytes,
                             limitBytes = (recommendedDailyMb * 1048576).toLong(), threshold = 100)
                         sendNotification(
                             context = context,
                             title = "🚨 ¡Límite diario superado!",
                             body = "Has superado el límite recomendado por ${formatMb(todayMb - recommendedDailyMb)}. Consumo hoy: ${formatMb(todayMb)}; límite: ${formatMb(recommendedDailyMb)}.",
-                            notificationId = notificationId
+                            notificationId = notificationId,
+                            exceeded = true
                         )
                         prefs.edit()
                             .putString("${prefix}last_daily_exceeded_alert_date", todayStr)
@@ -125,7 +130,10 @@ object DailyLimitAlertManager {
         }
     }
 
-    fun sendNotification(context: Context, title: String, body: String, notificationId: Int = NOTIFICATION_ID_DAILY_LIMIT) {
+    fun sendNotification(
+        context: Context, title: String, body: String,
+        notificationId: Int = NOTIFICATION_ID_DAILY_LIMIT, exceeded: Boolean = false
+    ) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
         val contentIntent = PendingIntent.getActivity(
@@ -137,7 +145,7 @@ object DailyLimitAlertManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, MegasApplication.CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, MegasApplication.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_sms_alert)
             .setContentTitle(title)
             .setContentText(body)
@@ -145,10 +153,21 @@ object DailyLimitAlertManager {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
-
+        if (exceeded) {
+            val action = PendingIntent.getBroadcast(
+                context, notificationId,
+                Intent(context, DailyExceededMuteReceiver::class.java).apply {
+                    this.action = ACTION_MUTE_EXCEEDED
+                    putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "No mostrar más", action)
+        }
         try {
-            notificationManager.notify(notificationId, notification)
+            if (exceeded && !context.getSharedPreferences("megas_prefs", Context.MODE_PRIVATE)
+                    .getBoolean(EXCEEDED_ENABLED, true)) return
+            notificationManager.notify(notificationId, builder.build())
             com.ams.megascu.utils.Diagnostics.record(com.ams.megascu.utils.Diagnostics.Event.DAILY_ALERT)
         } catch (e: Exception) {
             android.util.Log.e("MegasCU", "Unhandled exception", e)

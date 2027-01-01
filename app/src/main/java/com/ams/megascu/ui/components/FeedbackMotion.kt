@@ -6,6 +6,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -37,7 +42,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ams.megascu.ui.viewmodel.ManualRefreshConfirmation
 import com.ams.megascu.ui.viewmodel.UssdUiState
-import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -139,9 +143,12 @@ internal fun OperationFeedbackIcon(
                         modifier = Modifier.size(glyphSize))
                 }
             }
-            if (motion.reduceMotion) glyph(phase)
+            if (!motion.loopsEnabled) glyph(phase)
             else AnimatedContent(targetState = phase, modifier = Modifier.size(glyphSize),
-                transitionSpec = { fadeIn(scheme.fastEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()) },
+                transitionSpec = {
+                    (fadeIn(scheme.fastEffectsSpec()) + scaleIn(scheme.fastSpatialSpec(), initialScale = 0.76f)) togetherWith
+                        (fadeOut(scheme.fastEffectsSpec()) + scaleOut(scheme.fastSpatialSpec(), targetScale = 0.82f))
+                },
                 label = "operationGlyph") { glyph(it) }
         }
     }
@@ -175,19 +182,44 @@ internal fun ResourceValueFeedback(value: AnnotatedString, style: TextStyle, col
                 emphasis.animateTo(0f, scheme.slowEffectsSpec())
             } else emphasis.snapTo(0f)
         }
-        val content: @Composable (AnnotatedString) -> Unit = { text ->
-            Text(text, style = style, color = color, maxLines = 1, softWrap = false,
-                modifier = modifier.drawBehind {
-                    val amount = emphasis.value.coerceIn(0f, 1f)
-                    if (amount > 0f) drawRoundRect(color.copy(alpha = 0.14f * amount), cornerRadius = CornerRadius(6.dp.toPx()))
-                })
+        val decorated = modifier.drawBehind {
+            val amount = emphasis.value.coerceIn(0f, 1f)
+            if (amount > 0f) drawRoundRect(color.copy(alpha = 0.14f * amount), cornerRadius = CornerRadius(6.dp.toPx()))
         }
-        if (motion.reduceMotion) content(value)
-        else AnimatedContent(targetState = value,
-            transitionSpec = {
-                (slideInVertically { it / 2 } + fadeIn(scheme.fastEffectsSpec())) togetherWith
-                    (slideOutVertically { -it / 2 } + fadeOut(scheme.fastEffectsSpec()))
-            }, label = "AnimatedAnnotatedText") { content(it) }
+        val prefix = value.text.takeWhile { it.isDigit() || it in ".,-" }
+        val suffix = value.text.drop(prefix.length)
+        // Non-numeric values, large type, different units or digit counts retain the original text layout.
+        if (!motion.loopsEnabled || prefix.isEmpty() || prefix.none { it.isDigit() } ||
+            androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f ||
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360) {
+            Text(value, style = style, color = color, maxLines = 1, softWrap = false, modifier = decorated)
+        } else key(prefix.map { if (it.isDigit()) '#' else it }.joinToString(""), suffix) {
+            Row(decorated.clearAndSetSemantics { text = value }, verticalAlignment = Alignment.Bottom) {
+                prefix.forEachIndexed { index, char ->
+                    val part = value.subSequence(index, index + 1)
+                    if (!char.isDigit()) {
+                        Text(part, style = style, color = color, maxLines = 1, softWrap = false)
+                    } else {
+                        key(index) {
+                            AnimatedContent(
+                                targetState = part,
+                                modifier = Modifier.clipToBounds(),
+                                transitionSpec = {
+                                    val direction = if (targetState.text >= initialState.text) 1 else -1
+                                    (slideInVertically { it * direction } + fadeIn(scheme.fastEffectsSpec())) togetherWith
+                                        (slideOutVertically { -it * direction } + fadeOut(scheme.fastEffectsSpec()))
+                                },
+                                label = "resourceDigit"
+                            ) { digit ->
+                                Text(digit, style = style, color = color, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+                if (suffix.isNotEmpty()) Text(value.subSequence(prefix.length, value.length),
+                    style = style, color = color, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
@@ -203,7 +235,6 @@ internal fun rememberSimResourceReveal(slot: Int, hasData: Boolean): Boolean {
     LaunchedEffect(slot, hasData, immediate, entranceReady) {
         if (slot != firstSlot) switched = true
         if (hasData && !revealed && (entranceReady || immediate)) {
-            if (!immediate) delay(80)
             revealed = true
         }
     }

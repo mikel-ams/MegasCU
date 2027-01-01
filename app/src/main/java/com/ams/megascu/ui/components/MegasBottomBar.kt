@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.ams.megascu.ui.components
 
 import androidx.compose.animation.core.*
@@ -20,6 +22,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,8 +44,8 @@ fun MegasBottomBar(
     onOpenSettings: () -> Unit = {},
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
-    useWavyProgress: Boolean = true,
-    refreshIndicatorType: String = "circular_wavy",
+    useWavyProgress: Boolean = false,
+    refreshIndicatorType: String = "loading_indicator",
     disableBlur: Boolean = false,
     hasPurchaseAlert: Boolean = false,
     modifier: Modifier = Modifier
@@ -50,13 +55,40 @@ fun MegasBottomBar(
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val extraBottomPadding = if (navBottomPadding > 20.dp) 2.dp else 6.dp
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(bottom = extraBottomPadding),
         contentAlignment = Alignment.Center
     ) {
+        val fontScale = LocalDensity.current.fontScale
+        val motion = LocalMotionPolicy.current
+        val scheme = MaterialTheme.motionScheme
+        val comprarInteraction = remember { MutableInteractionSource() }
+        val refreshInteraction = remember { MutableInteractionSource() }
+        val consejosInteraction = remember { MutableInteractionSource() }
+        val buyPressed by comprarInteraction.collectIsPressedAsState()
+        val refreshPressed by refreshInteraction.collectIsPressedAsState()
+        val guidePressed by consejosInteraction.collectIsPressedAsState()
+        val available = (minOf(maxWidth, 312.dp) - 32.dp).coerceAtLeast(144.dp)
+        val sideBase = (available - 52.dp) / 2
+        val elasticity = if (motion.loopsEnabled && maxWidth >= 280.dp && fontScale <= 1.2f) .15f else 0f
+        val buyWeight by animateFloatAsState(if (buyPressed) 1f + elasticity else 1f,
+            if (motion.loopsEnabled) scheme.fastSpatialSpec() else snap(), label = "navBuy")
+        val refreshWeight by animateFloatAsState(if (refreshPressed) 1f + elasticity else 1f,
+            if (motion.loopsEnabled) scheme.fastSpatialSpec() else snap(), label = "navRefresh")
+        val guideWeight by animateFloatAsState(if (guidePressed) 1f + elasticity else 1f,
+            if (motion.loopsEnabled) scheme.fastSpatialSpec() else snap(), label = "navGuide")
+        val buy = buyWeight.coerceIn(.8f, 1.3f)
+        val refresh = refreshWeight.coerceIn(.8f, 1.3f)
+        val guide = guideWeight.coerceIn(.8f, 1.3f)
+        val total = sideBase * buy + 52.dp * refresh + sideBase * guide
+        val refreshWidth = (available * (52.dp * refresh / total)).coerceIn(48.dp, available - 96.dp)
+        val sideSpace = available - refreshWidth
+        val buyWidth = (sideSpace * (buy / (buy + guide))).coerceIn(48.dp, sideSpace - 48.dp)
+        val guideWidth = sideSpace - buyWidth
+        val labels = maxWidth >= 320.dp && fontScale <= 1.10f
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -79,30 +111,31 @@ fun MegasBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Left - Comprar button
-                    val comprarInteraction = remember { MutableInteractionSource() }
                     Box(contentAlignment = Alignment.TopEnd, modifier = Modifier.r21NavSink(comprarInteraction)) {
                         Button(
                             onClick = onOpenPlanes,
                             interactionSource = comprarInteraction,
                             shape = CircleShape,
                             modifier = Modifier
-                                .width(114.dp)
+                                .width(buyWidth)
                                 .height(48.dp)
                                 .hideFromGuidedCoach()
                                 .testTag("bottom_nav_planes_button")
+                                .semantics { if (hasPurchaseAlert) stateDescription = "Aviso de compra o recarga pendiente" }
                                 .guidedAnchor(GuidedTarget.Purchase, 24),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ShoppingCart,
-                                contentDescription = null,
+                                contentDescription = if (labels) null else "Comprar",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
+                            if (labels) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Comprar",
@@ -111,6 +144,7 @@ fun MegasBottomBar(
                                     fontWeight = FontWeight.Bold
                                 )
                             )
+                            }
                         }
 
                         if (hasPurchaseAlert) {
@@ -144,76 +178,37 @@ fun MegasBottomBar(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.zIndex(2f)
                     ) {
-                        val refreshInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = onRefresh,
+                            enabled = !isRefreshing,
                             interactionSource = refreshInteraction,
                             modifier = Modifier
                                 .testTag("bottom_nav_refresh_button")
                                 .r21NavSink(refreshInteraction)
-                                .size(52.dp)
+                                .width(refreshWidth).height(52.dp)
                                 .guidedAnchor(GuidedTarget.Refresh, 26),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            contentColor = Color.White,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             shadowElevation = 0.dp
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                if (isRefreshing) {
-                                    if (!useWavyProgress) {
-                                        CircularProgressIndicator(
-                                            color = Color.White,
-                                            modifier = Modifier.size(26.dp),
-                                            strokeWidth = 3.dp
-                                        )
-                                    } else {
-                                        when (refreshIndicatorType) {
-                                            "loading_indicator" -> {
-                                                ShapeMorphingLoadingIndicator(
-                                                    color = Color.White,
-                                                    strokeWidth = 2.5.dp,
-                                                    modifier = Modifier.size(26.dp)
-                                                )
-                                            }
-                                            "circular_wavy" -> {
-                                                CircularWavyProgressIndicator(
-                                                    color = Color.White,
-                                                    trackColor = Color.White.copy(alpha = 0.25f),
-                                                    modifier = Modifier.size(26.dp)
-                                                )
-                                            }
-                                            else -> {
-                                                CircularWavyProgressIndicator(
-                                                    color = Color.White,
-                                                    trackColor = Color.White.copy(alpha = 0.25f),
-                                                    modifier = Modifier.size(26.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = "Actualizar",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
+                                R28RefreshGlyph(isRefreshing, useWavyProgress, refreshIndicatorType,
+                                    MaterialTheme.colorScheme.onPrimary, 26.dp)
                             }
                         }
                     }
 
                     // Right - Consejos button
-                    val consejosInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = onOpenGuide,
                         interactionSource = consejosInteraction,
                         shape = CircleShape,
                         modifier = Modifier
-                            .width(114.dp)
+                            .width(guideWidth)
                             .height(48.dp)
                             .hideFromGuidedCoach()
                             .testTag("bottom_nav_guide_button")
@@ -223,14 +218,15 @@ fun MegasBottomBar(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = null,
+                            contentDescription = if (labels) null else "Consejos",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
+                        if (labels) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Consejos",
@@ -239,6 +235,7 @@ fun MegasBottomBar(
                                 fontWeight = FontWeight.Bold
                             )
                         )
+                        }
                     }
                 }
             }
@@ -250,7 +247,7 @@ fun MegasBottomBar(
 private fun Modifier.r21NavSink(interactionSource: MutableInteractionSource): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val sink by animateFloatAsState(
-        targetValue = if (pressed) R21MotionPolicy.PressSinkPx else 0f,
+        targetValue = if (pressed && LocalMotionPolicy.current.loopsEnabled) R21MotionPolicy.PressSinkPx else 0f,
         animationSpec = tween(100), label = "R21NavPressSink"
     )
     return graphicsLayer { translationY = sink }

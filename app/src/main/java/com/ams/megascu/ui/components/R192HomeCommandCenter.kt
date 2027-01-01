@@ -44,7 +44,8 @@ internal fun R192HomeCommandCenter(
     consumption: @Composable () -> Unit,
     operations: @Composable () -> Unit,
     onOpenPlans: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    refreshing: Boolean = false
 ) {
     val top = rememberHomeSlot(topBar)
     val bottom = rememberHomeSlot(bottomBar)
@@ -68,7 +69,7 @@ internal fun R192HomeCommandCenter(
                 refreshContainer {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        topBar = top,
+                        topBar = { CompositionLocalProvider(LocalR28HeaderScroll provides supervisionScroll) { top() } },
                         containerColor = MaterialTheme.colorScheme.background
                     ) { padding ->
                         Column(
@@ -97,6 +98,7 @@ internal fun R192HomeCommandCenter(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         TopAppBar(
+                            modifier = Modifier.r28ProgressiveHeader(operationsScroll),
                             title = { Text(if (simple) "Acciones rápidas" else "Operaciones",
                                 style = MaterialTheme.typography.titleLarge) },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -128,10 +130,10 @@ internal fun R192HomeCommandCenter(
                                         Spacer(Modifier.width(8.dp))
                                         Text("Comprar Paquetes")
                                     }
-                                    FilledTonalButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                                        Icon(Icons.Rounded.Refresh, null)
+                                    FilledTonalButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth(), enabled = !busy && !refreshing) {
+                                        R28RefreshGlyph(refreshing, false, "loading_indicator", LocalContentColor.current, 20.dp)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Actualizar recursos")
+                                        Text(if (refreshing) "Actualizando recursos" else "Actualizar recursos")
                                     }
                                 }
                             }
@@ -148,7 +150,7 @@ internal fun R192HomeCommandCenter(
                 refreshContainer {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        topBar = top,
+                        topBar = { CompositionLocalProvider(LocalR28HeaderScroll provides (if (simple) compactSimpleScroll else compactExpertScroll)) { top() } },
                         bottomBar = { if (!simple) bottom() },
                         floatingActionButton = { if (simple) fab() },
                         containerColor = MaterialTheme.colorScheme.background

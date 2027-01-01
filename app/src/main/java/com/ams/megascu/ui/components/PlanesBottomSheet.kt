@@ -82,9 +82,7 @@ fun PlanesBottomSheet(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("megas_prefs", android.content.Context.MODE_PRIVATE) }
-    val alertState = remember(planStatus, prefs) {
-        PurchaseAlertHelper.calculateAlertState(planStatus, prefs)
-    }
+    val alertState = rememberPurchaseAlertState(planStatus, prefs)
     val scope = rememberCoroutineScope()
     val categories = listOf(
         EtecsaCategory(
@@ -260,10 +258,10 @@ fun PlanesBottomSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .testTag("planes_bottom_sheet")
         ) {
-            ExpressiveSheetHeader("Planes Cubacel", Icons.Rounded.ShoppingCart, subtitle = "Paquetes de datos, llamadas y SMS")
-            Spacer(modifier = Modifier.height(12.dp))
-
             val listState = rememberLazyListState()
+            ExpressiveSheetHeader("Planes Cubacel", Icons.Rounded.ShoppingCart,
+                modifier = Modifier.r28ProgressiveHeader(listState), subtitle = "Paquetes de datos, llamadas y SMS")
+            Spacer(modifier = Modifier.height(12.dp))
             var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(categories.firstOrNull { category -> category.plans.any { it.ussdCode == initialPurchaseCode } }?.title ?: categories.first().title) }
             val density = LocalDensity.current
             val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 28.dp)
@@ -283,6 +281,9 @@ fun PlanesBottomSheet(
                         item {
                             PurchaseAlertCard(
                                 alertState = alertState,
+                                onMarkRechargeSeen = alertState.rechargeCycle?.let { cycle ->
+                                    { PurchaseAlertHelper.markRechargeSeen(planStatus, prefs, cycle) }
+                                },
                                 onScrollToCatalog = {
                                     scope.launch {
                                         listState.animateScrollToItem(index = 2)

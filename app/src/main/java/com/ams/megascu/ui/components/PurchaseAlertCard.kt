@@ -46,13 +46,14 @@ import com.ams.megascu.utils.PurchaseAlertState
 fun PurchaseAlertCard(
     alertState: PurchaseAlertState,
     modifier: Modifier = Modifier,
-    onScrollToCatalog: (() -> Unit)? = null
+    onScrollToCatalog: (() -> Unit)? = null,
+    onMarkRechargeSeen: (() -> Unit)? = null
 ) {
     if (!alertState.hasAlert) return
 
     val context = LocalContext.current
     val cardInteraction = remember { MutableInteractionSource() }
-    val redColor = MaterialTheme.colorScheme.error
+    val redColor = if (alertState.rechargeBalanceExhausted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
     Card(
         modifier = modifier
@@ -204,9 +205,9 @@ fun PurchaseAlertCard(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = if (alertState.rechargeDaysRemaining <= 0) {
-                                    "Ya puedes recargar tu saldo principal para mantener activos todos tus servicios."
+                                    "Ya puedes recargar tu saldo principal."
                                 } else {
-                                    "Tu saldo principal requiere recarga en los próximos días para mantener tu línea activa."
+                                    "Podrás recargar tu saldo en ${alertState.rechargeDaysRemaining} días."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -389,6 +390,12 @@ fun PurchaseAlertCard(
                         )
                     }
                 }
+            }
+            if (alertState.isRechargeAlert && onMarkRechargeSeen != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = onMarkRechargeSeen,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Marcar aviso como visto") }
             }
         }
     }

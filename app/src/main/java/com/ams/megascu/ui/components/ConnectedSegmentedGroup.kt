@@ -4,6 +4,11 @@ package com.ams.megascu.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.selection.selectableGroup
@@ -53,8 +58,10 @@ fun <T> ConnectedSegmentedGroup(
                 SegmentedButton(
                     selected = isSelected,
                     onClick = {
-                        if (!isSelected) haptic.megasFeedback(MegasFeedback.Selection)
-                        onItemSelected(item.value)
+                        if (!isSelected) {
+                            haptic.megasFeedback(MegasFeedback.Selection)
+                            onItemSelected(item.value)
+                        }
                     },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = items.size),
                     colors = SegmentedButtonDefaults.colors(
@@ -85,8 +92,17 @@ fun <T> ConnectedSegmentedGroup(
     } else {
         // Material 3 Expressive Connected Button Group con componentes nativos ToggleButton y formas oficiales
         val total = items.size
+        if (total == 0) return
+        val motion = LocalMotionPolicy.current
+        val fontScale = LocalDensity.current.fontScale
+        val sources = remember(items.map { it.value }) { List(total) { MutableInteractionSource() } }
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val expand = if (total > 1 && maxWidth >= 84.dp * total && fontScale <= 1.2f && motion.loopsEnabled) 0.15f else 0f
+        val pressed = sources.map { it.collectIsPressedAsState().value }
+        val weights = elasticSegmentWeights(pressed, expand)
+        val scheme = MaterialTheme.motionScheme
         Row(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = maxOf(height, 48.dp))
                 .height(IntrinsicSize.Min)
@@ -115,14 +131,22 @@ fun <T> ConnectedSegmentedGroup(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
 
+                val widthWeight by animateFloatAsState(
+                    targetValue = weights[index],
+                    animationSpec = if (motion.loopsEnabled) scheme.fastSpatialSpec() else snap(),
+                    label = "connectedElasticWeight"
+                )
                 ToggleButton(
                     checked = isSelected,
+                    interactionSource = sources[index],
                     onCheckedChange = {
-                        if (!isSelected) haptic.megasFeedback(MegasFeedback.Selection)
-                        onItemSelected(item.value)
+                        if (!isSelected) {
+                            haptic.megasFeedback(MegasFeedback.Selection)
+                            onItemSelected(item.value)
+                        }
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(widthWeight.coerceAtLeast(0.1f))
                         .fillMaxHeight(),
                     shapes = buttonShapes,
                     colors = ToggleButtonDefaults.colors(
@@ -136,7 +160,7 @@ fun <T> ConnectedSegmentedGroup(
                     if (showDotIndicator) {
                         val dotAlpha by animateFloatAsState(
                             targetValue = if (isSelected) 1f else 0f,
-                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            animationSpec = if (motion.loopsEnabled) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
                             label = "segmentSelectionDot"
                         )
                         Text(
@@ -169,6 +193,7 @@ fun <T> ConnectedSegmentedGroup(
                     )
                 }
             }
+        }
         }
     }
 }

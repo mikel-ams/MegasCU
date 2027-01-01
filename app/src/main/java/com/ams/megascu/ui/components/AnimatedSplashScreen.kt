@@ -25,14 +25,25 @@ import androidx.core.graphics.PathParser
 import kotlinx.coroutines.delay
 
 @Composable
-fun AnimatedSplashScreen(onAnimationFinished: () -> Unit) {
+fun AnimatedSplashScreen(
+    iconModifier: Modifier = Modifier,
+    nameModifier: Modifier = Modifier,
+    onAnimationFinished: () -> Unit
+) {
+    val reduceMotion = LocalMotionPolicy.current.reduceMotion
     val shieldScale = remember { Animatable(0f) }
     val bar1Alpha = remember { Animatable(0f) }
     val bar2Alpha = remember { Animatable(0f) }
     val bar3Alpha = remember { Animatable(0f) }
     val bar4Alpha = remember { Animatable(0f) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            shieldScale.snapTo(1f)
+            listOf(bar1Alpha, bar2Alpha, bar3Alpha, bar4Alpha).forEach { it.snapTo(1f) }
+            onAnimationFinished()
+            return@LaunchedEffect
+        }
         // Espera inicial acelerada a 1.5x (500ms / 1.5 = 333ms)
         delay(333)
 
@@ -71,7 +82,7 @@ fun AnimatedSplashScreen(onAnimationFinished: () -> Unit) {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(288.dp)) {
+        Canvas(modifier = iconModifier.size(288.dp)) {
             val scaleFactor = size.width / 108f
             
             withTransform({
@@ -124,6 +135,7 @@ fun AnimatedSplashScreen(onAnimationFinished: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 64.dp)
+                .then(nameModifier)
                 .alpha(shieldScale.value)
         )
     }

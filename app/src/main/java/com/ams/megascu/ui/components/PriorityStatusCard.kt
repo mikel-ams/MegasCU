@@ -76,7 +76,7 @@ fun computeSimStatusState(context: Context): SimStatusState {
     
     var sim1Active = true
     var sim2Active = true
-    var activeCount = phoneCount
+    var activeCount = 1
     
     try {
         if (subscriptionManager != null) {
@@ -489,7 +489,16 @@ fun PriorityStatusCard(
             ) {
                     
                     Column(modifier = Modifier.fillMaxWidth()) {
- 
+                    if (dualSimEnabled && !simStatus.hideSelector) {
+                        ConnectedSegmentedGroup(
+                            items = listOf(SegmentOption(1, "SIM 1"), SegmentOption(2, "SIM 2")),
+                            selectedValue = selectedSimSlot,
+                            onItemSelected = { (onUserSelectSimSlot ?: onSelectSimSlot)(it) },
+                            modifier = Modifier.align(Alignment.End).widthIn(max = 176.dp),
+                            fontSize = 11.sp, showDotIndicator = false
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     val balanceText = buildAnnotatedString {
                         append(if (revealPrimaryValues) String.format(Locale.US, "%.2f", planStatus?.balanceCup ?: 0.0) else "00.00")
                         withStyle(style = SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)) {
@@ -978,49 +987,7 @@ fun PriorityStatusCard(
                         }
                     }
                 }
-                // Dual SIM Selector Button (Top Right)
-                if (dualSimEnabled && !simStatus.hideSelector) {
-                    val simInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        shape = rememberExpressiveMorphShape(
-                            defaultRadius = if (selectedSimSlot == 1) 12.dp else 20.dp,
-                            pressedRadius = 6.dp,
-                            interactionSource = simInteraction
-                        ),
-                        color = badgeBgColor,
-                        onClick = {
-                            val nextSim = if (selectedSimSlot == 1) 2 else 1
-                            (onUserSelectSimSlot ?: onSelectSimSlot)(nextSim)
-                        },
-                        interactionSource = simInteraction,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .zIndex(10f)
-                            .simSelectionSemantics(selectedSimSlot)
-                            .expressivePressEffect(interactionSource = simInteraction)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SimCard,
-                                contentDescription = "Doble SIM",
-                                tint = contentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            ExpressiveSimLabel(
-                                slot = selectedSimSlot,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                ),
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
+
             }
         }
     }
@@ -1149,49 +1116,16 @@ fun SimplePriorityStatusCard(
                     )
                 }
 
-                if (dualSimEnabled && !simStatus.hideSelector) {
-                    val simBadgeInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        shape = rememberExpressiveMorphShape(
-                            defaultRadius = if (selectedSimSlot == 1) 12.dp else 20.dp,
-                            pressedRadius = 6.dp,
-                            interactionSource = simBadgeInteraction
-                        ),
-                        color = badgeBgColor,
-                        modifier = Modifier
-                            .simSelectionSemantics(selectedSimSlot)
-                            .expressivePressEffect(interactionSource = simBadgeInteraction)
-                            .clickable(
-                                interactionSource = simBadgeInteraction,
-                                indication = null,
-                                onClickLabel = "Cambiar de SIM"
-                            ) {
-                                val nextSim = if (selectedSimSlot == 1) 2 else 1
-                                (onUserSelectSimSlot ?: onSelectSimSlot)(nextSim)
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SimCard,
-                                contentDescription = "SIM",
-                                tint = contentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            ExpressiveSimLabel(
-                                slot = selectedSimSlot,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                ),
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
+            }
+
+            if (dualSimEnabled && !simStatus.hideSelector) {
+                ConnectedSegmentedGroup(
+                    items = listOf(SegmentOption(1, "SIM 1"), SegmentOption(2, "SIM 2")),
+                    selectedValue = selectedSimSlot,
+                    onItemSelected = { (onUserSelectSimSlot ?: onSelectSimSlot)(it) },
+                    modifier = Modifier.align(Alignment.End).widthIn(max = 176.dp),
+                    fontSize = 11.sp, showDotIndicator = false
+                )
             }
 
             if (!hasPlan) {

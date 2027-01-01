@@ -1,6 +1,7 @@
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
-    androidx.compose.material3.ExperimentalMaterial3Api::class
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class
 )
 
 package com.ams.megascu
@@ -10,7 +11,6 @@ import com.ams.megascu.utils.PermissionUtils
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.ams.megascu.utils.PurchaseAlertHelper
 
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
@@ -33,7 +33,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.view.WindowManager
 import com.ams.megascu.ui.components.AuthDialog
-import com.ams.megascu.ui.components.ShapeMorphingLoadingIndicator
 import com.ams.megascu.ui.components.AuthScreen
 import com.ams.megascu.ui.components.UpdateAvailableDialog
 import com.ams.megascu.ui.components.AppLaunchUpdateChecker
@@ -67,6 +66,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.SimCard
@@ -249,6 +250,15 @@ class MainActivity : FragmentActivity() {
                 ) {
                     R21BackdropHost(disabled = viewModel.disableBlurEffects.collectAsStateWithLifecycle().value, modifier = Modifier.fillMaxSize()) {
                         val appState = if (needsAppUnlock) 2 else if (!onboardingComplete) 0 else 1
+                        SharedTransitionLayout(Modifier.fillMaxSize()) {
+                            val sharedScope = this
+                            val shareSplash = appState == 1 && LocalMotionPolicy.current.loopsEnabled &&
+                                (!splashGone || sharedScope.isTransitionActive)
+                            CompositionLocalProvider(
+                                LocalStartupSharedScope provides sharedScope.takeIf { shareSplash },
+                                LocalStartupSplashVisible provides (shareSplash && showSplash)
+                            ) {
+                                Box(Modifier.fillMaxSize()) {
                         
                         AnimatedContent(
                             modifier = Modifier.fillMaxSize(),
@@ -353,7 +363,15 @@ class MainActivity : FragmentActivity() {
                             exit = fadeOut(animationSpec = tween(300)),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            com.ams.megascu.ui.components.AnimatedSplashScreen(onAnimationFinished = { showSplash = false })
+                            com.ams.megascu.ui.components.AnimatedSplashScreen(
+                                onAnimationFinished = { showSplash = false },
+                                iconModifier = Modifier.startupSharedBounds("startup-icon", this),
+                                nameModifier = Modifier.startupSharedBounds("startup-name", this)
+                            )
+                        }
+
+                                }
+                            }
                         }
 
                         // Diálogo explicativo previo a abrir los Ajustes del Sistema para el permiso de uso
@@ -680,9 +698,7 @@ fun MegasMainApp(
     var securitySheetProgress by remember { mutableFloatStateOf(0f) }
     var calendarSheetProgress by remember { mutableFloatStateOf(0f) }
 
-    val purchaseAlertState = remember(planStatus, prefs) {
-        PurchaseAlertHelper.calculateAlertState(planStatus, prefs)
-    }
+    val purchaseAlertState = rememberPurchaseAlertState(planStatus, prefs)
 
     val isUpdateModalOpen = updateCheckResult != null && updateCheckResult!!.isUpdateAvailable
 
@@ -874,8 +890,14 @@ fun MegasMainApp(
                     var isMegasBold by remember { mutableStateOf(false) }
 
                     TopAppBar(
-                        modifier = Modifier.hideFromGuidedCoach(),
+                        modifier = Modifier.hideFromGuidedCoach().r28ProgressiveHeader(LocalR28HeaderScroll.current),
                         title = {
+                            AnimatedVisibility(
+                                visible = !LocalStartupSplashVisible.current,
+                                enter = EnterTransition.None,
+                                exit = ExitTransition.None
+                            ) {
+                            val startupVisibility = this
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -893,6 +915,7 @@ fun MegasMainApp(
                                 Box(
                                     modifier = Modifier
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        .startupSharedBounds("startup-icon", startupVisibility)
                                         .size(42.dp)
                                         .graphicsLayer { rotationZ = -5f }
                                         .shadow(
@@ -918,6 +941,7 @@ fun MegasMainApp(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 AnimatedContent(
+                                    modifier = Modifier.startupSharedBounds("startup-name", startupVisibility),
                                     targetState = isMegasBold,
                                     transitionSpec = {
                                         fadeIn(animationSpec = tween(durationMillis = 300)) togetherWith
@@ -944,6 +968,7 @@ fun MegasMainApp(
                                         )
                                     }
                                 }
+                            }
                             }
                         },
                         actions = {
@@ -1260,7 +1285,8 @@ fun MegasMainApp(
                     consumption = homeConsumption,
                     operations = homeOperations,
                     onOpenPlans = { showPlanesSheet = true },
-                    onRefresh = refreshHome
+                    onRefresh = refreshHome,
+                    refreshing = isRefreshing
                 )
             }
         }
@@ -1691,47 +1717,10 @@ fun SimpleModeRefreshFab(
             )
         },
         icon = {
-            if (isRefreshing) {
-                if (!useWavyProgress) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.5.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    when (refreshIndicatorType) {
-                        "loading_indicator" -> {
-                            ShapeMorphingLoadingIndicator(
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.5.dp,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        "circular_wavy" -> {
-                            com.ams.megascu.ui.components.CircularWavyProgressIndicator(
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.3f),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        else -> {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.5.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
-                }
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Actualizar",
-                    modifier = Modifier.size(26.dp)
-                )
-            }
+            R28RefreshGlyph(isRefreshing, useWavyProgress, refreshIndicatorType,
+                MaterialTheme.colorScheme.onPrimary, 24.dp)
         },
-        onClick = onClick,
+        onClick = { if (!isRefreshing) onClick() },
         expanded = isExpanded && !isRefreshing,
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -1741,5 +1730,6 @@ fun SimpleModeRefreshFab(
             pressedElevation = 4.dp
         ),
         modifier = modifier.testTag("simple_mode_refresh_fab")
+            .semantics { if (isRefreshing) disabled() }
     )
 }

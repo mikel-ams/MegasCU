@@ -93,7 +93,7 @@ import com.ams.megascu.utils.GitHubUpdateChecker
 import com.ams.megascu.utils.UpdateCheckResult
 import com.ams.megascu.utils.UpdateChannel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SettingsBottomSheet(
     smsAlertsEnabled: Boolean,
@@ -497,6 +497,7 @@ fun SettingsBottomSheet(
         }
     }
 
+    var settingsRevealProgress by remember { mutableFloatStateOf(0f) }
     R21ModalBottomSheet(
         onDismissRequest = { searchFocusPending = false; searchActive = false; onDismiss() },
         sheetState = sheetState,
@@ -508,7 +509,10 @@ fun SettingsBottomSheet(
         tonalElevation = 0.dp,
         dragHandle = null,
         scrimColor = Color.Black.copy(alpha = 0.35f),
-        onProgress = onProgress,
+        onProgress = { progress ->
+            settingsRevealProgress = progress
+            onProgress(progress)
+        },
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         val sheetFocus = LocalFocusManager.current
@@ -522,6 +526,8 @@ fun SettingsBottomSheet(
         BackHandler(enabled = category != null || searching, onBack = backFromSheet)
         val paneState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         val settingsContent: @Composable () -> Unit = {
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
+        val categorySharedScope = this
         Box(Modifier.fillMaxSize().clipToBounds()
             .onGloballyPositioned { settingsOrigin = it.positionInRoot() }) {
         Column(
@@ -537,38 +543,38 @@ fun SettingsBottomSheet(
             ExpressiveDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally).statusBarsPadding()
                 .semantics { dismiss { coroutineScope.launch { sheetState.hide(); onDismiss() }; true } })
             val navigationTransition = updateTransition(categoryName, label = "settingsNavigation")
+            val motion = LocalMotionPolicy.current
+            val rootScroll = rememberScrollState()
+            val categoryScroll = SettingsCategory.entries.map { destination ->
+                androidx.compose.runtime.key(destination) { rememberScrollState() }
+            }
             navigationTransition.AnimatedContent(
                 modifier = Modifier.fillMaxWidth().clipToBounds(),
                 transitionSpec = {
-                    val direction = if (targetState == null) -1 else 1
-                    (slideInHorizontally(tween(340)) { it / 12 * direction } + fadeIn(tween(260))) togetherWith
-                        (slideOutHorizontally(tween(340)) { -it / 12 * direction } + fadeOut(tween(220)))
+                    if (!motion.loopsEnabled) EnterTransition.None togetherWith ExitTransition.None
+                    else r16SharedAxisX(forward = targetState != null)
                 }
             ) { page ->
                 val headerCategory = SettingsCategory.entries.firstOrNull { it.name == page }
                 ExpressiveSheetHeader(
                     title = headerCategory?.label ?: "Configuración",
                     icon = Icons.Rounded.Settings,
-                    modifier = Modifier.padding(horizontal = 20.dp).settingsPageInput(page == categoryName),
+                    modifier = Modifier.r28ProgressiveHeader(headerCategory?.let { categoryScroll[it.ordinal] } ?: rootScroll)
+                        .padding(horizontal = 20.dp).settingsPageInput(page == categoryName),
                     onBack = if (headerCategory != null) backFromSheet else null
                 )
-            }
-
-            val rootScroll = rememberScrollState()
-            val categoryScroll = SettingsCategory.entries.map { destination ->
-                androidx.compose.runtime.key(destination) { rememberScrollState() }
             }
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 navigationTransition.AnimatedContent(
                     modifier = Modifier.fillMaxSize().clipToBounds(),
                     transitionSpec = {
-                        val direction = if (targetState == null) -1 else 1
-                        (slideInHorizontally(tween(340)) { it / 3 * direction } + fadeIn(tween(260))) togetherWith
-                            (slideOutHorizontally(tween(340)) { -it / 3 * direction } + fadeOut(tween(240)))
+                        if (!motion.loopsEnabled) EnterTransition.None togetherWith ExitTransition.None
+                        else r16SharedAxisX(forward = targetState != null)
                     },
                     contentAlignment = Alignment.TopStart
                 ) { page ->
+                    val pageVisibility = this
                     val category = SettingsCategory.entries.firstOrNull { it.name == page }
                     val activePage = page == categoryName
                     val settled = activePage && navigationTransition.currentState == page && !navigationTransition.isRunning
@@ -585,7 +591,11 @@ fun SettingsBottomSheet(
                             onHighlight = { highlightedRow = it }
                         )
                     Column(
-                        modifier = Modifier.fillMaxSize()
+                        modifier = (if (category != null && !searching)
+                            Modifier.r28CategoryBounds(categorySharedScope, category.name, pageVisibility)
+                            else Modifier)
+                            .fillMaxSize()
+                            .background(settingsPageColor)
                             .settingsPageInput(activePage)
                             .r15AlphaEdges(scrollState)
                             .verticalScroll(scrollState)
@@ -598,7 +608,8 @@ fun SettingsBottomSheet(
                         R16CollapsedSearchBar(
                             enabled = activePage && !searching && searchProgress == 0f,
                             onClick = { searchFocusPending = true; searchActive = true },
-                            modifier = Modifier.alpha(if (searching || searchProgress > 0f) 0f else 1f).onGloballyPositioned { coordinates ->
+                            modifier = Modifier.r28SettingsReveal({ settingsRevealProgress }, 0)
+                                .alpha(if (searching || searchProgress > 0f) 0f else 1f).onGloballyPositioned { coordinates ->
                                 if (activePage && !searching && searchProgress == 0f) {
                                     val position = coordinates.positionInRoot() - settingsOrigin
                                     searchAnchorBounds = Rect(position.x, position.y,
@@ -615,7 +626,8 @@ fun SettingsBottomSheet(
                                 icon = Icons.Rounded.Palette,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).r28SettingsReveal({ settingsRevealProgress }, 1)
+                                    .r28CategoryBounds(categorySharedScope, SettingsCategory.Appearance.name, pageVisibility),
                                 onClick = { openCategory(SettingsCategory.Appearance) }
                             )
                             SettingsQuickAccessCard(
@@ -624,7 +636,8 @@ fun SettingsBottomSheet(
                                 icon = Icons.Rounded.NotificationsActive,
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).r28SettingsReveal({ settingsRevealProgress }, 1)
+                                    .r28CategoryBounds(categorySharedScope, SettingsCategory.Alerts.name, pageVisibility),
                                 onClick = { openCategory(SettingsCategory.Alerts) }
                             )
                         }
@@ -635,7 +648,7 @@ fun SettingsBottomSheet(
                             onSelect = onSelectThemeMode,
                             color = settingsCardColor,
                             shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().r28SettingsReveal({ settingsRevealProgress }, 2)
                         )
                     }
                     val appearanceSimple: @Composable () -> Unit = {
@@ -775,6 +788,8 @@ fun SettingsBottomSheet(
                                     val bottom = if (index == categories.lastIndex) 24.dp else 4.dp
                                     Surface(
                                         onClick = { openCategory(item) },
+                                        modifier = Modifier.r28SettingsReveal({ settingsRevealProgress }, 3 + index)
+                                            .r28CategoryBounds(categorySharedScope, item.name, pageVisibility),
                                         shape = RoundedCornerShape(top, top, bottom, bottom),
                                         color = settingsCardColor,
                                         contentColor = MaterialTheme.colorScheme.onSurface
@@ -1206,6 +1221,33 @@ fun SettingsBottomSheet(
                             }
                         }
 
+                        val exceededKey = com.ams.megascu.service.DailyLimitAlertManager.EXCEEDED_ENABLED
+                        var exceededEnabled by remember(prefs) { mutableStateOf(prefs.getBoolean(exceededKey, true)) }
+                        DisposableEffect(prefs) {
+                            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+                                if (key == exceededKey || key == null) exceededEnabled = p.getBoolean(exceededKey, true)
+                            }
+                            prefs.registerOnSharedPreferenceChangeListener(listener)
+                            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                        }
+                        Card(modifier = Modifier.fillMaxWidth().searchAnchor("Límite diario superado", RoundedCornerShape(4.dp)),
+                            shape = RoundedCornerShape(4.dp),
+                            colors = CardDefaults.cardColors(containerColor = settingsCardColor)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Límite diario superado", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("Permite volver a mostrar los avisos silenciados. El aviso al acercarte al límite no se modifica.",
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                ExpressiveSwitch(checked = exceededEnabled, enabled = dailyLimitAlertsEnabled,
+                                    modifier = Modifier.testTag("daily_limit_exceeded_switch"),
+                                    onCheckedChange = { enabled ->
+                                        prefs.edit().putBoolean(exceededKey, enabled).apply()
+                                    })
+                            }
+                        }
+
                         // 4. Alerta de Recarga de Saldo (Middle Card)
                         Card(
                             modifier = Modifier.fillMaxWidth().searchAnchor("Alerta de Recarga de Saldo", RoundedCornerShape(4.dp)),
@@ -1548,7 +1590,7 @@ fun SettingsBottomSheet(
                         if (detectedSims.isEmpty()) {
                             Text("Concede el permiso de teléfono para consultar las tarjetas SIM.", style = MaterialTheme.typography.bodySmall)
                         }
-                        detectedSims.forEach { sim ->
+                        detectedSims.filterNot { it.simSlot == 2 && it.isAbsent }.forEach { sim ->
                             Surface(shape = RoundedCornerShape(20.dp), color = settingsCardColor) {
                                 Row(Modifier.fillMaxWidth().padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -3265,6 +3307,7 @@ fun SettingsBottomSheet(
                 }
             }
         }
+        } // SharedTransitionLayout
         } // settingsContent
         R192AdaptivePanes(Modifier.fillMaxWidth().weight(1f),
             primary = {
@@ -3482,6 +3525,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Alerts, "Segunda Alerta de Vencimiento", "refuerzo"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Umbral de Plan", "consumo porcentaje datos megas"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Consumo Diario", "límite"),
+    SettingsSearchEntry(SettingsCategory.Alerts, "Límite diario superado", "no mostrar más silenciar reactivar notificaciones repetidas"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Alerta de Recarga de Saldo", "avisar saldo"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Umbral de Datos Bajos", "megas saldo restante"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Sincronización en Segundo Plano", "frecuencia verificación"),

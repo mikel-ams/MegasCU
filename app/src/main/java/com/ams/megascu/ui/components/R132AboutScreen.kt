@@ -1,6 +1,14 @@
 package com.ams.megascu.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.Color
 import android.content.Context
 import android.content.Intent
@@ -89,9 +97,9 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     } else {
     Scaffold(modifier = Modifier.fillMaxSize().r15DestinationInput(destinationActive), containerColor = colors.r133Page,
         contentColor = pageForeground,
-        topBar = { TopAppBar(title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.r133Page,
-                scrolledContainerColor = colors.r133Page, titleContentColor = pageForeground,
+        topBar = { TopAppBar(modifier = Modifier.r28ProgressiveHeader(aboutScroll), title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent, titleContentColor = pageForeground,
                 navigationIconContentColor = pageForeground),
             navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") } }) }) { insets ->
         val intro: @Composable () -> Unit = {
@@ -107,7 +115,11 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             scaleY = scaleX
                             rotationZ = -18f * (1f - t)
                             alpha = t
-                        }) { AnimatedAboutLogo(playAnimation = false, isSuperSaiyan = superSaiyan, staticEntry = true) }
+                        }) {
+                            R28RotatingCookie(112.dp, colors.primaryContainer, destinationActive && !showDonations) {
+                                AnimatedAboutLogo(playAnimation = false, isSuperSaiyan = superSaiyan, staticEntry = true)
+                            }
+                        }
                         if (superSaiyan) Text("SÚPER SAYAYIN 8-BIT", color = r133ReadableForeground(colors.r16AboutApp, colors.primary), style = MaterialTheme.typography.labelMedium)
                         Text("MegasCU", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                         Text(stringResource(R.string.app_subtitle), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
@@ -137,12 +149,14 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 }
                 R132AboutCard(containerOverride = colors.r16AboutDeveloper) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Image(
-                            painter = painterResource(R.drawable.app_movil_shop),
-                            contentDescription = "App Móvil Shop",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(112.dp).clip(CircleShape)
-                        )
+                        R28RotatingCookie(132.dp, colors.secondaryContainer, destinationActive && !showDonations) {
+                            Image(
+                                painter = painterResource(R.drawable.app_movil_shop),
+                                contentDescription = "App Móvil Shop",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(100.dp).clip(CircleShape)
+                            )
+                        }
                         Text("DESARROLLADO Y DISEÑADO POR", style = MaterialTheme.typography.labelMedium,
                             color = r133ReadableForeground(colors.r16AboutDeveloper, colors.onSurfaceVariant))
                         Text("App Móvil Shop", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -171,7 +185,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 }
         }
         R192AdaptivePanes(Modifier.fillMaxSize().padding(insets),
-            primary = { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { intro() } },
+            primary = { Column(Modifier.fillMaxSize().verticalScroll(aboutScroll).padding(20.dp)) { intro() } },
             secondary = {
                 if (showDonations && destinationActive) R132DonationSheet(repo, onDismiss = { showDonations = false }, embedded = true)
                 else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { support() }
@@ -253,12 +267,17 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
             .padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(72.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = colors.onPrimary, modifier = Modifier.size(34.dp)) } }
+                    R28RotatingCookie(80.dp, colors.primary, selected == null) {
+                        Icon(Icons.Rounded.Favorite, null, tint = colors.onPrimary, modifier = Modifier.size(34.dp))
+                    }
                     Text("Gracias por usar MegasCU", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                     Text("MegasCU es un proyecto hecho para facilitar el día a día de quienes usamos Cubacel. Si te resulta útil, puedes apoyar su desarrollo con una pequeña donación en CUP. Cada aporte cuenta, y seguir usando y compartiendo la app también ayuda.")
                 }
             }
-            Surface(onClick = { openR132Link(context, repo) }, shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            val starInteraction = remember { MutableInteractionSource() }
+            Surface(onClick = { openR132Link(context, repo) }, interactionSource = starInteraction,
+                shape = rememberExpressiveMorphShape(24.dp, 12.dp, starInteraction),
+                color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Rounded.Star, null, tint = colors.primary, modifier = Modifier.size(32.dp))
                     Column(Modifier.weight(1f)) { Text("Dale una estrella en GitHub", fontWeight = FontWeight.Bold); Text("Es gratis y ayuda a que más personas conozcan MegasCU.", style = MaterialTheme.typography.bodySmall) }
@@ -298,7 +317,7 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
     selected?.let { amount ->
         R21AlertDialog(onDismissRequest = { selected = null }, title = { Text("Apoyar con $amount CUP") },
             text = { Text("Se abrirá Transfermóvil. Comprueba los datos del destinatario y el importe antes de confirmar en esa aplicación. Si no tienes los datos de donación, consulta al desarrollador por sus canales oficiales.") },
-            confirmButton = { Button(onClick = { selected = null; PurchaseAlertHelper.launchTransfermovil(context) }) { Text("Abrir Transfermóvil") } },
+            confirmButton = { ExpressiveButton(onClick = { selected = null; PurchaseAlertHelper.launchTransfermovil(context) }) { Text("Abrir Transfermóvil") } },
             dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancelar") } })
     }
 }
@@ -307,7 +326,9 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
 private fun R132DonationOption(amount: Int, label: String, icon: ImageVector, featured: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val container = if (featured) colors.primaryContainer else colors.r133Card
-    Surface(onClick = onClick, modifier = modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(24.dp),
+    val interaction = remember { MutableInteractionSource() }
+    Surface(onClick = onClick, interactionSource = interaction, modifier = modifier.heightIn(min = 112.dp),
+        shape = rememberExpressiveMorphShape(if (featured) 30.dp else 24.dp, 12.dp, interaction),
         color = container, contentColor = r133ReadableForeground(container, if (featured) colors.onPrimaryContainer else colors.onSurface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, tint = r133ReadableForeground(container, colors.primary), modifier = Modifier.size(28.dp))
@@ -316,6 +337,37 @@ private fun R132DonationOption(amount: Int, label: String, icon: ImageVector, fe
             if (!featured) Spacer(Modifier.weight(1f))
             Text("$amount CUP", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
         }
+    }
+}
+
+/** Finite rotation on entry; the image/glyph stays upright and no animation runs off-screen. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun R28RotatingCookie(size: androidx.compose.ui.unit.Dp, color: Color, active: Boolean,
+    content: @Composable () -> Unit) {
+    val shape = MaterialShapes.Cookie9Sided.toShape()
+    val motion = LocalMotionPolicy.current
+    val owner = LocalLifecycleOwner.current
+    val rotation = remember { Animatable(0f) }
+    var played by remember { mutableStateOf(false) }
+    LaunchedEffect(active, motion.loopsEnabled, owner) {
+        if (!active || !motion.loopsEnabled || played) {
+            rotation.snapTo(0f)
+            return@LaunchedEffect
+        }
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (!played) {
+                rotation.animateTo(360f, tween(2400, easing = LinearEasing))
+                played = true
+                rotation.snapTo(0f)
+            }
+        }
+    }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize()
+            .graphicsLayer { rotationZ = if (active && motion.loopsEnabled) rotation.value else 0f }
+            .background(color, shape))
+        content()
     }
 }
 

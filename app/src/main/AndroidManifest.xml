@@ -148,5 +148,6 @@
                 android:resource="@xml/widget_chart_info_2x1" />
         </receiver>
 
+        <receiver android:name=".service.DailyExceededMuteReceiver" android:exported="false" />
     </application>
 </manifest>

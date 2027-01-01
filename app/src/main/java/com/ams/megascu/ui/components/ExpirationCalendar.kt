@@ -227,7 +227,7 @@ private fun ExpirationCalendarSheet(
     )
     var direction by remember { mutableIntStateOf(1) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val cellHeight = (18.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale + 18.dp).coerceAtLeast(50.dp)
+    val cellHeight = (32.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale + 14.dp).coerceAtLeast(52.dp)
     val haptic = LocalHapticFeedback.current
 
     fun moveTo(target: YearMonth) {
@@ -496,16 +496,17 @@ private fun CalendarDayCell(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val radius by animateDpAsState(
-        if (pressed) 12.dp else if (selectedDate) 26.dp else 12.dp,
-        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        if (pressed) 12.dp else if (selectedDate) 26.dp else if (today) 20.dp else 12.dp,
+        if (LocalMotionPolicy.current.loopsEnabled) MaterialTheme.motionScheme.defaultSpatialSpec() else androidx.compose.animation.core.snap(),
         label = "calendarDayRadius"
     )
     val shape = RoundedCornerShape(radius)
     val background by animateColorAsState(
-        if (selectedDate) colors.primary else colors.surfaceContainerHigh,
+        if (selectedDate) colors.primary else if (today) colors.primaryContainer else colors.surfaceContainerHigh,
+        animationSpec = if (LocalMotionPolicy.current.loopsEnabled) MaterialTheme.motionScheme.fastEffectsSpec() else androidx.compose.animation.core.snap(),
         label = "calendarDayColor"
     )
-    val foreground = if (selectedDate) colors.onPrimary else colors.onSurface
+    val foreground = if (selectedDate) colors.onPrimary else if (today) colors.onPrimaryContainer else colors.onSurface
     val description = events.joinToString { "${it.type.label}, ${it.certainty.label}" }
     Box(
         modifier.pressScale(0.94f, source)
@@ -528,6 +529,8 @@ private fun CalendarDayCell(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(date.dayOfMonth.toString(), color = foreground, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (today) Text("HOY", color = foreground, style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold, maxLines = 1)
             if (events.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     val maxDots = if (events.size > 3) 2 else 3

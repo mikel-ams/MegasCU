@@ -82,14 +82,13 @@ fun GuideBottomSheet(
                 .align(Alignment.CenterHorizontally)
                 .navigationBarsPadding()
         ) {
+            val scrollState = rememberScrollState()
             ExpressiveSheetHeader(
                 "Consejos y Guía Útil",
                 Icons.AutoMirrored.Rounded.HelpOutline,
-                Modifier.padding(horizontal = 20.dp),
+                Modifier.r28ProgressiveHeader(scrollState).padding(horizontal = 20.dp),
                 subtitle = "Descubre cómo aprovechar MegasCU"
             )
-
-            val scrollState = rememberScrollState()
 
             Box(
                 modifier = Modifier
