@@ -29,10 +29,11 @@ internal object R30WelcomeMotion {
 
 /** A single native shape clips the incoming live screen, then is removed when settled. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-internal class R30WelcomeRevealShape(private val origin: Rect, private val progress: Float) : Shape {
-    private companion object {
-        val cookie = MaterialShapes.Cookie9Sided.toShape()
-    }
+internal class R30WelcomeRevealShape(
+    private val origin: Rect,
+    private val progress: Float,
+    private val cookie: Shape
+) : Shape {
 
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         if (progress >= 1f) return Outline.Rectangle(Rect(Offset.Zero, size))

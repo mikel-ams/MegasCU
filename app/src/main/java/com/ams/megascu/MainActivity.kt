@@ -258,6 +258,7 @@ class MainActivity : FragmentActivity() {
                     R21BackdropHost(disabled = viewModel.disableBlurEffects.collectAsStateWithLifecycle().value, modifier = Modifier.fillMaxSize()) {
                         val appState = if (needsAppUnlock) 2 else if (!onboardingComplete) 0 else 1
                         val appMotion = LocalMotionPolicy.current.loopsEnabled
+                        val welcomeCookieShape = MaterialShapes.Cookie9Sided.toShape()
                         LaunchedEffect(appState) {
                             if (appState != 1) welcomeRevealOrigin = null
                         }
@@ -298,7 +299,7 @@ class MainActivity : FragmentActivity() {
                                 .r15DestinationInput(ready || (!appMotion && state == appState))
                                 .graphicsLayer {
                                     if (incomingOrigin != null && revealProgress < 1f) {
-                                        shape = R30WelcomeRevealShape(incomingOrigin, revealProgress)
+                                        shape = R30WelcomeRevealShape(incomingOrigin, revealProgress, welcomeCookieShape)
                                         clip = true
                                         alpha = (revealProgress * 8f).coerceIn(0f, 1f)
                                     } else {

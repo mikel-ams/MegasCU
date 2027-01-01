@@ -147,7 +147,7 @@ internal fun R132FinishCookie(active: Boolean, modifier: Modifier = Modifier) {
         }
     }
     val colors = MaterialTheme.colorScheme
-    val cookie = remember { MaterialShapes.Cookie9Sided.toShape() }
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
     Box(modifier.size(76.dp), contentAlignment = Alignment.Center) {
         Surface(modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = phase.floatValue },
             shape = cookie, color = colors.primary, shadowElevation = 4.dp) {}
