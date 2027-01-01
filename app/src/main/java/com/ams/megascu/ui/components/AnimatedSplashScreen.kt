@@ -30,7 +30,7 @@ fun AnimatedSplashScreen(
     nameModifier: Modifier = Modifier,
     onAnimationFinished: () -> Unit
 ) {
-    val reduceMotion = LocalMotionPolicy.current.reduceMotion
+    val reduceMotion = !LocalMotionPolicy.current.loopsEnabled
     val shieldScale = remember { Animatable(0f) }
     val bar1Alpha = remember { Animatable(0f) }
     val bar2Alpha = remember { Animatable(0f) }
@@ -44,27 +44,17 @@ fun AnimatedSplashScreen(
             onAnimationFinished()
             return@LaunchedEffect
         }
-        // Espera inicial acelerada a 1.5x (500ms / 1.5 = 333ms)
-        delay(333)
-
-        // 1. Escudo aparece con rebote (acelerado 1.5x)
-        shieldScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium * 1.5f
-            )
-        )
-        
-        // 2. Barras de señal se encienden progresivamente (50ms / 1.5 = 33ms)
-        val barAnimationSpec = tween<Float>(durationMillis = 33, easing = LinearEasing)
-        bar1Alpha.animateTo(1f, animationSpec = barAnimationSpec)
-        bar2Alpha.animateTo(1f, animationSpec = barAnimationSpec)
-        bar3Alpha.animateTo(1f, animationSpec = barAnimationSpec)
-        bar4Alpha.animateTo(1f, animationSpec = barAnimationSpec)
-        
-        // Espera final acelerada (200ms / 1.5 = 133ms)
-        delay(133) 
+        delay(250)
+        // Rebote acotado para sincronizar el encendido de las cuatro barras.
+        shieldScale.animateTo(1f, keyframes {
+            durationMillis = 550
+            0f at 0 using FastOutSlowInEasing
+            1.08f at 330 using FastOutSlowInEasing
+            .98f at 465 using FastOutSlowInEasing
+        })
+        val signal = tween<Float>(100, easing = LinearEasing)
+        listOf(bar1Alpha, bar2Alpha, bar3Alpha, bar4Alpha).forEach { it.animateTo(1f, signal) }
+        delay(250)
         onAnimationFinished()
     }
 
@@ -136,7 +126,7 @@ fun AnimatedSplashScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 64.dp)
                 .then(nameModifier)
-                .alpha(shieldScale.value)
+                .alpha(shieldScale.value.coerceIn(0f, 1f))
         )
     }
 }

@@ -1,7 +1,10 @@
 package com.ams.megascu.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -83,6 +86,9 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     LaunchedEffect(pressed) { if (pressed && !superSaiyan) { delay(3000); superSaiyan = true } }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
     val aboutScroll = rememberScrollState()
+    val appPhase = rememberSaveable { mutableFloatStateOf(0f) }
+    val developerPhase = rememberSaveable { mutableFloatStateOf(0f) }
+    val heartPhase = rememberSaveable { mutableFloatStateOf(0f) }
     BackHandler(enabled = active && !showLicenses && !showDonations, onBack = onDismiss)
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
     AnimatedContent(
@@ -97,7 +103,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     } else {
     Scaffold(modifier = Modifier.fillMaxSize().r15DestinationInput(destinationActive), containerColor = colors.r133Page,
         contentColor = pageForeground,
-        topBar = { TopAppBar(modifier = Modifier.r28ProgressiveHeader(aboutScroll), title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
+        topBar = { TopAppBar(title = { Text("Acerca de", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
                 scrolledContainerColor = Color.Transparent, titleContentColor = pageForeground,
                 navigationIconContentColor = pageForeground),
@@ -116,7 +122,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                             rotationZ = -18f * (1f - t)
                             alpha = t
                         }) {
-                            R28RotatingCookie(112.dp, colors.primaryContainer, destinationActive && !showDonations) {
+                            R28RotatingCookie(112.dp, colors.primaryContainer, appPhase, destinationActive && !showDonations) {
                                 AnimatedAboutLogo(playAnimation = false, isSuperSaiyan = superSaiyan, staticEntry = true)
                             }
                         }
@@ -149,7 +155,7 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 }
                 R132AboutCard(containerOverride = colors.r16AboutDeveloper) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        R28RotatingCookie(132.dp, colors.secondaryContainer, destinationActive && !showDonations) {
+                        R28RotatingCookie(132.dp, Color(0xFFF4DCBD), developerPhase, destinationActive && !showDonations) {
                             Image(
                                 painter = painterResource(R.drawable.app_movil_shop),
                                 contentDescription = "App Móvil Shop",
@@ -185,15 +191,18 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
                 }
         }
         R192AdaptivePanes(Modifier.fillMaxSize().padding(insets),
-            primary = { Column(Modifier.fillMaxSize().verticalScroll(aboutScroll).padding(20.dp)) { intro() } },
+            primary = { Column(Modifier.fillMaxSize().r15AlphaEdges(aboutScroll).verticalScroll(aboutScroll).padding(20.dp)) { intro() } },
             secondary = {
-                if (showDonations && destinationActive) R132DonationSheet(repo, onDismiss = { showDonations = false }, embedded = true)
-                else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { support() }
+                if (showDonations && destinationActive) R132DonationSheet(repo, heartPhase, onDismiss = { showDonations = false }, embedded = true)
+                else {
+                    val supportScroll = rememberScrollState()
+                    Column(Modifier.fillMaxSize().r15AlphaEdges(supportScroll).verticalScroll(supportScroll).padding(20.dp)) { support() }
+                }
             },
             compact = {
                 Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().r15AlphaEdges(aboutScroll).verticalScroll(aboutScroll).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) { intro(); support() }
-                if (showDonations && destinationActive) R132DonationSheet(repo, onDismiss = { showDonations = false })
+                if (showDonations && destinationActive) R132DonationSheet(repo, heartPhase, onDismiss = { showDonations = false })
             })
     }
     }
@@ -254,7 +263,7 @@ private fun R132SupportRow(icon: ImageVector, label: String, index: Int, onClick
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boolean = false) {
+private fun R132DonationSheet(repo: String, heartPhase: MutableFloatState, onDismiss: () -> Unit, embedded: Boolean = false) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -267,7 +276,7 @@ private fun R132DonationSheet(repo: String, onDismiss: () -> Unit, embedded: Boo
             .padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    R28RotatingCookie(80.dp, colors.primary, selected == null) {
+                    R28RotatingCookie(80.dp, colors.primary, heartPhase, selected == null) {
                         Icon(Icons.Rounded.Favorite, null, tint = colors.onPrimary, modifier = Modifier.size(34.dp))
                     }
                     Text("Gracias por usar MegasCU", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
@@ -340,32 +349,30 @@ private fun R132DonationOption(amount: Int, label: String, icon: ImageVector, fe
     }
 }
 
-/** Finite rotation on entry; the image/glyph stays upright and no animation runs off-screen. */
+/** Only the backing shape turns. Preserve its phase while a modal obscures it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun R28RotatingCookie(size: androidx.compose.ui.unit.Dp, color: Color, active: Boolean,
+private fun R28RotatingCookie(size: androidx.compose.ui.unit.Dp, color: Color, phase: MutableFloatState, active: Boolean,
     content: @Composable () -> Unit) {
     val shape = MaterialShapes.Cookie9Sided.toShape()
     val motion = LocalMotionPolicy.current
     val owner = LocalLifecycleOwner.current
-    val rotation = remember { Animatable(0f) }
-    var played by remember { mutableStateOf(false) }
-    LaunchedEffect(active, motion.loopsEnabled, owner) {
-        if (!active || !motion.loopsEnabled || played) {
-            rotation.snapTo(0f)
-            return@LaunchedEffect
-        }
+    var visible by remember { mutableStateOf(false) }
+    val running = active && visible && motion.loopsEnabled
+    LaunchedEffect(running, owner) {
+        if (!running) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (!played) {
-                rotation.animateTo(360f, tween(2400, easing = LinearEasing))
-                played = true
-                rotation.snapTo(0f)
-            }
+            val start = phase.floatValue
+            animate(start, start + 360f,
+                animationSpec = infiniteRepeatable(tween<Float>(12_000, easing = LinearEasing))
+            ) { angle, _ -> phase.floatValue = angle % 360f }
         }
     }
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).onGloballyPositioned { coordinates ->
+        visible = !coordinates.boundsInWindow().isEmpty
+    }, contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize()
-            .graphicsLayer { rotationZ = if (active && motion.loopsEnabled) rotation.value else 0f }
+            .graphicsLayer { rotationZ = phase.floatValue }
             .background(color, shape))
         content()
     }

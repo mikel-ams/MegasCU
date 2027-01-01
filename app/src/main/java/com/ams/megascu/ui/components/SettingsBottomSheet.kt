@@ -3,6 +3,8 @@ package com.ams.megascu.ui.components
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -548,23 +550,6 @@ fun SettingsBottomSheet(
             val categoryScroll = SettingsCategory.entries.map { destination ->
                 androidx.compose.runtime.key(destination) { rememberScrollState() }
             }
-            navigationTransition.AnimatedContent(
-                modifier = Modifier.fillMaxWidth().clipToBounds(),
-                transitionSpec = {
-                    if (!motion.loopsEnabled) EnterTransition.None togetherWith ExitTransition.None
-                    else r16SharedAxisX(forward = targetState != null)
-                }
-            ) { page ->
-                val headerCategory = SettingsCategory.entries.firstOrNull { it.name == page }
-                ExpressiveSheetHeader(
-                    title = headerCategory?.label ?: "Configuración",
-                    icon = Icons.Rounded.Settings,
-                    modifier = Modifier.r28ProgressiveHeader(headerCategory?.let { categoryScroll[it.ordinal] } ?: rootScroll)
-                        .padding(horizontal = 20.dp).settingsPageInput(page == categoryName),
-                    onBack = if (headerCategory != null) backFromSheet else null
-                )
-            }
-
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 navigationTransition.AnimatedContent(
                     modifier = Modifier.fillMaxSize().clipToBounds(),
@@ -590,13 +575,33 @@ fun SettingsBottomSheet(
                             onReached = { requestedRow = null },
                             onHighlight = { highlightedRow = it }
                         )
+                    @Composable
+                    fun part(item: SettingsCategory, role: String): Modifier =
+                        if (searching || !motion.loopsEnabled || item == SettingsCategory.Security) Modifier
+                        else Modifier.r28CategoryBounds(categorySharedScope, "${item.name}-$role", pageVisibility)
+
+                    // The heading and body travel in one container. Only the body scrolls.
                     Column(
-                        modifier = (if (category != null && !searching)
-                            Modifier.r28CategoryBounds(categorySharedScope, category.name, pageVisibility)
-                            else Modifier)
-                            .fillMaxSize()
-                            .background(settingsPageColor)
-                            .settingsPageInput(activePage)
+                        (if (category == null) Modifier else part(category, "page"))
+                            .fillMaxSize().background(settingsPageColor).settingsPageInput(activePage)
+                    ) {
+                        if (category == null) {
+                            ExpressiveSheetHeader("Configuración", Icons.Rounded.Settings, Modifier.padding(horizontal = 20.dp))
+                        } else {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                IconButton(onClick = backFromSheet, modifier = part(category, "back")) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás")
+                                }
+                                Icon(category.icon, null, part(category, "icon").size(26.dp),
+                                    tint = MaterialTheme.colorScheme.primary)
+                                Text(category.label, part(category, "title").weight(1f).semantics { heading() },
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f)
                             .r15AlphaEdges(scrollState)
                             .verticalScroll(scrollState)
                             .padding(horizontal = 20.dp),
@@ -627,7 +632,9 @@ fun SettingsBottomSheet(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(1f).r28SettingsReveal({ settingsRevealProgress }, 1)
-                                    .r28CategoryBounds(categorySharedScope, SettingsCategory.Appearance.name, pageVisibility),
+                                    .then(part(SettingsCategory.Appearance, "page")),
+                                iconModifier = part(SettingsCategory.Appearance, "icon"),
+                                titleModifier = part(SettingsCategory.Appearance, "title"),
                                 onClick = { openCategory(SettingsCategory.Appearance) }
                             )
                             SettingsQuickAccessCard(
@@ -637,7 +644,9 @@ fun SettingsBottomSheet(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(1f).r28SettingsReveal({ settingsRevealProgress }, 1)
-                                    .r28CategoryBounds(categorySharedScope, SettingsCategory.Alerts.name, pageVisibility),
+                                    .then(part(SettingsCategory.Alerts, "page")),
+                                iconModifier = part(SettingsCategory.Alerts, "icon"),
+                                titleModifier = part(SettingsCategory.Alerts, "title"),
                                 onClick = { openCategory(SettingsCategory.Alerts) }
                             )
                         }
@@ -789,7 +798,7 @@ fun SettingsBottomSheet(
                                     Surface(
                                         onClick = { openCategory(item) },
                                         modifier = Modifier.r28SettingsReveal({ settingsRevealProgress }, 3 + index)
-                                            .r28CategoryBounds(categorySharedScope, item.name, pageVisibility),
+                                            .then(part(item, "page")),
                                         shape = RoundedCornerShape(top, top, bottom, bottom),
                                         color = settingsCardColor,
                                         contentColor = MaterialTheme.colorScheme.onSurface
@@ -797,12 +806,12 @@ fun SettingsBottomSheet(
                                         Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                            Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = part(item, "icon").size(24.dp))
                                             Column(Modifier.weight(1f)) {
-                                                Text(item.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                Text(item.label, part(item, "title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                 Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
-                                            Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = part(item, "back").size(18.dp))
                                         }
                                     }
                                 }
@@ -3231,11 +3240,11 @@ fun SettingsBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-        }
+                    } // scrolling body
+                    } // page
                 }
-
-    }
-}
+            }
+        }
             if (searching || searchProgress > 0f) {
                 R16SearchTransform(
                     progress = searchProgress,
@@ -3388,6 +3397,8 @@ private fun SettingsQuickAccessCard(
     icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
+    iconModifier: Modifier,
+    titleModifier: Modifier,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -3405,8 +3416,8 @@ private fun SettingsQuickAccessCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
         ) {
-            Icon(icon, null, modifier = Modifier.size(26.dp), tint = contentColor)
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+            Icon(icon, null, modifier = iconModifier.size(26.dp), tint = contentColor)
+            Text(title, titleModifier, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                 color = contentColor, textAlign = TextAlign.Center)
             Text(description, style = MaterialTheme.typography.bodySmall, color = contentColor,
                 textAlign = TextAlign.Center)

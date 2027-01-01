@@ -13,9 +13,9 @@
   <a href="https://github.com/mikel-ams/MegasCU/releases/latest">
     <img src="https://img.shields.io/badge/Versi%C3%B3n_p%C3%BAblica-0.11.1-5B21B6?style=for-the-badge&logo=android&logoColor=white" alt="Última versión pública 0.11.1" />
   </a>
-  <img src="https://img.shields.io/github/downloads/mikel-ams/MegasCU/total?label=Descargas%20totales&color=6D28D9&logo=github" alt="Descargas acumuladas en GitHub" />
-  <img src="https://img.shields.io/badge/Android-11%20o%20superior-3DDC84?logo=android&logoColor=white" alt="Android 11 o superior" />
-  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/mikel-ams/MegasCU?color=7C3AED" alt="Licencia" /></a>
+  <img src="https://img.shields.io/github/downloads/mikel-ams/MegasCU/total?style=for-the-badge&label=Descargas%20totales&color=6D28D9&logo=github" alt="Descargas acumuladas en GitHub" />
+  <img src="https://img.shields.io/badge/Android-11%20o%20superior-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 11 o superior" />
+  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/mikel-ams/MegasCU?style=for-the-badge&color=7C3AED" alt="Licencia" /></a>
 </p>
 
 <p align="center">

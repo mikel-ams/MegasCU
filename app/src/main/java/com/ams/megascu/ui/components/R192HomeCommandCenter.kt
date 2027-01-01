@@ -69,7 +69,7 @@ internal fun R192HomeCommandCenter(
                 refreshContainer {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        topBar = { CompositionLocalProvider(LocalR28HeaderScroll provides supervisionScroll) { top() } },
+                        topBar = { top() },
                         containerColor = MaterialTheme.colorScheme.background
                     ) { padding ->
                         Column(
@@ -98,7 +98,6 @@ internal fun R192HomeCommandCenter(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         TopAppBar(
-                            modifier = Modifier.r28ProgressiveHeader(operationsScroll),
                             title = { Text(if (simple) "Acciones rápidas" else "Operaciones",
                                 style = MaterialTheme.typography.titleLarge) },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -150,7 +149,7 @@ internal fun R192HomeCommandCenter(
                 refreshContainer {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        topBar = { CompositionLocalProvider(LocalR28HeaderScroll provides (if (simple) compactSimpleScroll else compactExpertScroll)) { top() } },
+                        topBar = { top() },
                         bottomBar = { if (!simple) bottom() },
                         floatingActionButton = { if (simple) fab() },
                         containerColor = MaterialTheme.colorScheme.background
@@ -158,9 +157,10 @@ internal fun R192HomeCommandCenter(
                         Box(Modifier.fillMaxSize().hideFromGuidedCoach(), contentAlignment = Alignment.TopCenter) {
                             Column(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
                                 if (simple) {
-                                    Column(Modifier.fillMaxSize().verticalScroll(compactSimpleScroll)
+                                    Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
+                                        .r15AlphaEdges(compactSimpleScroll).verticalScroll(compactSimpleScroll)
                                         .padding(horizontal = 16.dp)
-                                        .padding(top = padding.calculateTopPadding() + 8.dp,
+                                        .padding(top = 8.dp,
                                             bottom = padding.calculateBottomPadding() + 24.dp)) {
                                         resource()
                                         progress()

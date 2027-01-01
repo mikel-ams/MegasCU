@@ -360,7 +360,7 @@ class MainActivity : FragmentActivity() {
                         androidx.compose.animation.AnimatedVisibility(
                             visibleState = splashTransition,
                             enter = fadeIn(animationSpec = tween(200)),
-                            exit = fadeOut(animationSpec = tween(300)),
+                            exit = if (LocalMotionPolicy.current.loopsEnabled) fadeOut(tween(StartupTravelMs)) else ExitTransition.None,
                             modifier = Modifier.fillMaxSize()
                         ) {
                             com.ams.megascu.ui.components.AnimatedSplashScreen(
@@ -890,7 +890,7 @@ fun MegasMainApp(
                     var isMegasBold by remember { mutableStateOf(false) }
 
                     TopAppBar(
-                        modifier = Modifier.hideFromGuidedCoach().r28ProgressiveHeader(LocalR28HeaderScroll.current),
+                        modifier = Modifier.hideFromGuidedCoach(),
                         title = {
                             AnimatedVisibility(
                                 visible = !LocalStartupSplashVisible.current,

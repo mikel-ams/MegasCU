@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 
+internal const val StartupTravelMs = 350
 internal val LocalStartupSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
 internal val LocalStartupSplashVisible = compositionLocalOf { false }
 
@@ -16,7 +17,9 @@ internal val LocalStartupSplashVisible = compositionLocalOf { false }
 internal fun Modifier.startupSharedBounds(key: String, visibility: AnimatedVisibilityScope): Modifier {
     val scope = LocalStartupSharedScope.current ?: return this
     return with(scope) {
-        this@startupSharedBounds.sharedBounds(rememberSharedContentState(key), animatedVisibilityScope = visibility)
+        this@startupSharedBounds.sharedBounds(rememberSharedContentState(key), animatedVisibilityScope = visibility,
+            boundsTransform = { _, _ -> androidx.compose.animation.core.tween(StartupTravelMs) }
+        )
     }
 }
 
@@ -24,6 +27,8 @@ internal fun Modifier.startupSharedBounds(key: String, visibility: AnimatedVisib
 internal fun Modifier.r28CategoryBounds(scope: SharedTransitionScope, key: String, visibility: AnimatedVisibilityScope): Modifier {
     if (!LocalMotionPolicy.current.loopsEnabled) return this
     return with(scope) {
-        this@r28CategoryBounds.sharedBounds(rememberSharedContentState("settings-$key"), animatedVisibilityScope = visibility)
+        this@r28CategoryBounds.sharedBounds(rememberSharedContentState("settings-$key"), animatedVisibilityScope = visibility,
+            boundsTransform = { _, _ -> androidx.compose.animation.core.tween(StartupTravelMs) }
+        )
     }
 }

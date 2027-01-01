@@ -47,7 +47,7 @@ internal fun Modifier.r15AlphaEdges(top: Float, bottom: Float, distance: Dp = R1
         val edge = distance.toPx().coerceAtLeast(0f).coerceAtMost(size.height / 2f)
         if (edge > 0f && topAlpha > 0f) {
             drawRect(
-                brush = Brush.verticalGradient(listOf(Color.Black.copy(alpha = topAlpha), Color.Transparent), 0f, edge),
+                brush = Brush.verticalGradient(listOf(Color.Black.copy(alpha = topAlpha), Color.Black.copy(alpha = topAlpha * .32f), Color.Transparent), 0f, edge),
                 size = Size(size.width, edge),
                 blendMode = BlendMode.DstOut
             )
@@ -55,7 +55,7 @@ internal fun Modifier.r15AlphaEdges(top: Float, bottom: Float, distance: Dp = R1
         if (edge > 0f && bottomAlpha > 0f) {
             val start = size.height - edge
             drawRect(
-                brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = bottomAlpha)), start, size.height),
+                brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = bottomAlpha * .32f), Color.Black.copy(alpha = bottomAlpha)), start, size.height),
                 topLeft = Offset(0f, start),
                 size = Size(size.width, edge),
                 blendMode = BlendMode.DstOut

@@ -86,7 +86,7 @@ fun GuideBottomSheet(
             ExpressiveSheetHeader(
                 "Consejos y Guía Útil",
                 Icons.AutoMirrored.Rounded.HelpOutline,
-                Modifier.r28ProgressiveHeader(scrollState).padding(horizontal = 20.dp),
+                Modifier.padding(horizontal = 20.dp),
                 subtitle = "Descubre cómo aprovechar MegasCU"
             )
 

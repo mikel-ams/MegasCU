@@ -260,7 +260,7 @@ fun PlanesBottomSheet(
         ) {
             val listState = rememberLazyListState()
             ExpressiveSheetHeader("Planes Cubacel", Icons.Rounded.ShoppingCart,
-                modifier = Modifier.r28ProgressiveHeader(listState), subtitle = "Paquetes de datos, llamadas y SMS")
+                subtitle = "Paquetes de datos, llamadas y SMS")
             Spacer(modifier = Modifier.height(12.dp))
             var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(categories.firstOrNull { category -> category.plans.any { it.ussdCode == initialPurchaseCode } }?.title ?: categories.first().title) }
             val density = LocalDensity.current
