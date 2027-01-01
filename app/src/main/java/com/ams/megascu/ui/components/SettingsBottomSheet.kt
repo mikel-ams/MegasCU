@@ -2223,11 +2223,8 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
 
-                                    androidx.compose.foundation.lazy.LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        val interactiveMenus = listOf(
+                                    UssdMenuRow(
+                                        menus = listOf(
                                             "*133#" to "Menú Compra",
                                             "*133*1#" to "Datos Móviles",
                                             "*133*1*1#" to "Tarifa Consumo",
@@ -2236,20 +2233,10 @@ fun SettingsBottomSheet(
                                             "*133*4#" to "Plan Amigos",
                                             "*234#" to "Transf. Saldo",
                                             "*662#" to "Recarga Cupón"
-                                        )
-                                        items(interactiveMenus) { (code, label) ->
-                                            ExpressiveOutlinedButton(
-                                                onClick = {
-                                                    onExecuteConsulta?.invoke(code, label)
-                                                    Toast.makeText(context, "Llamando a $label ($code)...", Toast.LENGTH_SHORT).show()
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                            ) {
-                                                Text("$label ($code)", fontSize = 11.5.sp)
-                                            }
-                                        }
-                                    }
+                                        ),
+                                        onExecuteConsulta = onExecuteConsulta,
+                                        actionLabel = "Llamando"
+                                    )
 
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
@@ -2259,11 +2246,8 @@ fun SettingsBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
 
-                                    androidx.compose.foundation.lazy.LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        val queryMenus = listOf(
+                                    UssdMenuRow(
+                                        menus = listOf(
                                             "*222#" to "Saldo",
                                             "*222*328#" to "Datos LTE",
                                             "*222*266#" to "Bono .cu",
@@ -2271,20 +2255,10 @@ fun SettingsBottomSheet(
                                             "*222*767#" to "SMS",
                                             "*222*732#" to "Bono Int.",
                                             "*222*468#" to "Habilitar Net"
-                                        )
-                                        items(queryMenus) { (code, label) ->
-                                            ExpressiveOutlinedButton(
-                                                onClick = {
-                                                    onExecuteConsulta?.invoke(code, label)
-                                                    Toast.makeText(context, "Consultando $label ($code)...", Toast.LENGTH_SHORT).show()
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                            ) {
-                                                Text("$label ($code)", fontSize = 11.5.sp)
-                                            }
-                                        }
-                                    }
+                                        ),
+                                        onExecuteConsulta = onExecuteConsulta,
+                                        actionLabel = "Consultando"
+                                    )
 
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
@@ -3604,4 +3578,30 @@ private fun Modifier.settingsSearchAnchor(
                     style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
             }
         }
+}
+
+@Composable
+private fun UssdMenuRow(
+    menus: List<Pair<String, String>>,
+    onExecuteConsulta: ((String, String) -> Unit)?,
+    actionLabel: String
+) {
+    val context = LocalContext.current
+    androidx.compose.foundation.lazy.LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        items(menus) { (code, label) ->
+            ExpressiveOutlinedButton(
+                onClick = {
+                    onExecuteConsulta?.invoke(code, label)
+                    Toast.makeText(context, "$actionLabel $label ($code)...", Toast.LENGTH_SHORT).show()
+                },
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text("$label ($code)", fontSize = 11.5.sp)
+            }
+        }
+    }
 }
