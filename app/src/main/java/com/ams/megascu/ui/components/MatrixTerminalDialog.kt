@@ -126,7 +126,7 @@ fun MatrixTerminalDialog(
                 val line = terminalLines[i]
                 val typo = r30AntennaTypo(line)
                 var rendered = 0
-                if (typo != null && !fast) {
+                if (typo != null) {
                     val (prefix, mistake) = typo
                     currentTypingLine = prefix
                     delay(180)
@@ -227,8 +227,8 @@ fun MatrixTerminalDialog(
 
             // --- CUERPO DEL TEXTO (TERMINAL SCROLLABLE) ---
             val scrollState = rememberScrollState()
-            LaunchedEffect(scrollState.maxValue, follow, complete) {
-                if (follow && !complete) scrollState.scrollTo(scrollState.maxValue)
+            LaunchedEffect(scrollState.maxValue) {
+                scrollState.scrollTo(scrollState.maxValue)
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 Column(
@@ -273,7 +273,7 @@ fun MatrixTerminalDialog(
                         ),
                         color = primaryGreen
                     )
-                    if (complete && !showAll && motionEnabled && remainingSeconds > 0) {
+                    if (complete && motionEnabled && remainingSeconds > 0) {
                         Text(
                             text = "${remainingSeconds}s",
                             style = MaterialTheme.typography.titleMedium.copy(
