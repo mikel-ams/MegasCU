@@ -91,7 +91,7 @@ fun MatrixTerminalDialog(
     val complete = typedLines.size == terminalLines.size
     val keySoundPool = remember {
         runCatching {
-            SoundPool.Builder().setMaxStreams(5).setAudioAttributes(
+            SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
             ).build()
@@ -122,50 +122,127 @@ fun MatrixTerminalDialog(
         if (!resumed || complete) return@LaunchedEffect
         try {
             currentTypingLine = ""
+
+            fun playKey() {
+                if (keySoundReady) {
+                    // One quiet, identical key sound; no pitch randomization or layered streams.
+                    keySoundPool?.play(keySoundId, 0.075f, 0.075f, 1, 0, 1.0f)
+                }
+            }
+
+            suspend fun typeHumanCommand(line: String) {
+                val errorAt = if (line.length > 12 && Random.nextFloat() < 0.38f) {
+                    Random.nextInt(5, line.lastIndex)
+                } else null
+                val delayedDiscovery = errorAt != null && Random.nextBoolean()
+                val expected = errorAt?.let { line[it] }
+                val wrong = expected?.let { original ->
+                    if (original.isLetter()) {
+                        val candidates = "abcdefghijklmnopqrstuvwxyz".filterNot { candidate ->
+                            candidate == original.lowercaseChar()
+                        }
+                        val candidate = candidates.random()
+                        if (original.isUpperCase()) candidate.uppercaseChar() else candidate
+                    } else if (original == '-') '_' else original
+                }
+
+                var typed = ""
+                var hesitation = Random.nextInt(5, 10)
+                for (index in line.indices) {
+                    val character = if (index == errorAt) wrong!! else line[index]
+                    typed += character
+                    currentTypingLine = typed
+                    playKey()
+
+                    if (index == errorAt && !delayedDiscovery) {
+                        delay(Random.nextLong(180, 360))
+                        typed = typed.dropLast(1)
+                        currentTypingLine = typed
+                        playKey()
+                        delay(Random.nextLong(90, 150))
+                        typed += line[index]
+                        currentTypingLine = typed
+                        playKey()
+                    } else {
+                        val characterDelay = when {
+                            character in ".,:;!?…" -> Random.nextLong(145, 245)
+                            character == ' ' -> Random.nextLong(65, 125)
+                            else -> Random.nextLong(38, 88)
+                        }
+                        delay(characterDelay)
+                    }
+
+                    hesitation--
+                    if (hesitation <= 0 && index < line.lastIndex) {
+                        if (Random.nextFloat() < 0.62f) delay(Random.nextLong(170, 430))
+                        hesitation = Random.nextInt(5, 11)
+                    }
+                }
+
+                if (delayedDiscovery && errorAt != null) {
+                    // The operator notices only after finishing the command, backs up,
+                    // fixes the typo and re-enters the remaining suffix.
+                    delay(Random.nextLong(520, 950))
+                    val backspaces = line.length - errorAt
+                    repeat(backspaces) {
+                        typed = typed.dropLast(1)
+                        currentTypingLine = typed
+                        playKey()
+                        delay(Random.nextLong(48, 86))
+                    }
+                    delay(Random.nextLong(120, 240))
+                    for (index in errorAt until line.length) {
+                        typed += line[index]
+                        currentTypingLine = typed
+                        playKey()
+                        delay(if (line[index] == ' ') Random.nextLong(60, 100) else Random.nextLong(36, 72))
+                    }
+                }
+            }
+
+            suspend fun printSystemLine(line: String) {
+                if (line.isEmpty()) {
+                    currentTypingLine = ""
+                    return
+                }
+                var rendered = 0
+                while (rendered < line.length) {
+                    val chunk = when {
+                        line.startsWith("[BIOS]") || line.startsWith("[POST]") -> Random.nextInt(5, 10)
+                        line.startsWith("[LOAD]") || line.startsWith("[I/O]") -> Random.nextInt(3, 7)
+                        else -> Random.nextInt(2, 6)
+                    }
+                    rendered = (rendered + chunk).coerceAtMost(line.length)
+                    currentTypingLine = line.take(rendered)
+                    delay(when {
+                        line.startsWith("[BIOS]") || line.startsWith("[POST]") -> Random.nextLong(18, 34)
+                        else -> Random.nextLong(24, 48)
+                    })
+                }
+            }
+
             for (i in typedLines.size until terminalLines.size) {
                 val line = terminalLines[i]
-                val typo = r30AntennaTypo(line)
-                var rendered = 0
-                if (typo != null) {
-                    val (prefix, mistake) = typo
-                    currentTypingLine = prefix
-                    delay(180)
-                    for (character in mistake) {
-                        currentTypingLine += character
-                        if (keySoundReady) keySoundPool?.play(keySoundId, 0.16f, 0.16f, 1, 0, Random.nextFloat() * 0.12f + 0.94f)
-                        delay(Random.nextLong(75, 115))
-                    }
-                    delay(420)
-                    for (n in mistake.length - 1 downTo 0) {
-                        currentTypingLine = prefix + mistake.take(n)
-                        delay(95)
-                    }
-                    rendered = prefix.length
+                currentTypingLine = ""
+                if (line.startsWith("C:\\")) {
+                    typeHumanCommand(line)
+                } else {
+                    printSystemLine(line)
                 }
-                while (rendered < line.length) {
-                    val character = line[rendered]
-                    rendered++
-                    currentTypingLine = line.take(rendered)
-                    if (!character.isWhitespace() && keySoundReady) {
-                        keySoundPool?.play(keySoundId, 0.14f, 0.14f, 1, 0, Random.nextFloat() * 0.12f + 0.94f)
-                    }
-                    val characterDelay = when {
-                        character in ".,:;!?…" -> Random.nextLong(150, 240)
-                        character == ' ' -> Random.nextLong(38, 58)
-                        line.startsWith("[BIOS]") || line.startsWith("[POST]") -> Random.nextLong(55, 85)
-                        else -> Random.nextLong(42, 68)
-                    }
-                    delay(characterDelay)
-                }
+
                 typedLines = typedLines + line
                 currentTypingLine = ""
                 val processPause = when {
-                    line.startsWith("[LOAD]") || line.startsWith("[I/O]") -> Random.nextLong(650, 1050)
-                    line.startsWith("[WARN") || line.startsWith("[ERR") || line.startsWith("[ALERT") -> Random.nextLong(950, 1450)
-                    line.startsWith("[OK]") -> Random.nextLong(260, 420)
-                    line.startsWith("C:\\") -> Random.nextLong(700, 1000)
-                    line.isBlank() -> Random.nextLong(160, 260)
-                    else -> Random.nextLong(280, 480)
+                    line.startsWith("[BIOS]") || line.startsWith("[POST]") -> Random.nextLong(45, 110)
+                    line.startsWith("[INIT]") || line.startsWith("[MODEM]") || line.startsWith("[SEC]") -> Random.nextLong(90, 190)
+                    line.startsWith("[ANTENA]") -> Random.nextLong(220, 420)
+                    line.startsWith("[LOAD]") -> Random.nextLong(180, 380)
+                    line.startsWith("[PROCESS]") || line.startsWith("[I/O]") -> Random.nextLong(420, 850)
+                    line.startsWith("[WARN") || line.startsWith("[ERR") || line.startsWith("[ALERT") -> Random.nextLong(900, 1400)
+                    line.startsWith("[OK]") -> Random.nextLong(100, 220)
+                    line.startsWith("C:\\") -> Random.nextLong(550, 900)
+                    line.isBlank() -> Random.nextLong(100, 190)
+                    else -> Random.nextLong(160, 330)
                 }
                 delay(processPause)
             }
