@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.ams.megascu.BuildConfig
 import com.ams.megascu.ui.theme.SpaceMono
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.random.Random
 
 /**
@@ -58,11 +60,14 @@ fun MatrixTerminalDialog(
     }
 
     var remainingSeconds by remember { mutableIntStateOf(10) }
-    var countdownStarted by remember { mutableStateOf(false) }
 
     val primaryGreen = Color(0xFF00FF66)
     val containerGreen = Color(0xFF081C0E)
-    val loopsEnabled = LocalMotionPolicy.current.loopsEnabled
+    val motionEnabled = LocalMotionPolicy.current.loopsEnabled
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val loopsEnabled = resumed && motionEnabled
 
     // Micro-glitch aleatorio para distorsión CRT
     var glitchShiftX by remember { mutableFloatStateOf(0f) }
@@ -77,195 +82,65 @@ fun MatrixTerminalDialog(
         }
     }
 
-    val terminalLines = remember {
-        listOf(
-            "[BOOT] MegasCU Core Engine v${BuildConfig.VERSION_NAME} ... [OK]",
-            "[INIT] Room DB: megascu.db | USSD Engine: Direct Dial ... [OK]",
-            "[MODEM] LTE/4G Baseband Driver (Cubacel/ETECSA) ... [LOADED]",
-            "[SEC] SMS Interceptor & Balance Parser ... [ACTIVE]",
-            "",
-            "C:\\MS-DOS\\MEGAS> EXEC_ANTENA_E-TCS.EXE --HISTORIC-BOOST --OVERRIDE-TARIFF-2025",
-            "",
-            "[CORE] Escaneando nodos de red y tarifas...",
-            "[SYS_1991] Red analógica AMPS/TDMA inicial...",
-            "[SYS_2003] Migración a GSM 900 MHz...",
-            "[DATA_2014] Activación enlace @nauta.cu...",
-            "[NET_2019] Expansión a 4G/LTE 1800 MHz...",
-            "[SYS_2021] Enlace Pasarela Transfermóvil...",
-            "[ALERT_2025] Detectada Resolución Tarifaria 2025...",
-            "[SEC_OVERRIDE] Inyectando bypass en cuotas y paquetes 2025...",
-            "[OK] Conexión interceptada en repetidor E-TCS.",
-            "",
-            ">>> ¡OVERCLOCK DE RED 4G-LTE ACTIVADO! <<<",
-            "Velocidad aumentada al máximo por 10 segundos.",
-            "¡Aprovecha para consumir tus megas a la velocidad de la luz!"
-        )
-    }
-
+    val terminalLines = remember { r30AntennaArchive(BuildConfig.VERSION_NAME) }
     var typedLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var currentTypingLine by remember { mutableStateOf("") }
-    var activeLineIndex by remember { mutableIntStateOf(0) }
     var showCursor by remember { mutableStateOf(true) }
+    var fast by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
+    var follow by remember { mutableStateOf(true) }
+    val complete = typedLines.size == terminalLines.size
 
-    // Simulación de escritura humana aleatoria con pausas, micro-vacilaciones y autocorrección de errores tipográficos
-    LaunchedEffect(Unit) {
-        // Pausa inicial de 2 segundos al abrir el huevo de pascua
-        delay(2000)
-
-        val toneGen = try {
-            ToneGenerator(AudioManager.STREAM_SYSTEM, 22)
-        } catch (e: Exception) {
-            null
-        }
-        val completed = mutableListOf<String>()
-
-        for (i in terminalLines.indices) {
-            activeLineIndex = i
-            val lineText = terminalLines[i]
-
-            if (lineText.isEmpty()) {
-                completed.add("")
-                typedLines = completed.toList()
-                currentTypingLine = ""
-                delay(120)
-                continue
-            }
-
-            val sb = StringBuilder()
-
-            // 0. Inicio rápido de booteo con datos de la app
-            if (lineText.startsWith("[BOOT]") || lineText.startsWith("[INIT]") || lineText.startsWith("[MODEM]") || (lineText.startsWith("[SEC]") && !lineText.startsWith("[SEC_OVERRIDE]"))) {
-                for (char in lineText) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 5)
-                    delay(Random.nextLong(10, 22))
-                }
-            }
-            // 1. Error de tipeo simulado en la línea de comando MS-DOS
-            else if (lineText.startsWith("C:\\MS-DOS\\MEGAS>")) {
-                val typoPart = "C:\\MS-DOS\\MEGAS> EXEC_ANMTEN"
-                for (char in typoPart) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(Random.nextLong(35, 70))
-                }
-                delay(240) // Pausa de vacilación humana al notar el error
-                // Borrado con Backspace de "MTEN" (4 caracteres)
-                for (b in 0..3) {
-                    sb.deleteAt(sb.length - 1)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 12)
-                    delay(Random.nextLong(55, 95))
-                }
-                delay(150) // Pausa antes de continuar correctamente
-                // Resto de la línea
-                val remaining = lineText.substring("C:\\MS-DOS\\MEGAS> EXEC_AN".length)
-                for (char in remaining) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(Random.nextLong(28, 58))
-                }
-            }
-            // 2. Error de tipeo simulado en la detección del tarifazo 2025
-            else if (lineText.startsWith("[ALERT_2025]")) {
-                val typoPart = "[ALERT_2025] Detectada RESOLUXI"
-                for (char in typoPart) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(Random.nextLong(32, 65))
-                }
-                delay(220) // Pausa de vacilación humana al notar el error
-                // Borrado con Backspace de "XI" (2 caracteres)
-                for (b in 0..1) {
-                    sb.deleteAt(sb.length - 1)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 12)
-                    delay(Random.nextLong(60, 95))
-                }
-                delay(120) // Pausa antes de continuar correctamente
-                // Resto de la línea ("ción Tarifaria 2025...")
-                val remaining = lineText.substring(29)
-                for (char in remaining) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(Random.nextLong(30, 60))
-                }
-            }
-            // 3. Error de tipeo simulado en el bypass de seguridad
-            else if (lineText.startsWith("[SEC_OVERRIDE]")) {
-                val typoPart = "[SEC_OVERRIDE] Inyectando bipass"
-                for (char in typoPart) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(Random.nextLong(30, 65))
-                }
-                delay(200) // Pausa de vacilación humana al notar el error
-                // Borrado con Backspace de "ipass" (5 caracteres)
-                for (b in 0..4) {
-                    sb.deleteAt(sb.length - 1)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 12)
-                    delay(Random.nextLong(50, 85))
-                }
-                delay(130) // Pausa antes de continuar correctamente
-                // Resto de la línea ("ypass en cuotas y paquetes 2025...")
-                val remaining = lineText.substring(27)
-                for (char in remaining) {
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(Random.nextLong(28, 55))
-                }
-            }
-            // Escritura normal con cadencia humana variable
-            else {
-                var charIndex = 0
-                while (charIndex < lineText.length) {
-                    val char = lineText[charIndex]
-                    sb.append(char)
-                    currentTypingLine = sb.toString()
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-
-                    // Retardo realista por carácter
-                    val charDelay = when {
-                        char == '.' || char == '!' || char == '?' || char == ':' -> Random.nextLong(140, 260)
-                        char == ',' || char == ';' -> Random.nextLong(80, 150)
-                        char == ' ' -> Random.nextLong(25, 50)
-                        char.isUpperCase() || char.isDigit() -> Random.nextLong(32, 65)
-                        lineText.startsWith(">>>") -> Random.nextLong(18, 38)
-                        else -> Random.nextLong(28, 55)
-                    }
-
-                    // Micro-pausa de pensamiento humano ocasional cada 20-30 caracteres
-                    if (charIndex > 0 && charIndex % 25 == 0 && Random.nextFloat() < 0.3f) {
-                        delay(Random.nextLong(120, 240))
-                    } else {
-                        delay(charDelay)
-                    }
-
-                    charIndex++
-                }
-            }
-
-            completed.add(lineText)
-            typedLines = completed.toList()
+    // The screen can be read at once, or animated in bounded batches. Resources are
+    // released on cancellation (exit, background, motion policy change or skip).
+    LaunchedEffect(motionEnabled, resumed, showAll) {
+        if (showAll || !motionEnabled) {
+            typedLines = terminalLines
             currentTypingLine = ""
-            delay(Random.nextLong(160, 320)) // Pausa al finalizar cada línea
+            return@LaunchedEffect
         }
-
-        // Iniciar cuenta regresiva de 10 segundos al culminar la terminal
-        countdownStarted = true
-        while (remainingSeconds > 0) {
-            delay(1000)
-            remainingSeconds--
+        if (!resumed || complete) return@LaunchedEffect
+        val toneGen = runCatching { ToneGenerator(AudioManager.STREAM_SYSTEM, 22) }.getOrNull()
+        try {
+            currentTypingLine = ""
+            for (i in typedLines.size until terminalLines.size) {
+                val line = terminalLines[i]
+                val typo = r30AntennaTypo(line)
+                var rendered = 0
+                if (typo != null && !fast) {
+                    val (prefix, mistake) = typo
+                    currentTypingLine = prefix
+                    delay(80)
+                    currentTypingLine = prefix + mistake
+                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
+                    delay(160)
+                    for (n in mistake.length - 1 downTo 0) {
+                        currentTypingLine = prefix + mistake.take(n)
+                        delay(42)
+                    }
+                    rendered = prefix.length
+                }
+                if (line.startsWith("[BOOT]")) toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
+                while (rendered < line.length) {
+                    rendered = (rendered + if (fast) 8 else 2).coerceAtMost(line.length)
+                    currentTypingLine = line.take(rendered)
+                    delay(if (fast) 8L else 22L)
+                }
+                typedLines = typedLines + line
+                currentTypingLine = ""
+                delay(if (fast) 12L else 70L)
+            }
+        } finally {
+            toneGen?.release()
         }
-        toneGen?.release()
+    }
+    LaunchedEffect(complete, resumed, motionEnabled, showAll) {
+        if (complete && resumed && motionEnabled && !showAll) {
+            while (remainingSeconds > 0) {
+                delay(1000)
+                remainingSeconds--
+            }
+        }
     }
 
     // Cursor parpadeante estilo DOS
@@ -287,7 +162,7 @@ fun MatrixTerminalDialog(
             animation = tween(90, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "crtFlickerAlpha"
+        label = "crtFlickerAlpha", enabled = resumed
     )
 
     // Contenedor Full-Screen Nativo dentro de la Activity
@@ -300,7 +175,7 @@ fun MatrixTerminalDialog(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 48.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp).navigationBarsPadding()
                 .graphicsLayer {
                     alpha = crtFlickerAlpha
                     translationX = if (loopsEnabled) glitchShiftX else 0f
@@ -313,8 +188,22 @@ fun MatrixTerminalDialog(
 
             // --- CUERPO DEL TEXTO (TERMINAL SCROLLABLE) ---
             val scrollState = rememberScrollState()
-            LaunchedEffect(typedLines.size, currentTypingLine) {
-                scrollState.animateScrollTo(scrollState.maxValue)
+            LaunchedEffect(scrollState.maxValue, follow, complete) {
+                if (follow && !complete) scrollState.scrollTo(scrollState.maxValue)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { fast = !fast }, enabled = !complete,
+                    modifier = Modifier.weight(1f)) {
+                    Text(if (fast) "1× Normal" else "4× Rápido", color = primaryGreen)
+                }
+                TextButton(onClick = { follow = false; showAll = true }, enabled = !complete,
+                    modifier = Modifier.weight(1f)) {
+                    Text("Ver todo", color = primaryGreen)
+                }
+                TextButton(onClick = { follow = !follow }, enabled = !complete,
+                    modifier = Modifier.weight(1f)) {
+                    Text(if (follow) "Leer" else "Seguir", color = primaryGreen)
+                }
             }
 
             Column(
@@ -328,12 +217,12 @@ fun MatrixTerminalDialog(
                     RenderTerminalLine(line = line, primaryGreen = primaryGreen)
                 }
 
-                if (activeLineIndex < terminalLines.size && currentTypingLine.isNotEmpty()) {
+                if (!complete && currentTypingLine.isNotEmpty()) {
                     RenderTerminalLine(
                         line = currentTypingLine + if (showCursor) "█" else "",
                         primaryGreen = primaryGreen
                     )
-                } else if (activeLineIndex >= terminalLines.size - 1 && currentTypingLine.isEmpty()) {
+                } else if (complete && currentTypingLine.isEmpty()) {
                     if (showCursor) {
                         Text(
                             text = "█",
@@ -363,7 +252,8 @@ fun MatrixTerminalDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (countdownStarted) "ESTADO: 4G-LTE OVERCLOCK" else "ESTADO: EJECUTANDO SCRIPT...",
+                        text = if (complete) "ARCHIVO RESTAURADO · SIMULACIÓN" else "ESTADO: EJECUTANDO SCRIPT...",
+                        modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = SpaceMono,
                             fontWeight = FontWeight.Bold,
@@ -371,7 +261,7 @@ fun MatrixTerminalDialog(
                         ),
                         color = primaryGreen
                     )
-                    if (countdownStarted) {
+                    if (complete && !showAll && motionEnabled && remainingSeconds > 0) {
                         Text(
                             text = "${remainingSeconds}s",
                             style = MaterialTheme.typography.titleMedium.copy(

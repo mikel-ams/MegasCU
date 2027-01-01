@@ -132,6 +132,11 @@ internal fun R17EtecsaOptions(prefs: SharedPreferences, modifier: Modifier = Mod
                 })
             }
             if (enabled) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    r17EtecsaApps.forEach { app ->
+                        R17EtecsaBrandIcon(app, iconStyle, Modifier.size(36.dp), containerColor = colors.r133Card)
+                    }
+                }
                 HorizontalDivider()
                 Text("Estilo de iconos", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -203,6 +208,28 @@ internal fun R17EtecsaOptions(prefs: SharedPreferences, modifier: Modifier = Mod
                 }
                 Text(if (iconStyle == R17EtecsaIconStyle.Color) "Identidad cromática de cada aplicación." else "Iconos adaptados al tema de MegasCU.",
                     style = MaterialTheme.typography.bodySmall)
+                if (!showDiagnostics) {
+                    val rows by EtecsaEngine.rows.collectAsState()
+                    val authorized by EtecsaEngine.authorized.collectAsState()
+                    HorizontalDivider()
+                    Text("Avisos de aplicaciones", style = MaterialTheme.typography.titleSmall)
+                    r17EtecsaApps.filter { it.spec != null }.forEach { app ->
+                        val spec = requireNotNull(app.spec)
+                        val checked = rows.firstOrNull { it.app.id == spec.id }?.alerts ?: EtecsaEngine.alerts(spec.id)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            R17EtecsaBrandIcon(app, iconStyle, Modifier.size(28.dp), containerColor = colors.r133Card)
+                            Column(Modifier.weight(1f)) {
+                                Text(app.title, style = MaterialTheme.typography.bodyMedium)
+                                if (checked && !authorized) Text("Falta el permiso de notificaciones", style = MaterialTheme.typography.bodySmall)
+                            }
+                            ExpressiveSwitch(checked = checked, onCheckedChange = {
+                                EtecsaEngine.setAlerts(spec.id, it)
+                                if (it) requestAlerts()
+                            })
+                        }
+                    }
+                }
                 if (showDiagnostics) {
                     HorizontalDivider()
                     EtecsaDiagnostics(requestAlerts)

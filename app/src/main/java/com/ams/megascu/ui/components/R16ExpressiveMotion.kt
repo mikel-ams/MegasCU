@@ -6,6 +6,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -25,10 +29,22 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Shared Axis X matches the established R15 About navigation. Reverse on Back. */
-internal fun <S> AnimatedContentTransitionScope<S>.r16SharedAxisX(forward: Boolean): ContentTransform {
-    val direction = if (forward) 1 else -1
-    return (slideInHorizontally(tween(350, easing = FastOutSlowInEasing)) { it / 8 * direction } + fadeIn(tween(280))) togetherWith
-        (slideOutHorizontally(tween(350, easing = FastOutSlowInEasing)) { -it / 8 * direction } + fadeOut(tween(220)))
+internal fun <S> AnimatedContentTransitionScope<S>.r16SharedAxisX(forward: Boolean, motion: Boolean = true): ContentTransform =
+    r30SharedAxis(if (forward) 1 else -1, motion)
+
+internal fun r30SharedAxis(direction: Int, motion: Boolean): ContentTransform {
+    if (!motion) return EnterTransition.None togetherWith ExitTransition.None
+    val spatial = tween<Float>(350, easing = FastOutSlowInEasing)
+    return (slideInHorizontally(tween(350, easing = FastOutSlowInEasing)) { it / 8 * direction } +
+        fadeIn(tween(260)) + scaleIn(spatial, initialScale = .96f)) togetherWith
+        (slideOutHorizontally(tween(350, easing = FastOutSlowInEasing)) { -it / 8 * direction } +
+            fadeOut(tween(180)) + scaleOut(spatial, targetScale = .98f))
+}
+
+internal fun r30FadeThrough(motion: Boolean): ContentTransform {
+    if (!motion) return EnterTransition.None togetherWith ExitTransition.None
+    return (fadeIn(tween(260, delayMillis = 100)) + scaleIn(tween(360), initialScale = .97f)) togetherWith
+        fadeOut(tween(140))
 }
 
 /** Eight-lobed decorative emblem; independent of the PIN indicator shape state. */

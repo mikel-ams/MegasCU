@@ -33,6 +33,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -89,6 +91,7 @@ fun OnboardingScreen(
     onSetExpirationAlertDays: (Int) -> Unit = {},
     onToggleSecondExpirationAlert: (Boolean) -> Unit = {},
     onSetSecondExpirationAlertDays: (Int) -> Unit = {},
+    onFinishOrigin: (Rect?) -> Unit = {},
     onFinish: () -> Unit
 ) {
     val totalPages = JourneyStep.entries.size
@@ -96,6 +99,8 @@ fun OnboardingScreen(
     val pagerState = rememberPagerState(pageCount = { totalPages })
     val coroutineScope = rememberCoroutineScope()
 
+    val motion = LocalMotionPolicy.current.loopsEnabled
+    var cookieBounds by remember { mutableStateOf<Rect?>(null) }
     var navigating by remember { mutableStateOf(false) }
     var finished by rememberSaveable { mutableStateOf(false) }
     fun navigate(page: Int) {
@@ -103,7 +108,9 @@ fun OnboardingScreen(
         navigating = true
         coroutineScope.launch {
             try {
-                pagerState.animateScrollToPage(page.coerceIn(0, lastPage))
+                if (motion) pagerState.animateScrollToPage(page.coerceIn(0, lastPage),
+                    animationSpec = tween(400, easing = FastOutSlowInEasing))
+                else pagerState.scrollToPage(page.coerceIn(0, lastPage))
             } finally {
                 navigating = false
             }
@@ -181,6 +188,17 @@ fun OnboardingScreen(
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
+                    // Follow actual drag/settle progress and keep one gesture owner.
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        if (motion) {
+                            val delta = (page - pagerState.currentPage - pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                            val distance = kotlin.math.abs(delta)
+                            translationX = -size.width * delta * .70f
+                            scaleX = 1f - .10f * distance
+                            scaleY = scaleX
+                            alpha = 1f - distance
+                        }
+                    }.r15DestinationInput(page == pagerState.currentPage && !finished)) {
                     when (JourneyStep.entries[page]) {
                         JourneyStep.Welcome -> WelcomePage()
                         JourneyStep.Features -> FeaturesShowcasePage()
@@ -216,6 +234,8 @@ fun OnboardingScreen(
                             onToggleDailyLimitAlerts = onToggleDailyLimitAlerts
                         )
                         JourneyStep.Finish -> FinishPage(
+                            cookieActive = pagerState.settledPage == lastPage && !pagerState.isScrollInProgress && !finished,
+                            onCookiePositioned = { cookieBounds = it },
                             permissionSummary = "Teléfono: " + permissionStatus(hasPhonePermission) +
                                 "\nNotificaciones: " + notificationPermissionStatus(hasNotificationPermission) +
                                 "\nUso de datos: " + permissionStatus(hasUsageStatsPermission),
@@ -240,6 +260,7 @@ fun OnboardingScreen(
                             }
                         )
                     }
+                    }
                 }
             }
         }
@@ -258,7 +279,7 @@ fun OnboardingScreen(
         // A short/scrolling Finish page may need the footer fallback. Blend instead of
         // switching to zero when isScrollInProgress changes at the end of the gesture.
         val anchorAvailability by animateFloatAsState(if (endFits) 1f else 0f,
-            animationSpec = tween(200, easing = FastOutSlowInEasing), label = "finishAnchorAvailability")
+            animationSpec = tween(if (motion) 200 else 0, easing = FastOutSlowInEasing), label = "finishAnchorAvailability")
         if (start != null && startSize != null) {
             val progress = pageProgress * anchorAvailability
             val targetWidth = endSize?.width?.toFloat() ?: startSize.width.toFloat()
@@ -281,6 +302,10 @@ fun OnboardingScreen(
                         if (!navigating && !finished && !pagerState.isScrollInProgress) {
                             if (pagerState.settledPage == lastPage) {
                                 finished = true
+                                onFinishOrigin(cookieBounds?.takeIf {
+                                    motion && it.width > 0f && it.height > 0f &&
+                                        it.top >= viewportTop && it.bottom <= viewportBottom + 1f
+                                })
                                 onFinish()
                             } else navigate(pagerState.settledPage + 1)
                         }
@@ -1449,6 +1474,8 @@ private fun ThemeCardOption(
 // ----------------------------------------------------
 @Composable
 private fun FinishPage(
+    cookieActive: Boolean,
+    onCookiePositioned: (Rect) -> Unit,
     hasAllPermissions: Boolean,
     permissionSummary: String,
     experienceSummary: String,
@@ -1476,7 +1503,13 @@ private fun FinishPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                R132FinishCookie()
+                var cookieVisible by remember { mutableStateOf(false) }
+                R132FinishCookie(cookieActive && cookieVisible, Modifier.onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInRoot()
+                    cookieVisible = bounds.width >= coordinates.size.width * .9f &&
+                        bounds.height >= coordinates.size.height * .9f
+                    onCookiePositioned(if (cookieVisible) bounds else Rect.Zero)
+                })
 
                 Spacer(modifier = Modifier.height(10.dp))
 

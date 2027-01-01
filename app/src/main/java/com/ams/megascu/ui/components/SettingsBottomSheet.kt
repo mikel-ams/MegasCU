@@ -786,7 +786,7 @@ fun SettingsBottomSheet(
                     if (category == null) {
                         val groups = listOf(
                             "Sistema y protección" to listOf(SettingsCategory.Connectivity, SettingsCategory.Security, SettingsCategory.Permissions),
-                            "Aplicación y otros" to listOf(SettingsCategory.Updates, SettingsCategory.Data)
+                            "Aplicación y otros" to listOf(SettingsCategory.Updates, SettingsCategory.Catalogue, SettingsCategory.Data)
                         )
                         groups.forEach { (label, categories) ->
                             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
@@ -2941,8 +2941,10 @@ fun SettingsBottomSheet(
                     } // Dialog
                 }
 
+                    if (category == SettingsCategory.Catalogue) {
+                        R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Otras aplicaciones", RoundedCornerShape(24.dp)))
+                    }
                     if (category == SettingsCategory.Updates) {
-            R17EtecsaOptions(prefs, modifier = Modifier.searchAnchor("Otras aplicaciones", RoundedCornerShape(24.dp)))
             val busy = isCheckingUpdate || isChangingUpdateChannel
             R192InstalledVersionCard(Modifier.searchAnchor("Versión instalada", RoundedCornerShape(30.dp)))
             if (BuildConfig.INTERNAL_BUILD) {
@@ -3336,7 +3338,8 @@ private enum class SettingsCategory(val label: String, val description: String, 
     Connectivity("Conectividad", "Red móvil y tarjetas SIM", Icons.Rounded.SimCard),
     Security("Seguridad", "PIN, biometría y protección", Icons.Rounded.Security),
     Permissions("Permisos y accesos", "Concede los accesos necesarios", Icons.Rounded.AdminPanelSettings),
-    Updates("Actualizaciones y otras aplicaciones", "Versiones, catálogo e iconos", Icons.Rounded.SystemUpdate),
+    Updates("Actualizaciones", "Versiones y novedades de MegasCU", Icons.Rounded.SystemUpdate),
+    Catalogue("Otras aplicaciones", "Catálogo, iconos y avisos", Icons.Rounded.Apps),
     Data("Compartir y gestión de datos", "Exporta o administra tus datos", Icons.Rounded.Share)
 }
 
@@ -3518,7 +3521,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(SettingsCategory.Alerts, "Estimador Alternativo de Consumo", "permiso historial ussd"),
     SettingsSearchEntry(SettingsCategory.Alerts, "Barra de Límite Diario", "progreso"),
     SettingsSearchEntry(SettingsCategory.Connectivity, "Soporte Doble SIM", "conectividad sim red móvil"),
-    SettingsSearchEntry(SettingsCategory.Updates, "Otras aplicaciones", "transfermóvil servicios en línea nautago elcambio catálogo iconos avisos"),
+    SettingsSearchEntry(SettingsCategory.Catalogue, "Otras aplicaciones", "transfermóvil servicios en línea nautago elcambio catálogo iconos avisos"),
     SettingsSearchEntry(SettingsCategory.Security, "Seguridad y Control Parental", "pin biometría huella"),
     SettingsSearchEntry(SettingsCategory.Permissions, "Estado de Permisos de la App", "teléfono notificaciones uso de datos conceder accesos"),
     SettingsSearchEntry(SettingsCategory.Updates, "Versión instalada", "build compilación versión actual"),

@@ -262,6 +262,7 @@ fun PlanesBottomSheet(
             ExpressiveSheetHeader("Planes Cubacel", Icons.Rounded.ShoppingCart,
                 subtitle = "Paquetes de datos, llamadas y SMS")
             Spacer(modifier = Modifier.height(12.dp))
+            val navigationMotion = LocalMotionPolicy.current.loopsEnabled
             var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(categories.firstOrNull { category -> category.plans.any { it.ussdCode == initialPurchaseCode } }?.title ?: categories.first().title) }
             val density = LocalDensity.current
             val (topScrollProgress, bottomScrollProgress) = expressiveScrollEdges(listState, 28.dp)
@@ -321,7 +322,7 @@ fun PlanesBottomSheet(
                             targetState = selectedCategory,
                             transitionSpec = {
                                 val direction = if (categories.indexOfFirst { it.title == targetState } > categories.indexOfFirst { it.title == initialState }) 1 else -1
-                                r132CategoryTransition(direction)
+                                r132CategoryTransition(direction, navigationMotion)
                             }, label = "planCategory"
                         ) { categoryTitle ->
                             val category = categories.first { it.title == categoryTitle }

@@ -47,6 +47,11 @@ import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -142,6 +147,8 @@ class MainActivity : FragmentActivity() {
             val securityPin by viewModel.securityPin.collectAsStateWithLifecycle()
             val biometricsEnabled by viewModel.biometricsEnabled.collectAsStateWithLifecycle()
             
+            var welcomeRevealOrigin by remember { mutableStateOf<Rect?>(null) }
+            var appContentOrigin by remember { mutableStateOf(Offset.Zero) }
             var showSplash by remember { mutableStateOf(true) }
             val splashTransition = remember { androidx.compose.animation.core.MutableTransitionState(true) }
             splashTransition.targetState = showSplash
@@ -250,6 +257,10 @@ class MainActivity : FragmentActivity() {
                 ) {
                     R21BackdropHost(disabled = viewModel.disableBlurEffects.collectAsStateWithLifecycle().value, modifier = Modifier.fillMaxSize()) {
                         val appState = if (needsAppUnlock) 2 else if (!onboardingComplete) 0 else 1
+                        val appMotion = LocalMotionPolicy.current.loopsEnabled
+                        LaunchedEffect(appState) {
+                            if (appState != 1) welcomeRevealOrigin = null
+                        }
                         SharedTransitionLayout(Modifier.fillMaxSize()) {
                             val sharedScope = this
                             val shareSplash = appState == 1 && LocalMotionPolicy.current.loopsEnabled &&
@@ -261,14 +272,40 @@ class MainActivity : FragmentActivity() {
                                 Box(Modifier.fillMaxSize()) {
                         
                         AnimatedContent(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().onGloballyPositioned { appContentOrigin = it.positionInRoot() },
                             targetState = appState,
                             transitionSpec = {
-                                (fadeIn(animationSpec = tween(400)) + slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(400)))
-                                    .togetherWith(fadeOut(animationSpec = tween(300)) + slideOutVertically(targetOffsetY = { -it / 3 }, animationSpec = tween(300)))
+                                if (appMotion && initialState == 0 && targetState == 1 && welcomeRevealOrigin != null) {
+                                    // Hold the outgoing page while the live incoming page expands through the cookie.
+                                    (fadeIn(tween(R30WelcomeMotion.RevealDurationMs), initialAlpha = 1f) togetherWith
+                                        fadeOut(tween(R30WelcomeMotion.RevealDurationMs), targetAlpha = 1f))
+                                        .apply { targetContentZIndex = 1f }
+                                } else r30FadeThrough(appMotion)
                             },
                             label = "app_startup_transition"
                         ) { state ->
+                            val incomingOrigin = welcomeRevealOrigin.takeIf { state == 1 && appMotion }
+                            val entering = transition.currentState != EnterExitState.Visible || transition.isRunning
+                            val revealProgress by transition.animateFloat(
+                                transitionSpec = { tween(if (incomingOrigin != null) R30WelcomeMotion.RevealDurationMs else 0, easing = FastOutSlowInEasing) },
+                                label = "welcomeCookieReveal"
+                            ) { visibility -> if (visibility == EnterExitState.PreEnter) 0f else 1f }
+                            val ready = state == appState && !entering
+                            LaunchedEffect(ready, state) {
+                                if (ready && state == 1) welcomeRevealOrigin = null
+                            }
+                            Box(Modifier.fillMaxSize()
+                                .r15DestinationInput(ready || (!appMotion && state == appState))
+                                .graphicsLayer {
+                                    if (incomingOrigin != null && revealProgress < 1f) {
+                                        shape = R30WelcomeRevealShape(incomingOrigin, revealProgress)
+                                        clip = true
+                                        alpha = (revealProgress * 8f).coerceIn(0f, 1f)
+                                    } else {
+                                        clip = false
+                                        alpha = 1f
+                                    }
+                                }) {
                             when (state) {
                                 2 -> {
                                     com.ams.megascu.ui.components.AuthScreen(
@@ -330,14 +367,17 @@ class MainActivity : FragmentActivity() {
                                         onSetExpirationAlertDays = { viewModel.setExpirationAlertDays(it) },
                                         onToggleSecondExpirationAlert = { viewModel.setSecondExpirationAlertEnabled(it) },
                                         onSetSecondExpirationAlertDays = { viewModel.setSecondExpirationAlertDays(it) },
-                                        onFinish = { 
+                                        onFinishOrigin = { bounds ->
+                                            welcomeRevealOrigin = bounds?.translate(-appContentOrigin)
+                                        },
+                                        onFinish = {
                                             isAppUnlocked = true
                                             viewModel.completeOnboarding() 
                                         }
                                     )
                                 }
                                 1 -> {
-                                    CompositionLocalProvider(LocalHomeEntranceReady provides (splashGone && !showUsageAccessDialogState)) {
+                                    CompositionLocalProvider(LocalHomeEntranceReady provides (ready && splashGone && !showUsageAccessDialogState)) {
                                         MegasMainApp(
                                             viewModel = viewModel,
                                             isDarkTheme = isDarkTheme,
@@ -349,10 +389,11 @@ class MainActivity : FragmentActivity() {
                                             hasPhonePermission = hasPhonePermission,
                                             hasNotificationPermission = hasNotificationPermission,
                                             hasUsageStatsPermission = hasUsageStatsPermission,
-                                            externalModalBlocked = !splashGone || showUsageAccessDialogState || appState != 1
+                                            externalModalBlocked = !ready || !splashGone || showUsageAccessDialogState || appState != 1
                                         )
                                     }
                                 }
+                            }
                             }
                         }
 

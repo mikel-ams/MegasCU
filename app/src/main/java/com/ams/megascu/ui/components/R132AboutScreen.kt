@@ -90,11 +90,12 @@ internal fun R132AboutScreen(onDismiss: () -> Unit, onOpenChangelog: () -> Unit 
     val developerPhase = rememberSaveable { mutableFloatStateOf(0f) }
     val heartPhase = rememberSaveable { mutableFloatStateOf(0f) }
     BackHandler(enabled = active && !showLicenses && !showDonations, onBack = onDismiss)
+    val navigationMotion = LocalMotionPolicy.current.loopsEnabled
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
     AnimatedContent(
         targetState = showLicenses,
         modifier = Modifier.fillMaxSize().zIndex(10f),
-        transitionSpec = { r16SharedAxisX(forward = targetState) },
+        transitionSpec = { r16SharedAxisX(forward = targetState, motion = navigationMotion) },
         label = "r16AboutLicenses"
     ) { licenses ->
     val destinationActive = active && licenses == showLicenses
@@ -428,6 +429,7 @@ private val openSourceLicenses = listOf(
 private fun OpenSourceLicensesScreen(onBack: () -> Unit, active: Boolean = true) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
+    val navigationMotion = LocalMotionPolicy.current.loopsEnabled
     val pageForeground = r133ReadableForeground(colors.r133Page, colors.onSurface)
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     val back = { if (selectedName == null) onBack() else selectedName = null }
@@ -436,7 +438,7 @@ private fun OpenSourceLicensesScreen(onBack: () -> Unit, active: Boolean = true)
     AnimatedContent(
         targetState = selectedName,
         modifier = Modifier.fillMaxSize(),
-        transitionSpec = { r16SharedAxisX(forward = targetState != null) },
+        transitionSpec = { r16SharedAxisX(forward = targetState != null, motion = navigationMotion) },
         label = "r16LicenseDetail"
     ) { destination ->
     val entry = openSourceLicenses.find { it.name == destination }

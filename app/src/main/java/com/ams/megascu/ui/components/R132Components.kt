@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -128,14 +131,26 @@ internal fun r133PinShape(index: Int, filled: Boolean, state: R133PinShapeState)
     return remember(lobes, progress) { expressiveCookie(lobes, progress) }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun R132FinishCookie() {
-    val rotation = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { rotation.animateTo(360f, tween(950, easing = FastOutSlowInEasing)) }
+internal fun R132FinishCookie(active: Boolean, modifier: Modifier = Modifier) {
+    val phase = rememberSaveable { mutableFloatStateOf(0f) }
+    val owner = LocalLifecycleOwner.current
+    val running = active && LocalMotionPolicy.current.loopsEnabled
+    LaunchedEffect(running, owner) {
+        if (!running) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val start = phase.floatValue
+            animate(start, start + 360f, animationSpec = infiniteRepeatable(tween<Float>(12_000, easing = LinearEasing))) { angle, _ ->
+                phase.floatValue = angle % 360f
+            }
+        }
+    }
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-        Surface(modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = rotation.value },
-            shape = remember { expressiveCookie(6, 1f) }, color = colors.primary, shadowElevation = 4.dp) {}
+    val cookie = remember { MaterialShapes.Cookie9Sided.toShape() }
+    Box(modifier.size(76.dp), contentAlignment = Alignment.Center) {
+        Surface(modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = phase.floatValue },
+            shape = cookie, color = colors.primary, shadowElevation = 4.dp) {}
         Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(44.dp))
     }
 }
@@ -147,11 +162,8 @@ internal fun Modifier.r132RecordEdges(state: LazyListState): Modifier {
 }
 
 /** Shared-axis X with matching timing and a restrained offset. */
-internal fun r132CategoryTransition(direction: Int): ContentTransform {
-    val enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 10 * direction } + fadeIn(tween(240, delayMillis = 40))
-    val exit = slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 * direction } + fadeOut(tween(160))
-    return enter togetherWith exit
-}
+internal fun r132CategoryTransition(direction: Int, motion: Boolean = true): ContentTransform =
+    r30SharedAxis(direction, motion)
 
 internal data class R132GuideTopic(val id: String, val label: String, val title: String, val icon: ImageVector, val content: @Composable () -> Unit)
 
@@ -160,13 +172,14 @@ internal fun R132GuideTopics(topics: List<R132GuideTopic>) {
     if (topics.isEmpty()) return
     var selected by rememberSaveable { mutableStateOf(topics.first().id) }
     val current = topics.firstOrNull { it.id == selected } ?: topics.first()
+    val motion = LocalMotionPolicy.current.loopsEnabled
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Consejos útiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         ConnectedSegmentedGroup(items = topics.map { SegmentOption(it.id, it.label, null) }, selectedValue = current.id,
             onItemSelected = { selected = it }, showDotIndicator = false, tonalUnselected = true,
             modifier = Modifier.fillMaxWidth())
         AnimatedContent(targetState = current.id, transitionSpec = {
-            r132CategoryTransition(if (topics.indexOfFirst { it.id == targetState } > topics.indexOfFirst { it.id == initialState }) 1 else -1)
+            r132CategoryTransition(if (topics.indexOfFirst { it.id == targetState } > topics.indexOfFirst { it.id == initialState }) 1 else -1, motion)
         }, label = "guideTopic") { id ->
             val topic = topics.first { it.id == id }
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.r133Card,

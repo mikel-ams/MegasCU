@@ -10,6 +10,7 @@ Lee primero [AGENTS.md](AGENTS.md) y este documento. Repositorio: https://github
 
 - Última release pública comprobada: 0.11.1, build 271, tag `v0.11.1`, commit `ef0f788375e650918a6dafe03f69bddd1b2bcae6`.
 - Base R17 comprobada: `0e6668a2e32bab6c4a2c678209e2486987e9b114`. R18 incluye refinamientos visuales y migración SemVer. Consulta HEAD antes de aplicar el diff.
+- R30 A2/B1/B2/C1/D1: base `1f0dc3a7964928d4a0aa23a3d58e7dcbde28de0b`. Categoría del catálogo, transiciones de navegación/bienvenida, máscara nativa Cookie9Sided y crónica ANTENA documentada en docs/R30-ANTENA-HISTORY.md. Validar compilación Android, gesto Atrás, seis pasos, accesibilidad, ahorro de batería y revelado al finalizar antes de publicar.
 - R29 A–F sobre `415eaec347e835063a63c18e666f4d525fd30f0d`. Insignias del README, inicio compartido, fondos giratorios, bordes alfa, tutorial y categorías de Configuración. Verificar en Android la apertura y el regreso, los modos simple y experto y el ahorro de batería. Se mantiene la candidata 0.11.2 (272).
 - Base del DIFF R25: `d460cc6cb2f405b16d12226e5b5771ed78044b28`.
 - Base de R26: `2547dc35b17ccafe0dfc992dc4d4e1d89d218883`. El perfil corporativo y su consulta candidata *111# son experimentales. Deben validarse con una SIM real antes de anunciar compatibilidad completa. R26 incorpora la órbita circular aprobada de Acerca de.

@@ -73,14 +73,15 @@ object ChangelogRepository {
                     "Líneas corporativas: configuración experimental por SIM y consulta de recursos compatibles."
                 )),
                 ChangelogSection(ChangeCategory.CHANGED, listOf(
-                    "Otras aplicaciones: catálogo agrupado, selector de iconos Connected Expressive y ajustes trasladados a Aplicación y otros.",
+                    "Otras aplicaciones: catálogo agrupado y categoría independiente en Aplicación y otros, con selector de iconos y gestión de avisos compatibles.",
                     "NautaGo y elCAMBIO: descripciones actualizadas, detección de instalación y consulta de versiones públicas.",
                     "Acerca de: apertura circular desde el botón de información, animación coordinada del escudo y cierre con desvanecimiento.",
                     "Interfaz y consumo: refinamiento de animaciones, gráficas, ventanas, consultas y feedback, adaptado a movimiento reducido y ahorro de batería.",
                     "Material 3 Expressive: actualización a la versión estable de Compose y modernización de los controles deslizantes.",
                     "Inicio: el escudo y el nombre de MegasCU pasan juntos a la barra superior con una animación más pausada.",
                     "Acerca de y Donar: los fondos giran suavemente sin inclinar los logotipos ni el corazón. El giro se pausa con el ahorro de batería o el movimiento reducido.",
-                    "Tutorial y Configuración: el recuadro acompaña al elemento destacado y las categorías se abren desde su tarjeta con el icono y el título."
+                    "Tutorial y Configuración: el recuadro acompaña al elemento destacado y las categorías se abren desde su tarjeta con el icono y el título.",
+                    "Bienvenida y navegación: transiciones coordinadas entre etapas y revelado de Inicio desde la forma de nueve lados, con movimiento reducido y ahorro de batería."
                 )),
                 ChangelogSection(ChangeCategory.FIXED, listOf(
                     "Consultas USSD: mejor validación de respuestas y conservación de los datos válidos.",
