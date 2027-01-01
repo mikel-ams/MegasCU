@@ -79,9 +79,18 @@ MegasCU te ayuda a consultar y organizar la información de tu línea **Cubacel 
 
 ### Adapta la aplicación a tu gusto
 - Elige entre tema claro, oscuro o el que utiliza tu teléfono.
-- Personaliza la presentación de la tarjeta principal.
+- Escoge el estilo de la tarjeta principal y utiliza el modo sencillo o la vista más detallada.
 - Usa el buscador de Ajustes para encontrar rápidamente una opción.
 - Consulta la guía interactiva y los consejos incluidos en la aplicación.
+
+### Accesos rápidos y aplicaciones útiles
+- Encuentra accesos directos para las consultas y compras que utilizas con más frecuencia.
+- Consulta información y versiones disponibles de aplicaciones oficiales de ETECSA, como Transfermóvil y Servicios en Línea.
+
+### Protege tu información
+- Configura un PIN para proteger el acceso a MegasCU.
+- Si tu teléfono lo permite, activa la huella dactilar o el reconocimiento biométrico.
+- Decide si quieres proteger toda la aplicación o solamente la consulta de tus saldos.
 
 ### Actualiza y comparte fácilmente
 - Comprueba si hay una nueva versión desde la propia aplicación.
