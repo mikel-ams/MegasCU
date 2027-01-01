@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -83,12 +84,14 @@ private fun R17EtecsaBrandIcon(
     containerColor: Color = MaterialTheme.colorScheme.r133Raised
 ) {
     val colors = MaterialTheme.colorScheme
+    val opticalScale = if (app.title == "elCAMBIO") 1.12f else 1f
+    val opticalModifier = modifier.graphicsLayer { scaleX = opticalScale; scaleY = opticalScale }
     // Resolve against the actual surrounding surface, not the system night flag.
     if (style == R17EtecsaIconStyle.Color) {
         val resource = if (containerColor.luminance() < 0.179f) app.darkColorIcon else app.colorIcon
-        Image(painterResource(resource), contentDescription = null, modifier = modifier)
+        Image(painterResource(resource), contentDescription = null, modifier = opticalModifier)
     } else {
-        Icon(painterResource(app.vectorIcon), contentDescription = null, modifier = modifier,
+        Icon(painterResource(app.vectorIcon), contentDescription = null, modifier = opticalModifier,
             tint = r133ReadableForeground(containerColor, colors.primary))
     }
 }
