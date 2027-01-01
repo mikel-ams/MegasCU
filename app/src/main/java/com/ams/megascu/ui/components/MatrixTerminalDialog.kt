@@ -1,7 +1,8 @@
 package com.ams.megascu.ui.components
 
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioAttributes
+import android.media.SoundPool
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -61,6 +62,7 @@ fun MatrixTerminalDialog(
 
     var remainingSeconds by remember { mutableIntStateOf(10) }
 
+    val context = LocalContext.current
     val primaryGreen = Color(0xFF00FF66)
     val containerGreen = Color(0xFF081C0E)
     val motionEnabled = LocalMotionPolicy.current.loopsEnabled
@@ -86,21 +88,38 @@ fun MatrixTerminalDialog(
     var typedLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var currentTypingLine by remember { mutableStateOf("") }
     var showCursor by remember { mutableStateOf(true) }
-    var fast by remember { mutableStateOf(false) }
-    var showAll by remember { mutableStateOf(false) }
-    var follow by remember { mutableStateOf(true) }
     val complete = typedLines.size == terminalLines.size
+    val keySoundPool = remember {
+        runCatching {
+            SoundPool.Builder().setMaxStreams(5).setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            ).build()
+        }.getOrNull()
+    }
+    var keySoundReady by remember { mutableStateOf(false) }
+    val keySoundId = remember(keySoundPool) {
+        runCatching { keySoundPool?.load(context, com.ams.megascu.R.raw.antenna_keyclick, 1) ?: 0 }.getOrDefault(0)
+    }
+    DisposableEffect(keySoundPool, keySoundId) {
+        keySoundPool?.setOnLoadCompleteListener { _, sampleId, status ->
+            if (sampleId == keySoundId) keySoundReady = status == 0
+        }
+        onDispose {
+            keySoundPool?.setOnLoadCompleteListener(null)
+            keySoundPool?.release()
+        }
+    }
 
     // The screen can be read at once, or animated in bounded batches. Resources are
     // released on cancellation (exit, background, motion policy change or skip).
-    LaunchedEffect(motionEnabled, resumed, showAll) {
-        if (showAll || !motionEnabled) {
+    LaunchedEffect(motionEnabled, resumed) {
+        if (!motionEnabled) {
             typedLines = terminalLines
             currentTypingLine = ""
             return@LaunchedEffect
         }
         if (!resumed || complete) return@LaunchedEffect
-        val toneGen = runCatching { ToneGenerator(AudioManager.STREAM_SYSTEM, 22) }.getOrNull()
         try {
             currentTypingLine = ""
             for (i in typedLines.size until terminalLines.size) {
@@ -110,32 +129,52 @@ fun MatrixTerminalDialog(
                 if (typo != null && !fast) {
                     val (prefix, mistake) = typo
                     currentTypingLine = prefix
-                    delay(80)
-                    currentTypingLine = prefix + mistake
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
-                    delay(160)
+                    delay(180)
+                    for (character in mistake) {
+                        currentTypingLine += character
+                        if (keySoundReady) keySoundPool?.play(keySoundId, 0.16f, 0.16f, 1, 0, Random.nextFloat() * 0.12f + 0.94f)
+                        delay(Random.nextLong(75, 115))
+                    }
+                    delay(420)
                     for (n in mistake.length - 1 downTo 0) {
                         currentTypingLine = prefix + mistake.take(n)
-                        delay(42)
+                        delay(95)
                     }
                     rendered = prefix.length
                 }
-                if (line.startsWith("[BOOT]")) toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 8)
                 while (rendered < line.length) {
-                    rendered = (rendered + if (fast) 8 else 2).coerceAtMost(line.length)
+                    val character = line[rendered]
+                    rendered++
                     currentTypingLine = line.take(rendered)
-                    delay(if (fast) 8L else 22L)
+                    if (!character.isWhitespace() && keySoundReady) {
+                        keySoundPool?.play(keySoundId, 0.14f, 0.14f, 1, 0, Random.nextFloat() * 0.12f + 0.94f)
+                    }
+                    val characterDelay = when {
+                        character in ".,:;!?…" -> Random.nextLong(150, 240)
+                        character == ' ' -> Random.nextLong(38, 58)
+                        line.startsWith("[BIOS]") || line.startsWith("[POST]") -> Random.nextLong(55, 85)
+                        else -> Random.nextLong(42, 68)
+                    }
+                    delay(characterDelay)
                 }
                 typedLines = typedLines + line
                 currentTypingLine = ""
-                delay(if (fast) 12L else 70L)
+                val processPause = when {
+                    line.startsWith("[LOAD]") || line.startsWith("[I/O]") -> Random.nextLong(650, 1050)
+                    line.startsWith("[WARN") || line.startsWith("[ERR") || line.startsWith("[ALERT") -> Random.nextLong(950, 1450)
+                    line.startsWith("[OK]") -> Random.nextLong(260, 420)
+                    line.startsWith("C:\\") -> Random.nextLong(700, 1000)
+                    line.isBlank() -> Random.nextLong(160, 260)
+                    else -> Random.nextLong(280, 480)
+                }
+                delay(processPause)
             }
         } finally {
-            toneGen?.release()
+            // SoundPool is released by DisposableEffect when the terminal closes.
         }
     }
-    LaunchedEffect(complete, resumed, motionEnabled, showAll) {
-        if (complete && resumed && motionEnabled && !showAll) {
+    LaunchedEffect(complete, resumed, motionEnabled) {
+        if (complete && resumed && motionEnabled) {
             while (remainingSeconds > 0) {
                 delay(1000)
                 remainingSeconds--
@@ -191,49 +230,22 @@ fun MatrixTerminalDialog(
             LaunchedEffect(scrollState.maxValue, follow, complete) {
                 if (follow && !complete) scrollState.scrollTo(scrollState.maxValue)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { fast = !fast }, enabled = !complete,
-                    modifier = Modifier.weight(1f)) {
-                    Text(if (fast) "1× Normal" else "4× Rápido", color = primaryGreen)
-                }
-                TextButton(onClick = { follow = false; showAll = true }, enabled = !complete,
-                    modifier = Modifier.weight(1f)) {
-                    Text("Ver todo", color = primaryGreen)
-                }
-                TextButton(onClick = { follow = !follow }, enabled = !complete,
-                    modifier = Modifier.weight(1f)) {
-                    Text(if (follow) "Leer" else "Seguir", color = primaryGreen)
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 4.dp)
-            ) {
-                typedLines.forEach { line ->
-                    RenderTerminalLine(line = line, primaryGreen = primaryGreen)
-                }
-
-                if (!complete && currentTypingLine.isNotEmpty()) {
-                    RenderTerminalLine(
-                        line = currentTypingLine + if (showCursor) "█" else "",
-                        primaryGreen = primaryGreen
-                    )
-                } else if (complete && currentTypingLine.isEmpty()) {
-                    if (showCursor) {
-                        Text(
-                            text = "█",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = SpaceMono,
-                                fontSize = 13.sp
-                            ),
-                            color = primaryGreen
-                        )
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(scrollState)
+                        .padding(horizontal = 4.dp, vertical = 24.dp)
+                ) {
+                    typedLines.forEach { line -> RenderTerminalLine(line = line, primaryGreen = primaryGreen) }
+                    if (!complete && currentTypingLine.isNotEmpty()) {
+                        RenderTerminalLine(line = currentTypingLine + if (showCursor) "█" else "", primaryGreen = primaryGreen)
+                    } else if (complete && showCursor) {
+                        Text("█", style = MaterialTheme.typography.bodySmall.copy(fontFamily = SpaceMono, fontSize = 13.sp), color = primaryGreen)
                     }
                 }
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(28.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
             }
 
             Spacer(modifier = Modifier.height(14.dp))
