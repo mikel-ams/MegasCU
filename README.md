@@ -1,154 +1,120 @@
 <p align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp" width="128" height="128" alt="MegasCU Icon" />
+  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp" width="112" height="112" alt="Icono de MegasCU" />
 </p>
 
 <h1 align="center">MegasCU</h1>
 
 <p align="center">
-  <strong>Monitor y Gestor Inteligente de Datos y Telecomunicaciones en Cuba</strong>
+  <strong>Tu saldo, tus datos y tus servicios Cubacel, en un solo lugar.</strong><br/>
+  Consulta tus recursos, controla tu consumo y ten a mano las fechas importantes de tu línea.
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.11.2-007ACC?style=flat&logo=android&logoColor=white" alt="Versión candidata 0.11.2" /></a>
-  <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android_11.0%2B_(API_30%2B)-3DDC84?logo=android&logoColor=white" alt="Platform: Android" /></a>
-  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Expressive_M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
-  <a href="https://developer.android.com/topic/architecture"><img src="https://img.shields.io/badge/Architecture-Clean_MVVM_%2B_Flow-7952B3" alt="Architecture" /></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.2.x-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
-  <a href="#privacidad-y-seguridad"><img src="https://img.shields.io/badge/Privacy-100%25_Offline_First-success" alt="Offline First" /></a>
+  <a href="https://github.com/mikel-ams/MegasCU/releases/latest">
+    <img src="https://img.shields.io/badge/Versi%C3%B3n_p%C3%BAblica-0.11.1-5B21B6?style=for-the-badge&logo=android&logoColor=white" alt="Última versión pública 0.11.1" />
+  </a>
+  <img src="https://img.shields.io/github/downloads/mikel-ams/MegasCU/total?label=Descargas%20totales&color=6D28D9&logo=github" alt="Descargas acumuladas en GitHub" />
+  <img src="https://img.shields.io/badge/Android-11%20o%20superior-3DDC84?logo=android&logoColor=white" alt="Android 11 o superior" />
+  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/mikel-ams/MegasCU?color=7C3AED" alt="Licencia" /></a>
 </p>
 
-**MegasCU** es una aplicación nativa para Android de alto rendimiento, diseñada específicamente para el ecosistema de telecomunicaciones de Cuba (red móvil **ETECSA / Cubacel**). Combina telemetría celular en tiempo real, análisis heurístico de tramas USSD, persistencia local reactiva y una interfaz de usuario de vanguardia basada en **Material 3 Expressive**.
+<p align="center">
+  <a href="https://github.com/mikel-ams/MegasCU/releases/latest">
+    <img src="https://img.shields.io/badge/DESCARGAR_MEGASCU-%C3%9ALTIMA_VERSI%C3%93N-4F00C8?style=for-the-badge&logo=android&logoColor=white" alt="Descargar la última versión de MegasCU" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/mikel-ams/MegasCU/releases">Ver todas las versiones</a>
+</p>
+
+<p align="center">
+  <sub>El contador refleja las descargas de los archivos publicados en las versiones de GitHub. No incluye copias compartidas por otros medios.</sub>
+</p>
 
 ---
 
-## ⚡ Aspectos Técnicos Destacados (Geek & Architecture Highlights)
+## Conoce MegasCU
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                          PRESENTATION LAYER                            │
-│  Jetpack Compose Expressive M3 • Dynamic Physics Springs • Haze Glass  │
-│    Wavy Progress • Morphic Corner Shapes • WCAG Contrast Inspector     │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ StateFlow / UI States
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                            DOMAIN / VIEWMODEL                          │
-│     Clean MVVM • Heuristic USSD Parsers • Daily Rate Estimators        │
-│          Biometric Protection • Expiration Alert Schedulers            │
-└───────────────────┬────────────────────────────────┬───────────────────┘
-                    │                                │
-┌───────────────────▼──────────────┐ ┌───────────────▼───────────────────┐
-│           DATA LAYER             │ │        HARDWARE & OS APIS         │
-│  Room Database (KSP) + SQLite    │ │  TelephonyManager (sendUssdRequest│
-│  Reactive DAOs • Flow Pipelines  │ │  SubscriptionManager (Multi-SIM)  │
-│  Encrypted Local Preferences     │ │  NetworkStatsManager (Traffic API)│
-└──────────────────────────────────┘ └───────────────────────────────────┘
-```
+MegasCU te ayuda a consultar y organizar la información de tu línea **Cubacel / ETECSA** desde tu teléfono Android. Reúne el saldo, los paquetes, el consumo y las fechas de vencimiento en una interfaz clara, para que sepas qué tienes disponible y cuándo debes estar pendiente de cada servicio.
 
-* **UI 100% Declarativa con Material 3 Expressive:**
-  * Implementación pionera de las especificaciones **M3 Expressive de Google**: componentes con física elástica no lineal (`dampingRatio`, `stiffness`), metamorfosis morfológica de bordes (*Corner Morphing* al contacto táctil), y feedback háptico fino sincronizado (`LocalHapticFeedback`).
-  * Indicadores de actividad fluidos: `LinearWavyProgressIndicator`, `CircularWavyProgressIndicator` y `ShapeMorphingLoadingIndicator`.
-  * Efectos de desenfoque y translucidez reactiva en tiempo real (*Glassmorphism*) mediante `Haze` en hojas modales (`ModalBottomSheet`) y contenedores con amortiguación elástica.
-* **Procesamiento y Telemetría Celular:**
-  * Ejecución USSD nativa no intrusiva mediante `TelephonyManager.sendUssdRequest()` (API 26+) con enrutamiento dinámico por ranura SIM (`SubscriptionManager`).
-  * Motor de expresiones regulares tolerante a fallos para la desestructuración de tramas de texto USSD de Cubacel (`*222#`, `*222*328#`, `*222*835#`, `*222*763#`, etc.).
-  * Medición de tráfico de red a nivel de socket/interfaz de radio mediante `NetworkStatsManager` (`AppOpsManager.OPSTR_GET_USAGE_STATS`), calculando consumo real de subida/bajada diferenciado por tarjeta SIM.
-* **Persistencia Reactiva y Almacenamiento Local (Room + KSP):**
-  * Base de datos local SQLite con **Android Room** y procesamiento de anotaciones con **KSP** (Kotlin Symbol Processing).
-  * Flujos asíncronos reactivos con `Kotlin Coroutines Flow` y `StateFlow` conectados a ciclos de vida de Compose con `collectAsStateWithLifecycle`.
-* **Privacidad Absoluta (Zero-Telemetry / Offline-First):**
-  * Sin servidores intermediarios, sin rastreadores (*trackers*), sin analíticas de terceros y sin telemetría remota. Toda la información de saldos, consumo y números se procesa y persiste estrictamente en la memoria del dispositivo.
+## Así se ve la aplicación
 
----
+<p align="center">
+  <img src="docs/images/megascu-preview-main.webp" alt="MegasCU en Android: Inicio, calendario de vencimientos y catálogo de planes Cubacel" width="100%" />
+</p>
 
-## 🚀 Funcionalidades Principales
+<p align="center">
+  <img src="docs/images/megascu-preview-sections.webp" alt="MegasCU en Android: guía de consejos y pantalla de configuración" width="82%" />
+</p>
 
-### 1. Panel de Control de Saldo y Paquetes de Datos
-* **Lectura Desglosada de Recursos:**
-  * Saldo principal en CUP y fecha de vencimiento del ciclo de recarga.
-  * Datos para Todas las Redes (LTE + 3G) y datos exclusivos para red LTE.
-  * Bonos especiales: Bono Nacional de navegación `.cu`, Bonos promocionales internacionales y Bono de Tráfico Ilimitado.
-  * Paquetes de mensajería (SMS) y minutos de llamadas de voz nacionales e internacionales.
-* **Soporte Multi-SIM Avanzado:**
-  * Detección y cambio en caliente entre SIM 1 y SIM 2 con identificación por `subscriptionId`, operador, carrier y estado de red.
-  * Consultas y registros de tráfico independientes para cada línea telefónica.
+## Lo que puedes hacer
 
-### 2. Monitor de Consumo y Tasa Diaria Inteligente
-* **Estimación Heurística y Consumo Real:**
-  * Monitor de bytes consumidos en el día a través de las APIs del sistema operativo.
-  * Algoritmo de balance y proyección de consumo diario: calcula cuántos megabytes puedes consumir por día para que tu paquete dure exactamente hasta la fecha de expiración.
-  * Gráficas interactivas de consumo histórico (diario, semanal y por períodos de recarga).
-* **Alertas y Notificaciones de Expiración:**
-  * Alertas programables cuando faltan `N` días para el vencimiento de los planes combinados o paquetes LTE (1 a 15 días).
-  * Umbrales de consumo diario para prevenir el gasto involuntario de megas a alta velocidad.
+### Consulta tus recursos de un vistazo
+- Revisa el saldo principal en CUP.
+- Comprueba los datos disponibles, el bono .CU, los minutos y los SMS.
+- Consulta cuánto tiempo queda antes de la próxima recarga o del vencimiento de tus paquetes.
 
-### 3. Centro de Consultas Rápidas USSD y Compras de Planes
-* **Catálogo Integrado de Operaciones Cubacel:**
-  * Consultas directas de saldo, bonos, planes de datos, voz, SMS y adelanto de saldo.
-  * Compra asistida de paquetes de datos combinados, bolsas de mensajería y planes internacionales sin necesidad de memorizar códigos USSD complejos.
-  * Editor y selector de acciones rápidas personalizadas con catálogo de iconos vectoriales Material Symbols.
+### Mantén el consumo bajo control
+- Consulta los megabytes utilizados durante el día.
+- Calcula una cantidad diaria recomendada para distribuir mejor tus datos hasta el vencimiento del paquete.
+- Observa el progreso frente al límite recomendado y revisa el historial en una gráfica.
 
-### 4. Seguridad, Biometría y Personalización
-* **Bloqueo Biométrico Integrado:**
-  * Autenticación con huella dactilar o reconocimiento facial (`androidx.biometric.BiometricPrompt`) para restringir el acceso a la app o proteger la visualización de saldos.
-* **Accesibilidad y Motor de Temas:**
-  * Inspector de contraste WCAG AAA en tiempo real con opción de forzar una paleta de alta luminancia optimizada para pantallas bajo luz solar directa o usuarios con baja visión.
-  * Soporte completo para temas Claro, Oscuro y Material You Dynamic Colors (Android 12+).
-  * Tipografías optimizadas de alta legibilidad (Space Mono TrueType integrada con verificación de integridad de hashes binarios).
-* **Widget Interactivo para Pantalla de Inicio:**
-  * Glance/AppWidget para consultar el estado de datos disponibles y realizar consultas rápidas sin abrir la aplicación.
+### No pierdas de vista las fechas
+- Consulta en un calendario las fechas de recarga y los vencimientos de datos, llamadas y SMS.
+- Distingue los eventos confirmados de las fechas estimadas.
+- Cambia de mes y selecciona un día para revisar sus detalles.
 
----
+### Encuentra y consulta planes Cubacel
+- Explora los paquetes de datos, voz y SMS por categorías.
+- Consulta saldo, bonos y otros servicios mediante accesos rápidos.
+- Realiza las compras asistidas desde la aplicación y revisa la información antes de confirmar.
 
-## 🛠️ Stack Tecnológico
+### Gestiona más de una línea
+- Si tu teléfono tiene dos SIM, puedes cambiar de una línea a otra y consultar sus recursos por separado.
+- La configuración para líneas corporativas está en desarrollo y es experimental; la compatibilidad depende de la línea y de las respuestas del operador.
 
-| Componente | Tecnología / Librería |
-| :--- | :--- |
-| **Lenguaje** | Kotlin 2.2+ |
-| **Framework UI** | Jetpack Compose con Material 3 Expressive |
-| **Inyección / Patrón** | Clean Architecture + MVVM + StateFlow |
-| **Persistencia** | Room Database 2.7+ con KSP |
-| **Gráficos & Visualización** | Vico Compose M3 + Canvas Custom Draw |
-| **Efectos Visuales** | Haze (Blur & Real-time Glassmorphism) |
-| **Seguridad** | AndroidX Biometric 1.2+ |
-| **Widgets** | AndroidX Glance AppWidget |
-| **Pruebas Automatizadas** | Robolectric, Roborazzi Screenshot Testing, JUnit 4 |
-| **Compilación & Optimización** | Gradle Kotlin DSL, R8 Full Mode Shrinking, ProGuard Rules |
+### Ten la información siempre a mano
+- Añade un widget a la pantalla de inicio para consultar datos y saldo sin abrir MegasCU.
+- Recibe avisos de vencimiento y alertas relacionadas con el consumo.
+- Personaliza las notificaciones y los indicadores desde Ajustes.
+
+### Adapta la aplicación a tu gusto
+- Elige entre tema claro, oscuro o el que utiliza tu teléfono.
+- Personaliza la presentación de la tarjeta principal.
+- Usa el buscador de Ajustes para encontrar rápidamente una opción.
+- Consulta la guía interactiva y los consejos incluidos en la aplicación.
+
+### Actualiza y comparte fácilmente
+- Comprueba si hay una nueva versión desde la propia aplicación.
+- Elige el canal estable o Beta y consulta el historial de cambios.
+- Comparte el APK instalado mediante herramientas de transferencia disponibles en tu teléfono, incluso cuando no tengas conexión a internet.
+
+## Privacidad y conexión
+
+MegasCU realiza las consultas de saldo y paquetes mediante los servicios USSD de la red móvil. **No necesitas navegar por internet ni gastar tus datos móviles para hacer esas consultas.**
+
+La información de tus consultas se guarda localmente en el dispositivo. MegasCU no incorpora publicidad ni herramientas de seguimiento y no envía tus saldos a servidores propios.
+
+La conexión a internet sí puede ser necesaria para buscar actualizaciones, consultar versiones o abrir enlaces externos. Algunas funciones también dependen del modelo del teléfono, de los permisos concedidos, de la disponibilidad de la red y de los servicios habilitados en tu línea.
+
+## Cómo instalar MegasCU
+
+1. Pulsa **Descargar la última versión** al inicio de esta página.
+2. En la sección de archivos de la versión, descarga el APK de MegasCU.
+3. Abre el archivo descargado y permite la instalación desde el navegador o gestor de archivos si Android te lo solicita.
+4. Abre MegasCU, selecciona tu línea y concede los permisos necesarios para las consultas y las funciones que quieras utilizar.
+
+**Requisitos:** teléfono Android 11 o superior y una línea Cubacel compatible. El acceso al uso de datos y las notificaciones pueden solicitar permisos adicionales; algunas funciones son opcionales.
+
+## Ayuda y documentación
+
+- **[Descargar la última versión](https://github.com/mikel-ams/MegasCU/releases/latest)** — APK y notas de la versión pública más reciente.
+- **[Todas las versiones](https://github.com/mikel-ams/MegasCU/releases)** — consulta versiones anteriores y pruebas Beta.
+- **[Historial de cambios](CHANGELOG.md)** — novedades y correcciones de cada versión.
+- **[Reportar un problema o sugerir una mejora](https://github.com/mikel-ams/MegasCU/issues)** — cuéntanos qué ocurrió o qué te gustaría ver.
+- **[Código y licencia](LICENSE.md)** — consulta el proyecto y sus condiciones de uso.
 
 ---
 
-## 📦 Requisitos de Instalación
-
-* **Versión mínima de Android:** Android 11.0 (API Nivel 30)
-* **Versión recomendada:** Android 14.0+ (API Nivel 34/36)
-* **Permisos requeridos:**
-  * `CALL_PHONE` / `READ_PHONE_STATE`: Para ejecutar consultas USSD y detectar ranuras SIM.
-  * `PACKAGE_USAGE_STATS` (Opcional): Para la telemetría precisa de bytes consumidos por día.
-  * `USE_BIOMETRIC`: Para la autenticación biométrica de seguridad.
-  * `POST_NOTIFICATIONS`: Para avisos de vencimiento de planes y umbrales de datos.
-
----
-
-## Flujo de trabajo con ChatGPT, Codex y GitHub Actions
-
-Para compilar localmente, instala JDK 21 y configura `JAVA_HOME` o el Gradle JDK de Android Studio. Gradle detecta el JDK disponible sin aprovisionarlo mediante Foojay. GitHub Actions instala Java 21 explícitamente y reutiliza la caché de dependencias de Gradle.
-
-1. **ChatGPT:** define el alcance, comparte referencias y prepara un prompt o diff con el SHA base, los criterios de aceptación y los archivos afectados.
-2. **Codex:** revisa el ZIP o diff contra el repositorio real, comprueba el estado local y adapta los fragmentos incompatibles. Mantiene las preferencias, el comportamiento y la paleta existente, y documenta qué pudo verificar.
-3. **Revisión:** antes de publicar, revisa el diff y las notas de versión. Las notas describen el resultado final desde el tag de la última release pública.
-4. **GitHub Actions:** ejecuta manualmente **Build signed APK** sobre la rama que contiene el commit revisado. Comprueba el SHA del run, descarga el APK y pruébalo antes de actualizar el borrador de la Release. Las credenciales de firma se gestionan en los secretos de GitHub.
-
-Contrato: [SemVer y distribución](docs/VERSIONING.md). La versión pública es 0.11.1 (271); 0.11.2 (272) es candidata.
-
-Para retomar el trabajo desde otra cuenta, lee [AGENTS.md](AGENTS.md) y [Next-IA.md](Next-IA.md).
-
-## 📚 Documentación y Recursos del Proyecto
-
-* **[Descripción y Especificaciones de Release (APP_DESCRIPTION.md)](APP_DESCRIPTION.md):** Ficha técnica detallada y resumen funcional de MegasCU para notas de lanzamiento y publicación.
-* **[Registro Histórico de Cambios (CHANGELOG.md)](CHANGELOG.md):** Registro cronológico detallado de novedades, cambios, correcciones y seguridad estructurado bajo los estándares *Keep a Changelog* y *Semantic Versioning*.
-* **[Licencias y Atribuciones de Código Abierto (LICENSE.md)](LICENSE.md):** Términos de la licencia del software junto con el reconocimiento y licencias de bibliotecas de terceros (Android Jetpack, Compose, Kotlin, Vico, Haze, Material Symbols y tipografía Space Mono).
-
----
-
-## 📄 Licencia
-
-Este proyecto está distribuido bajo la licencia de código abierto **MIT**. Consulta el archivo [LICENSE.md](LICENSE.md) para más detalles y atribuciones de componentes de terceros.
+<p align="center">
+  Hecho para que tengas tu línea Cubacel un poco más fácil de gestionar. 💜
+</p>
