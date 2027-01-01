@@ -131,8 +131,9 @@ fun MatrixTerminalDialog(
             }
 
             suspend fun typeHumanCommand(line: String) {
-                val errorAt = if (line.length > 12 && Random.nextFloat() < 0.38f) {
-                    Random.nextInt(5, line.lastIndex)
+                val eligibleErrorPositions = line.indices.filter { line[it].isLetterOrDigit() }
+                val errorAt = if (eligibleErrorPositions.isNotEmpty() && Random.nextFloat() < 0.38f) {
+                    eligibleErrorPositions.filter { it >= 5 }.randomOrNull()
                 } else null
                 val delayedDiscovery = errorAt != null && Random.nextBoolean()
                 val expected = errorAt?.let { line[it] }
